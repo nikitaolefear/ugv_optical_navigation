@@ -1,0 +1,14 @@
+test_deadline_does_not_resume (test_combined.CombinedTest.test_deadline_does_not_resume) ... ok
+test_default_closed_and_combined_parser_excludes_other_writers (test_combined.CombinedTest.test_default_closed_and_combined_parser_excludes_other_writers) ... ok
+test_evidence_gate_distinguishes_receipt_aiding_and_wrong_src (test_combined.CombinedTest.test_evidence_gate_distinguishes_receipt_aiding_and_wrong_src) ... ok
+test_one_window_loses_pose_and_holds_diagnostic_tail (test_combined.CombinedTest.test_one_window_loses_pose_and_holds_diagnostic_tail) ... ok
+test_real_owner_wires_exclusion_and_closes_on_disconnect (test_combined.CombinedTest.test_real_owner_wires_exclusion_and_closes_on_disconnect) ... ok
+test_revoke_after_build_prevents_write (test_combined.CombinedTest.test_revoke_after_build_prevents_write) ... ok
+test_stale_timesync_and_partial_write_are_terminal (test_combined.CombinedTest.test_stale_timesync_and_partial_write_are_terminal) ... ok
+test_timesync_expiry_stops_window (test_combined.CombinedTest.test_timesync_expiry_stops_window) ... ok
+test_unready_log_or_busy_transport_refuses_admission (test_combined.CombinedTest.test_unready_log_or_busy_transport_refuses_admission) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.065s
+
+OK

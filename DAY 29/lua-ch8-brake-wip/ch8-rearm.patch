@@ -1,0 +1,131 @@
+--- a/gpio17_stop_candidate/pixhawk/ugv_brake.lua
++++ b/gpio17_stop_candidate/pixhawk/ugv_brake.lua
+@@ -67,7 +67,7 @@
+     assert(link <= 31 and step > 0 and step <= 1000, "Invalid brake link or ramp")
+     assert(ch_apply >= 800 and ch_apply <= 2200 and ch_release >= 800 and ch_release <= 2200
+            and math.abs(ch_apply - ch_release) >= 200, "Invalid CH8 switch points")
+-    local last_permit, last_hold, authorized = nil, nil, false
++    local last_permit, last_apply_hold, authorized = nil, nil, false
+     local left, right = la, ra
+     local function ramp(value, target)
+         return value + math.max(-step, math.min(step, target - value))
+@@ -83,10 +83,14 @@
+         end
+         local now = millis()
+         if last_permit and (now - last_permit):toint() >= lease then
+-            last_permit, last_hold, authorized = nil, nil, false
++            last_permit, last_apply_hold, authorized = nil, nil, false
+         end
+         local pwm = rc:has_valid_input() and rc:get_pwm(8)
+-        local manual_release = type(pwm) == "number" and not around(pwm, ch_apply) and around(pwm, ch_release)
++        local manual_apply = type(pwm) == "number" and around(pwm, ch_apply)
++        local manual_release = type(pwm) == "number" and around(pwm, ch_release)
++        if type(pwm) ~= "number" then
++            last_permit, last_apply_hold, authorized = nil, nil, false
++        end
+         for _ = 1, 4 do
+             local bytes, channel, received = mavlink:receive_chan()
+             if not bytes then break end
+@@ -94,13 +98,15 @@
+             if channel == link and age and age >= 0 and age < lease then
+                 local state, sent_ms = gate_packet(bytes)
+                 if state == HOLD then
+-                    last_permit, last_hold, authorized = nil, received, false
++                    if authorized then last_apply_hold = nil end
++                    last_permit, authorized = nil, false
++                    if manual_apply then last_apply_hold = received end
+                     if report_hold then report_hold(now, "FUNCTIONAL", sent_ms) end
+                 elseif not fallback and state == RESET_RELEASE then
+-                    local hold_age = last_hold and (received - last_hold):toint()
++                    local hold_age = last_apply_hold and (received - last_apply_hold):toint()
+                     authorized = hold_age ~= nil and hold_age >= 0 and hold_age < lease
+-                                 and type(pwm) == "number"
+-                    last_hold = nil
++                                 and (manual_apply or manual_release)
++                    last_apply_hold = nil
+                     last_permit = authorized and received or nil
+                 elseif not fallback and state == KEEP and last_permit then
+                     last_permit = received
+@@ -108,9 +114,6 @@
+             end
+         end
+ 
+-        if type(pwm) ~= "number" then
+-            last_permit, last_hold, authorized = nil, nil, false
+-        end
+         local released = authorized and manual_release
+         left = ramp(left, released and lr or la)
+         right = ramp(right, released and rr or ra)
+--- a/gpio17_stop_candidate/pixhawk/test_ugv_brake.lua
++++ b/gpio17_stop_candidate/pixhawk/test_ugv_brake.lua
+@@ -39,21 +39,13 @@
+ rx(0); tick()
+ rx(2, 1); rx(2, 0, 400); rx(2, 0, 0, 42)
+ tick(); read(1800, 1200)
+-pwm = 2000; rx(2); tick(); read(1800, 1200)  -- Manual APPLY overrides RESET.
+-pwm = 1000; rx(1); tick(); read(1500, 1500)  -- Manual control after RESET.
++pwm = 2000; rx(0); tick()
++rx(2); tick(); read(1800, 1200)
++pwm = 1000; rx(1); tick(); read(1500, 1500)
+ tick(); read(1200, 1800)
+-pwm = 2000; tick(); tick(); read(1800, 1200)
+-pwm = 1000; tick(); tick(); read(1200, 1800)
+-rx(0); tick(); tick(); read(1800, 1200)
+-rx(2); tick(); read(1500, 1500)  -- RESET releases when CH8 is already in RELEASE.
+-rx(1); tick(); read(1200, 1800)
+-rx(0); tick(); read(1500, 1500)  -- STOP interrupts release.
++rx(0); tick(); read(1500, 1500) -- STOP interrupts release.
+ tick(); read(1800, 1200)
+-rx(2); tick(); rx(1); tick(); read(1200, 1800)
+-rc_valid = false; tick(); tick(); read(1800, 1200)
+-rc_valid = true; rx(1); tick(); read(1800, 1200)
+-rx(0); tick(); rx(2); tick(); tick(); read(1200, 1800)
+-tick(400); tick(); read(1800, 1200)
++rx(2); rx(1); tick(); read(1800, 1200) -- Still in RELEASE after STOP.
+ update = dofile("pixhawk/ugv_brake.lua")
+ rx(1); tick(); read(1800, 1200)
+ config.SERVO5_FUNCTION = 58
+@@ -85,23 +77,30 @@
+ pwm = 2000
+ update = dofile("pixhawk/ugv_brake.lua")
+ read(999, 999)
+-rx(0); tick()
+-rx(2); settle(); read(2000, 2000)
+-pwm = 999; rx(1); settle(); read(999, 999)
+-pwm = 2000; rx(1); settle(); read(2000, 2000)
++local function permit_after_apply()
++    pwm = 999; rx(0); tick(); read(999, 999)
++    pwm = 2000; rx(0); tick()
++    rx(2); settle(); read(2000, 2000)
++end
++local function reject_held_release()
++    rx(0); tick()
++    rx(2); rx(1); settle(); read(999, 999)
++end
++reject_held_release()
++permit_after_apply()
+ rx(0); settle(); read(999, 999)
+-rx(2); settle(); read(2000, 2000)
++reject_held_release()
++permit_after_apply()
+ rc_valid = false; settle(); read(999, 999)
+-rc_valid = true; rx(1); settle(); read(999, 999)
+-rx(0); tick(); tick(350)
+-rx(2); settle(); read(999, 999) -- Expired HOLD cannot authorize RESET.
+-rx(0); tick()
+-rx(2); settle(); read(2000, 2000)
++rc_valid = true; reject_held_release()
++pwm = 999; rx(0); tick(); tick(350)
++pwm = 2000; reject_held_release() -- Expired APPLY/HOLD cannot authorize RESET.
++permit_after_apply()
+ tick(350); settle(); read(999, 999) -- Owner lease lost.
+-rx(0); tick()
+-rx(2); settle(); read(2000, 2000)
++reject_held_release()
++permit_after_apply()
+ update = dofile("pixhawk/ugv_brake.lua")
+-rx(1); settle(); read(999, 999) -- Restart requires a new HOLD and RESET.
++reject_held_release()
+ config.SERVO6_MAX, config.UGVB_R_RELEASE = 2100, 2100
+ local ok, err = pcall(dofile, "pixhawk/ugv_brake.lua")
+ assert(not ok and err:find("Invalid brake endpoints", 1, true))

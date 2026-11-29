@@ -1,0 +1,44 @@
+test_marker_for_other_boot_or_mission_ignored (test_first_run.Admission.test_marker_for_other_boot_or_mission_ignored) ... ok
+test_no_marker_no_admission (test_first_run.Admission.test_no_marker_no_admission) ... ok
+test_one_shot_admission (test_first_run.Admission.test_one_shot_admission) ... ok
+test_only_verified_mission (test_first_run.Admission.test_only_verified_mission) ... ok
+test_real_mission_owner_gates_are_not_bypassed (test_first_run.Admission.test_real_mission_owner_gates_are_not_bypassed) ... ok
+test_refusal_is_final (test_first_run.Admission.test_refusal_is_final) ... ok
+test_used_claim_refuses_without_call (test_first_run.Admission.test_used_claim_refuses_without_call) ... ok
+test_mission_grant_adds_transform_hash (test_first_run.AlignmentStatus.test_mission_grant_adds_transform_hash) ... ok
+test_reasons (test_first_run.AlignmentStatus.test_reasons) ... ok
+test_template_matches_checked_fields (test_first_run.AlignmentStatus.test_template_matches_checked_fields) ... ok
+test_absent_home_is_set_and_read_back (test_first_run.HomeReplacement.test_absent_home_is_set_and_read_back) ... ok
+test_ack_for_other_sender_ignored_then_timeout (test_first_run.HomeReplacement.test_ack_for_other_sender_ignored_then_timeout) ... ok
+test_guard_loss_before_write_blocks (test_first_run.HomeReplacement.test_guard_loss_before_write_blocks) ... ok
+test_home_readback_mismatch_blocks (test_first_run.HomeReplacement.test_home_readback_mismatch_blocks) ... ok
+test_matching_home_is_not_rewritten_but_read_back (test_first_run.HomeReplacement.test_matching_home_is_not_rewritten_but_read_back) ... ok
+test_missing_origin_never_sets_origin_or_home (test_first_run.HomeReplacement.test_missing_origin_never_sets_origin_or_home) ... ok
+test_origin_and_src2_actions_unchanged (test_first_run.HomeReplacement.test_origin_and_src2_actions_unchanged) ... ok
+test_origin_changed_after_home_blocks (test_first_run.HomeReplacement.test_origin_changed_after_home_blocks) ... ok
+test_origin_mismatch_never_sends_home (test_first_run.HomeReplacement.test_origin_mismatch_never_sends_home) ... ok
+test_owner_epoch_change_blocks (test_first_run.HomeReplacement.test_owner_epoch_change_blocks) ... ok
+test_rejected_ack_blocks (test_first_run.HomeReplacement.test_rejected_ack_blocks) ... ok
+test_replaces_existing_different_home_with_independent_readback (test_first_run.HomeReplacement.test_replaces_existing_different_home_with_independent_readback) ... ok
+test_unsafe_owner_never_claims (test_first_run.HomeReplacement.test_unsafe_owner_never_claims) ... ok
+test_used_claim_blocks_without_writes (test_first_run.HomeReplacement.test_used_claim_blocks_without_writes) ... ok
+test_ack_timeout_no_retry (test_first_run.LocalPositionInterval.test_ack_timeout_no_retry) ... ok
+test_constructor_rejects_unsupported (test_first_run.LocalPositionInterval.test_constructor_rejects_unsupported) ... ok
+test_disabled_by_default (test_first_run.LocalPositionInterval.test_disabled_by_default) ... ok
+test_not_sent_while_armed_or_command_pending (test_first_run.LocalPositionInterval.test_not_sent_while_armed_or_command_pending) ... ok
+test_rate_from_autopilot_timestamps (test_first_run.LocalPositionInterval.test_rate_from_autopilot_timestamps) ... ok
+test_rejected_ack (test_first_run.LocalPositionInterval.test_rejected_ack) ... ok
+test_restore_default_rate (test_first_run.LocalPositionInterval.test_restore_default_rate) ... ok
+test_single_request_and_ack (test_first_run.LocalPositionInterval.test_single_request_and_ack) ... ok
+test_waits_for_local_ekf_action (test_first_run.LocalPositionInterval.test_waits_for_local_ekf_action) ... ok
+test_admission_requires_mission_profile_and_fixed_marker (test_first_run.Parser.test_admission_requires_mission_profile_and_fixed_marker) ... ok
+test_ekf_xy_still_excludes_missions (test_first_run.Parser.test_ekf_xy_still_excludes_missions) ... ok
+test_home_action_profile (test_first_run.Parser.test_home_action_profile) ... ok
+test_home_action_still_excludes_missions_and_tx (test_first_run.Parser.test_home_action_still_excludes_missions_and_tx) ... ok
+test_interval_requires_hold_only_navigation_owner (test_first_run.Parser.test_interval_requires_hold_only_navigation_owner) ... ok
+test_operator_profiles_stay_write_free (test_first_run.Parser.test_operator_profiles_stay_write_free) ... ok
+
+----------------------------------------------------------------------
+Ran 39 tests in 0.072s
+
+OK

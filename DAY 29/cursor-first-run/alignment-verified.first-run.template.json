@@ -1,0 +1,28 @@
+{
+  "boot_id": "REPLACE_WITH_/proc/sys/kernel/random/boot_id_OF_THIS_BOOT",
+  "camera_mount_verified": true,
+  "mapped_markers_verified": true,
+  "sha256": {
+    "camera_calibration_fisheye.npz": "ca315d373b97009a32c5e8c4b1b6fd8c5db651fc73db667c3b5d37167f45cf10",
+    "rover_config.json": "855c55022ec6fce6462f4e0df916bba490cdeab5fda66f64ba0492b1d9e68643",
+    "marker_map.json": "b1a0707d53614c83869e4adffd5ab0d82a9a593969cc1fd606c4b0fabe49039d",
+    "pose_transform_2d.py": "0580d2324699e65b2cc1cfb8f6a7886b8960e0a6c8731e18d6da1ae0a8ee5d4a"
+  },
+  "scope": {
+    "purpose": "FIRST_CONTROLLED_RUN_FUNCTIONAL_ONLY",
+    "markers": [23],
+    "section_m": [0.0, 0.5],
+    "evidence": ["HOME and ID23 geometry (bench)", "marker code direction by photo", "active optical file hashes"],
+    "accepted_residual_m": {"lens_centre_3d": 0.0857, "lens_centre_horizontal": 0.0848},
+    "static_xy_bias_m": {"along": -0.0506, "lateral": -0.0770},
+    "not_accepted_for": ["MVP +/-0.10 m stop acceptance", "markers 24/25", "payload", "speed above first-run limit"],
+    "operator": "REPLACE",
+    "approved_at_utc": "REPLACE"
+  },
+  "nav_mission": {
+    "vesc_physically_isolated": true,
+    "expires_monotonic": "REPLACE_NUMBER_owner_clock",
+    "ekf_origin_wgs84_msl": [45, 15, 0],
+    "datum_to_ekf_ned": ["REPLACE_NORTH_M", "REPLACE_EAST_M", "REPLACE_HEADING_DEG"]
+  }
+}

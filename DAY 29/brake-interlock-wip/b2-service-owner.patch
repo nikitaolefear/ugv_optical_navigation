@@ -1,0 +1,270 @@
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -50,6 +50,8 @@
+     parser.add_argument('--functional-brake-boot-id', help='Bench-approved functional brake lease for this boot')
+     parser.add_argument('--brake-hold-only', action='store_true',
+                         help='Bench GPIO17 verification with HOLD as the only brake message')
++    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT',),
++                        help='One explicitly approved stationary brake service cycle')
+     pwm = parser.add_mutually_exclusive_group()
+     pwm.add_argument('--observe-brake-pwm', action='store_true')
+     pwm.add_argument('--brake-pwm-interval-us', type=int, choices=(500000, 0, -1),
+@@ -60,6 +62,12 @@
+     parser.add_argument('--stage3-log-approval-file')
+     parser.add_argument('--stage3-log-journal-directory')
+     args = parser.parse_args(argv)
++    if args.isolated_brake_cycle and (
++            not args.brake_hold_only or not args.web_disarm_socket or args.web_arm_boot_id
++            or args.externalnav_tx or args.externalnav_bench_profile or args.nav_bench_tx
++            or args.nav_mission_tx or args.dynamic_mission_profile or args.stage3_operator_mode
++            or args.enable_bench_hold or args.ch6_mode_change or args.local_ekf_bench_action):
++        parser.error('Isolated brake cycle requires the inhibited HOLD-only profile without mission or navigation writes')
+     if (bool(args.stage3_log_approval_file) != bool(args.stage3_log_journal_directory)
+             or (args.stage3_log_approval_file and (args.stage3_operator_mode != 'B2'
+                 or args.diagnostic_params or args.diagnostic_brake_params
+@@ -135,6 +143,8 @@
+     if interlock_io is not None and native_interlock is not None:
+         raise ValueError('Supply only one verified hardware interlock provider')
+     args = parse_args()
++    if args.isolated_brake_cycle and (interlock_io is not None or native_interlock is not None):
++        raise ValueError('Isolated brake service must not provide traction interlock authority')
+     planar_tx = args.nav_bench_tx or args.nav_mission_tx
+     if args.brake_hold_only and not os.path.isfile(args.inhibit_file):
+         raise RuntimeError('Brake HOLD-only requires the DISARM inhibit marker')
+@@ -181,6 +191,7 @@
+     arm = None
+     operator = None
+     log_queue = None
++    gpio_observer = None
+     if args.web_disarm_socket:
+         from disarm_control.engine import DisarmEngine, disarm_sender
+         from disarm_control.ipc import BRAKE_OPERATIONS, MISSION_OPERATIONS, OwnerServer, SocketPolicy
+@@ -208,6 +219,7 @@
+         production = OwnerProductionStop(reader, bench, args.web_disarm_db + '.stop-reset.sqlite3',
+                                          native=native)
+         atexit.register(production.close)
++        gpio_observer = production.gpio_observed
+ 
+         from pathlib import Path
+         from production_stop.web_arm import WebArm, arm_sender
+@@ -216,11 +228,25 @@
+             from production_stop.brake_link import BrakeLink
+             try:
+                 if args.functional_brake_boot_id == Path('/proc/sys/kernel/random/boot_id').read_text().strip():
+-                    brake = BrakeLink(reader, control, production, encoder,
+-                                      lambda: diagnostics.rc, hold_only=args.brake_hold_only,
+-                                      rc_health=lambda: diagnostics.sys,
+-                                      parameters=lambda: diagnostics.params,
+-                                      release_inhibited=guarded.policy.blocked)
++                    if args.isolated_brake_cycle:
++                        from production_stop.bench_brake_link import BenchBrakeLink
++                        if not os.path.isfile(args.inhibit_file) or not guarded.policy.blocked():
++                            raise RuntimeError('Isolated brake cycle requires the active inhibit marker')
++                        brake = BenchBrakeLink(
++                            reader, control, production, encoder, lambda: diagnostics.rc,
++                            rc_health=lambda: diagnostics.sys,
++                            inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
++
++                        def gpio_observer(contact, observed_at):
++                            with reader.lock:
++                                brake.observe_front(contact, observed_at)
++                                production.gpio_observed(contact, observed_at)
++                    else:
++                        brake = BrakeLink(reader, control, production, encoder,
++                                          lambda: diagnostics.rc, hold_only=args.brake_hold_only,
++                                          rc_health=lambda: diagnostics.sys,
++                                          parameters=lambda: diagnostics.params,
++                                          release_inhibited=guarded.policy.blocked)
+                     production.brake = brake
+                     reader.owner_lost = brake.owner_lost
+                 elif args.brake_hold_only:
+@@ -511,7 +537,7 @@
+         atexit.register(channel.close)
+     stop = threading.Event()
+     gpio = threading.Thread(target=monitor, args=(bench, stop),
+-                            kwargs={'observer': production.gpio_observed if production else None},
++                            kwargs={'observer': gpio_observer},
+                             daemon=True)
+     page_app=create_app(bench,hold=True)
+     from flask import jsonify
+--- a/owner/stop_latch_test/diagnostics.py
++++ b/owner/stop_latch_test/diagnostics.py
+@@ -144,8 +144,17 @@
+             return current and row is not None and _finite(row['age_s']) and 0 <= row['age_s'] < 3
+ 
+         rc_fresh, servo_fresh = fresh(rc), fresh(servo)
++        command = 'UNKNOWN'
++        if servo_fresh:
++            pair = (servo['servo5_raw_us'], servo['servo6_raw_us'])
++            if pair == (999, 999):
++                command = 'APPLY'
++            elif pair == (2000, 2000):
++                command = 'RELEASE'
+         return {
+             'source': 'PIXHAWK_REPORTED_PWM',
++            'brake_command': command,
++            'mechanical_brake_state': 'UNCONFIRMED',
+             'rc_state': 'FRESH' if rc_fresh else 'STALE' if rc else 'NOT_RECEIVED',
+             'servo_state': 'FRESH' if servo_fresh else 'STALE' if servo else 'NOT_RECEIVED',
+             'rc8_us': rc8 if rc_fresh and type(rc8) is int and 800 <= rc8 <= 2200 else None,
+--- a/production_stop/brake_link.py
++++ b/production_stop/brake_link.py
+@@ -9,6 +9,7 @@
+ class BrakeLink:
+     HOLD, KEEP, RELEASE = range(3)
+     LEASE = .350
++    wire_name = b'UGVBRAKE03'
+ 
+     def __init__(self, reader, disarm, stop, encoder, rc_snapshot, write=os.write, *,
+                  hold_only=False, rc_health=lambda: None, parameters=lambda: {},
+@@ -180,6 +181,12 @@
+         self.request_id = request_id
+         self.web_requested = True
+ 
++    def _release_sent(self):
++        self.stop.record_brake_result('BRAKE_RELEASE_REQUEST_SENT', self.request_id,
++                                      'PHYSICAL_POSITION_UNCONFIRMED')
++        if not self.stop.storage_fault and not self.stop.core.snapshot().stop_latch:
++            self.phase = 'SENT'
++
+     def tick(self, fd):
+         from pymavlink.dialects.v20 import ardupilotmega as mav
+ 
+@@ -193,16 +200,13 @@
+                 if self.last_sent is not None and state == self.last_state and now - self.last_sent < .1:
+                     return
+                 packet = mav.MAVLink_named_value_int_message(
+-                    int(now * 1000) & 0xffffffff, b'UGVBRAKE03', state).pack(self.encoder)
++                    int(now * 1000) & 0xffffffff, self.wire_name, state).pack(self.encoder)
+                 if self.write(fd, packet) != len(packet):
+                     raise OSError('Partial brake gate write')
+                 self.encoder.seq = (self.encoder.seq + 1) % 256
+                 self.last_sent, self.last_state = now, state
+                 if state == self.RELEASE:
+-                    self.stop.record_brake_result('BRAKE_RELEASE_REQUEST_SENT', self.request_id,
+-                                                  'PHYSICAL_POSITION_UNCONFIRMED')
+-                    if not self.stop.storage_fault and not self.stop.core.snapshot().stop_latch:
+-                        self.phase = 'SENT'
++                    self._release_sent()
+             except Rejected:
+                 self.owner_lost()
+             except Exception:
+--- a/production_stop/hardwired_interlock.py
++++ b/production_stop/hardwired_interlock.py
+@@ -1,5 +1,8 @@
+ """Adapter for reviewed, isolated I/O on an independent traction interlock.
+ 
++This contract applies to powered traction. The isolated brake service has
++no authority to energize traction. Brake command PWM is never interlock feedback.
++
+ This module defines the signal contract. It cannot select a pin, energize
+ a contactor, release a brake, or reset the safety controller.
+ """
+--- /dev/null
++++ b/production_stop/bench_brake_link.py
+@@ -0,0 +1,105 @@
++"""One isolated brake cycle. Install only in the temporary bench owner tree."""
++
++from disarm_control.engine import Rejected, finite
++from .brake_link import BrakeLink
++
++
++class BenchBrakeLink(BrakeLink):
++    wire_name = b'UGVBENCH01'
++    setup_s = 30.0
++    release_s = 3.0
++
++    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, **kwargs):
++        super().__init__(reader, disarm, stop, encoder, rc_snapshot,
++                         hold_only=True, **kwargs)
++        self.inhibited = inhibited
++        self.setup_deadline = reader.clock() + self.setup_s
++        self.release_deadline = None
++        self.front_at = None
++        self.phase = 'BENCH_WAIT_APPLY'
++
++    def _finish(self, reason):
++        if self.phase != 'BENCH_FINISHED':
++            self.phase, self.fault_reason = 'BENCH_FINISHED', reason
++
++    def observe_front(self, contact, observed_at):
++        # The owner calls this under the reader lock before any journal I/O.
++        if contact == 'RELEASED':
++            self.front_at = observed_at
++        else:
++            if contact == 'PRESSED':
++                expired = self.release_deadline is not None and observed_at >= self.release_deadline
++                self._finish('BENCH_WINDOW_EXPIRED' if expired else 'BENCH_GPIO_STOP')
++            elif self.front_at is not None:
++                self._finish('BENCH_GPIO_UNKNOWN')
++            self.front_at = None
++
++    def owner_lost(self):
++        self._finish('BENCH_OWNER_LOST')
++        super().owner_lost()
++
++    def _heartbeat(self, now):
++        try:
++            return super()._heartbeat(now)
++        except Rejected:
++            if self.phase != 'BENCH_WAIT_APPLY':
++                self._finish('BENCH_HEARTBEAT_LOST')
++            raise
++
++    def _fail(self, reason):
++        self._finish(reason)
++        self.stop.latch_for_brake()
++
++    def _rc_position(self, now):
++        health = self.rc_health()
++        receiver = 1 << 16
++        if (not health or not finite(health.get('at')) or not 0 <= now - health['at'] < 1.5
++                or not all(health.get(field, 0) & receiver for field in ('present', 'enabled', 'health'))):
++            return None
++        row = self.rc_snapshot()
++        if not row or not finite(row.get('at')) or not 0 <= now - row['at'] < 1.5:
++            return None
++        pwm = row['channels'].get('8')
++        if type(pwm) is not int or not 800 <= pwm <= 2200:
++            return None
++        if abs(pwm - 999) <= 75:
++            return 'APPLY'
++        if abs(pwm - 2000) <= 75:
++            return 'RELEASE'
++        return 'BETWEEN'
++
++    def _state(self, now, hb):
++        if self.phase == 'BENCH_FINISHED':
++            return self.HOLD
++        if (hb.base_mode & 128 or not self.inhibited() or self.stop.storage_fault or
++                not self.stop.committed_latch or not self.stop.core.snapshot().stop_latch or
++                self.stop.bench.disarm_pending()):
++            self._finish('BENCH_PRECONDITION_LOST')
++            return self.HOLD
++        deadline = self.release_deadline if self.release_deadline is not None else self.setup_deadline
++        if now >= deadline:
++            self._finish('BENCH_WINDOW_EXPIRED')
++            return self.HOLD
++        position = self._rc_position(now)
++        if self.front_at is None or not 0 <= now - self.front_at < .5 or position is None:
++            if self.phase != 'BENCH_WAIT_APPLY':
++                self._finish('BENCH_INPUT_STALE')
++            return self.HOLD
++        if self.phase == 'BENCH_WAIT_APPLY':
++            if position == 'APPLY':
++                self.phase = 'BENCH_READY'
++            return self.HOLD
++        if self.phase == 'BENCH_READY':
++            if position == 'RELEASE' and self.last_state == self.HOLD and self.last_sent is not None:
++                self.phase = 'BENCH_RELEASE'
++                self.release_deadline = now + self.release_s
++                return self.RELEASE
++            return self.HOLD
++        if position != 'RELEASE':
++            self._finish('BENCH_CH8_LEFT_RELEASE')
++            return self.HOLD
++        return self.KEEP
++
++    def _release_sent(self):
++        # A serial write is not Lua receipt or brake position feedback.
++        self.stop.record_brake_result('BENCH_RELEASE_SENT', None, 'PHYSICAL_POSITION_UNCONFIRMED')
