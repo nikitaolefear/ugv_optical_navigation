@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import threading
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -7,7 +8,10 @@ from types import SimpleNamespace
 from disarm_control.log_disarmed import FAILSAFE_BASELINE, FAILSAFE_TARGET, GUARDS, Refused, execute_failsafe
 from disarm_control.log_queue import LogQueue, identity, mav
 from navigation.dynamic_mission import OwnerEvidence, compile_leg
-from navigation.mission_owner import MissionOwner
+from navigation.mission_owner import AUTO, HOLD, MissionOwner
+from navigation.dynamic_mission import Blocked
+from stop_latch_test.externalnav import ExternalNav
+from stop_latch_test.hold_runner import build_owner_heartbeat
 
 
 class FailsafeWrites(unittest.TestCase):
@@ -118,6 +122,100 @@ class FirstRunLimits(unittest.TestCase):
         self.owner.diagnostics.params['WP_SPEED']['value'] = .1
         self.owner.session.config['stop_at_endpoint_s'] = 0
         self.assertFalse(self.owner._first_run_ready(1.1))
+
+
+    def prepare_bench(self):
+        owner = self.owner
+        owner.reader.lock = threading.RLock()
+        owner.reader.clock = lambda: 1.1
+        owner.first_run = True
+        owner.isolated_auto_phase = 'CLOSED'
+        owner.execution_admitted = False
+        owner.state, owner.epoch = 'VERIFIED', 2
+        owner.session.execution_coverage_confirmed = True
+        self.hb = SimpleNamespace(custom_mode=HOLD, base_mode=1)
+        owner._hb = lambda now: (now, self.hb)
+        owner._nav_valid = lambda now: self.nav_ready
+        owner.nav = SimpleNamespace(fault=False, static_revoked=False)
+        owner._queue_hold = lambda: self.stops.append('HOLD')
+        self.stops = []
+        self.nav_ready = False
+        return owner
+
+    def test_disarmed_auto_keeps_verified_transfer_and_never_admits_motion(self):
+        owner = self.prepare_bench()
+        proof = owner.transfer
+        owner.begin_isolated_auto()
+        owner.tick_isolated_auto(True)
+        self.assertEqual(owner.isolated_auto_phase, 'PREPARING')
+        self.nav_ready = True
+        owner.tick_isolated_auto(True)
+        self.assertEqual(owner.isolated_auto_phase, 'READY')
+        self.hb.custom_mode = AUTO
+        owner.tick_isolated_auto(True)
+        self.assertEqual(owner.isolated_auto_phase, 'AUTO_DISARMED')
+        self.assertFalse(owner._motion_authorized(1.1))
+        with self.assertRaises(Blocked):
+            owner.admit_execution()
+        self.hb.custom_mode = HOLD
+        owner.tick_isolated_auto(True)
+        self.assertEqual(owner.isolated_auto_phase, 'FINISHED')
+        self.assertIs(owner.transfer, proof)
+        self.assertEqual(proof.phase, 'VERIFIED')
+        self.hb.custom_mode = AUTO
+        owner.tick_isolated_auto(True)
+        self.assertFalse(owner.isolated_auto_active())
+        with self.assertRaises(Blocked):
+            owner.begin_isolated_auto()
+
+    def test_stop_loss_of_pose_and_unexpected_arm_revoke_without_retry(self):
+        for reason in ('stop', 'pose', 'arm', 'epoch'):
+            with self.subTest(reason=reason):
+                owner = self.prepare_bench()
+                owner.reader.heartbeat_safety_serial = 2
+                owner.begin_isolated_auto()
+                self.nav_ready = True
+                owner.tick_isolated_auto(True)
+                self.hb.custom_mode = AUTO
+                owner.tick_isolated_auto(True)
+                if reason == 'pose':
+                    self.nav_ready = False
+                if reason == 'arm':
+                    self.hb.base_mode |= 128
+                if reason == 'epoch':
+                    owner.reader.heartbeat_safety_serial += 1
+                owner.tick_isolated_auto(reason != 'stop')
+                self.assertEqual(owner.isolated_auto_phase, 'REVOKED')
+                self.assertEqual(self.stops, ['HOLD'])
+                owner.tick_isolated_auto(True)
+                self.assertEqual(self.stops, ['HOLD'])
+
+    def test_existing_writer_and_heartbeat_share_tick_in_disarmed_auto(self):
+        owner = self.prepare_bench()
+        wire = []
+        write = lambda fd, data: wire.append((fd, data)) or len(data)
+        nav = ExternalNav(owner.reader, write=write, alignment_check=lambda: True)
+        owner.nav = nav
+        owner.begin_isolated_auto()
+        self.nav_ready = True
+        owner.tick_isolated_auto(True)
+        self.hb.custom_mode = AUTO
+        owner.tick_isolated_auto(True)
+        nav.static_writer = lambda pose, now: (
+            mav.MAVLink_vision_position_estimate_message(1000000, 0, 0, 0, 0, 0, 0)
+            if owner.isolated_auto_active() else None)
+        nav.submit(dict(acquired_at=1, source_marker=23, x=0., y=0., z=0., q=[1., 0., 0., 0.]))
+        nav.tick(8)
+        heartbeat = build_owner_heartbeat(owner.reader.clock, mav.MAVLink(None, srcSystem=255, srcComponent=190),
+                                          mav.MAVLink_heartbeat_message(6, 8, 0, 0, 4, 3), write)
+        heartbeat(8, owner.isolated_auto_active())
+        decoder = mav.MAVLink(None)
+        self.assertEqual([(fd, decoder.decode(bytearray(data)).get_msgId()) for fd, data in wire],
+                         [(8, 102), (8, 0)])
+        owner.tick_isolated_auto(False)
+        nav.tick(8)
+        heartbeat(8, owner.isolated_auto_active())
+        self.assertEqual(len(wire), 2)
 
 
 if __name__ == '__main__':

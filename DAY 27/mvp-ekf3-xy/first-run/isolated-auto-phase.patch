@@ -1,0 +1,327 @@
+diff --git a/navigation/mission_owner.py b/navigation/mission_owner.py
+index 7550feb..dc5a833 100644
+--- a/navigation/mission_owner.py
++++ b/navigation/mission_owner.py
+@@ -28,6 +28,8 @@ class MissionOwner:
+         self.require_live_tx = require_live_tx
+         self.static_upload = static_upload
+         self.first_run = first_run
++        self.isolated_auto_phase = 'CLOSED'
++        self.isolated_auto_until = None
+         self.traction_readiness = traction_readiness or (
+             lambda: dict(ready=False, reason='TRACTION_READINESS_UNAVAILABLE'))
+         self.brake_command = brake_command or (lambda: None)
+@@ -155,7 +157,7 @@ class MissionOwner:
+             return False
+         return True
+ 
+-    def _first_run_ready(self, now):
++    def _verified_first_run(self):
+         config = self.session.config
+         if (config.get('survey', {}).get('reference') != 'LOCAL_HOME_NORTH'
+                 or config.get('stop_at_endpoint_s') != 2
+@@ -169,7 +171,10 @@ class MissionOwner:
+                                    config, OwnerEvidence(home=origin, origin=origin))
+         except Blocked:
+             return False
+-        if self.transfer.expected != expected:
++        return self.transfer.expected == expected
++
++    def _first_run_ready(self, now):
++        if not self._verified_first_run():
+             return False
+         sample = self.diagnostics.local_position
+         limit = self.diagnostics.params.get('WP_SPEED', {}).get('value')
+@@ -214,7 +219,7 @@ class MissionOwner:
+                 if self.first_run and (payload != FIRST_RUN_REQUEST or
+                                        type(payload.get('distance_m')) not in (int, float)):
+                     raise Blocked('FIRST_RUN_REQUIRES_HOME_TO_0_50_M')
+-                if self.pending or self.execution_admitted or self.state in ('RUNNING', 'HOLD'):
++                if self.isolated_auto_phase != 'CLOSED' or self.pending or self.execution_admitted or self.state in ('RUNNING', 'HOLD'):
+                     raise Blocked('Незавершена місія або HOLD')
+                 if self.state == 'FAILED':
+                     raise Blocked('Потрібне окреме приймання після помилки')
+@@ -254,10 +259,57 @@ class MissionOwner:
+         self.hold_queue = 'PENDING'
+         self.hold_deadline = self.reader.clock() + 3
+ 
++    def begin_isolated_auto(self):
++        """Enable only the DISARMED mode observation path, with no motion permit."""
++        with self.reader.lock:
++            now = self.reader.clock()
++            hb = self._hb(now)
++            if (not self.first_run or self.isolated_auto_phase != 'CLOSED'
++                    or self.execution_admitted or self.state != 'VERIFIED'
++                    or not self._verified_first_run() or not self.session.execution_coverage_confirmed
++                    or self.epoch != self.reader.heartbeat_safety_serial
++                    or not hb or hb[1].custom_mode != HOLD or hb[1].base_mode & 128):
++                raise Blocked('ISOLATED_AUTO_VERIFIED_MISSION_REQUIRED')
++            self.isolated_auto_phase = 'PREPARING'
++            self.isolated_auto_until = now + 30
++
++    def isolated_auto_active(self):
++        return self.isolated_auto_phase in ('PREPARING', 'READY', 'AUTO_DISARMED')
++
++    def tick_isolated_auto(self, safe):
++        """Advance phase before ExternalNav TX, retaining the same transfer proof."""
++        with self.reader.lock:
++            if not self.isolated_auto_active():
++                return
++            now = self.reader.clock()
++            hb = self._hb(now)
++            if (not safe or now >= self.isolated_auto_until
++                    or self.epoch != self.reader.heartbeat_safety_serial
++                    or not hb or hb[1].base_mode & 128 or not self._verified_first_run()
++                    or self.nav.fault or self.nav.static_revoked):
++                self.isolated_auto_phase = 'REVOKED'
++            elif self.isolated_auto_phase == 'PREPARING':
++                if hb[1].custom_mode != HOLD:
++                    self.isolated_auto_phase = 'REVOKED'
++                elif self._nav_valid(now):
++                    self.isolated_auto_phase = 'READY'
++            elif not self._nav_valid(now):
++                self.isolated_auto_phase = 'REVOKED'
++            elif hb[1].custom_mode == AUTO:
++                self.isolated_auto_phase = 'AUTO_DISARMED'
++            elif hb[1].custom_mode != HOLD:
++                self.isolated_auto_phase = 'REVOKED'
++            elif self.isolated_auto_phase == 'AUTO_DISARMED':
++                self.isolated_auto_phase = 'FINISHED'
++            if self.isolated_auto_phase == 'REVOKED':
++                self.state, self.reason = 'HOLD', 'ISOLATED_AUTO_GUARD_LOST'
++                self.failed_after_hold = True
++                self._queue_hold()
++
+     def admit_execution(self):
+         """Owner-local only. The current storage-only profile cannot pass this gate."""
+         with self.reader.lock:
+-            if not self._execution_ready(self.reader.clock()):
++            if self.isolated_auto_phase != 'CLOSED' or not self._execution_ready(self.reader.clock()):
+                 raise Blocked('Виконання місії не погоджене для цього профілю')
+             self.session.owner_started()
+             self.execution_admitted = True
+@@ -274,6 +326,8 @@ class MissionOwner:
+     def owner_lost(self):
+         with self.reader.lock:
+             self.samples.clear()
++            if self.isolated_auto_active():
++                self.isolated_auto_phase = 'REVOKED'
+             self.execution_admitted = False
+             if self.pending is not None:
+                 self._fail('OWNER_LINK_LOST')
+@@ -324,6 +378,8 @@ class MissionOwner:
+                 elif self.transfer.uploaded:
+                     self.state = 'UPLOADED'
+ 
++            if self.isolated_auto_active():
++                return
+             if self.state == 'VERIFIED' and hb and hb[1].custom_mode == AUTO:
+                 if (self.execution_admitted and hb[1].base_mode & 128
+                         and not command_pending and self._execution_safe(now)):
+@@ -381,6 +437,7 @@ class MissionOwner:
+         if self.require_live_tx and not self.nav.snapshot()['tx_enabled']:
+             locality = 'TX_STOPPED'
+         return dict(self.session.snapshot(), state=self.state, reason=self.reason,
++                    isolated_auto_phase=self.isolated_auto_phase,
+                     phase=self.transfer.phase,
+                     verified_readback=self.transfer.verified_readback(), hold_pending=self.hold_queue is not None,
+                     hold_observed=self.hold_observed,
+diff --git a/owner/stop_latch_test/hold_runner.py b/owner/stop_latch_test/hold_runner.py
+index 888179d..96399f8 100644
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -39,7 +39,7 @@ def root_directory(path):
+     return stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022
+ 
+ 
+-def mission_admission(mission, marker, pi_boot, claim_directory, blocked):
++def mission_admission(mission, marker, pi_boot, claim_directory, blocked, *, admit=None):
+     """One-shot Owner-local admission of the verified mission; never retried."""
+     status = dict(state='CLOSED', reason=None, request_id=None)
+ 
+@@ -62,7 +62,7 @@ def mission_admission(mission, marker, pi_boot, claim_directory, blocked):
+             status.update(state='REFUSED', reason='ADMISSION_ALREADY_USED_OR_UNAVAILABLE')
+             return
+         try:
+-            mission.admit_execution()
++            (admit or mission.admit_execution)()
+         except blocked as exc:
+             status.update(state='REFUSED', reason=str(exc))
+             return
+@@ -143,7 +143,13 @@ def parse_args(argv=None):
+                         help='Root-owned one-shot admission of the verified mission for this boot')
+     parser.add_argument('--gcs-heartbeat-bench', action='store_true',
+                         help='Opt in to Owner GCS heartbeat for an isolated B2-LOG bench')
++    parser.add_argument('--first-run-auto-bench', action='store_true',
++                        help='Permit one physically isolated DISARMED AUTO observation')
+     args = parser.parse_args(argv)
++    if args.first_run_auto_bench and not (
++            args.gcs_heartbeat_bench and args.stage3_lua_attestation_file
++            and args.dynamic_mission_profile and args.mission_admission_marker):
++        parser.error('Isolated AUTO requires the B2-LOG heartbeat and verified mission profile')
+     if args.gcs_heartbeat_bench and not (args.web_disarm_socket and
+             args.stage3_operator_mode == 'B2' and args.stage3_log_approval_file and
+             args.externalnav_observe_only and args.brake_hold_only and not args.ekf_xy_marker):
+@@ -165,7 +171,8 @@ def parse_args(argv=None):
+             or args.nav_bench_tx or args.nav_mission_tx or args.externalnav_tx
+             or args.web_arm_boot_id or args.local_ekf_bench_action or args.ch6_mode_change
+             or args.enable_bench_hold or args.brake_pwm_interval_us
+-            or args.local_position_interval_us is not None or args.mission_admission_marker):
++            or ((args.local_position_interval_us is not None or args.mission_admission_marker)
++                and not args.first_run_auto_bench)):
+         parser.error('operator profile requires observe-only HOLD-only; no TX or write actions')
+     if bool(args.stage3_bench_approval_file) != (args.stage3_operator_mode == 'B2'):
+         parser.error('B2 requires an independent physical isolation approval file')
+@@ -277,6 +284,7 @@ def main(*, interlock_io=None, native_interlock=None):
+     mode_change = None
+     mission = None
+     admission = admission_tick = None
++    auto_bench_gate = None
+     arm = None
+     operator = None
+     log_queue = None
+@@ -347,10 +355,12 @@ def main(*, interlock_io=None, native_interlock=None):
+                 traction_readiness=production.traction_readiness, latch_stop=production.latch_for_brake,
+                 brake_command=lambda: brake.phase if brake is not None else None)
+             def mission_owner_lost():
++                if args.first_run_auto_bench and mission.isolated_auto_active():
++                    nav.static_revoked = True
+                 brake.owner_lost()
+                 mission.owner_lost()
+             reader.owner_lost = mission_owner_lost
+-            if args.mission_admission_marker:
++            if args.mission_admission_marker and not args.first_run_auto_bench:
+                 from navigation.dynamic_mission import Blocked
+                 admission, admission_tick = mission_admission(
+                     mission, args.mission_admission_marker,
+@@ -579,6 +589,7 @@ def main(*, interlock_io=None, native_interlock=None):
+                 def xy_safe():
+                     s = operator_status()
+                     pwm = log_telemetry()
++                    pose = nav.route_pose()
+                     return (approved_isolation() and not bench.disarm_pending() and not diagnostics.fault
+                             and (diagnostics.firmware or {}).get('version') == '4.7.2'
+                             and diagnostics.readback_epoch == reader.heartbeat_safety_serial
+@@ -634,8 +645,65 @@ def main(*, interlock_io=None, native_interlock=None):
+ 
+                 reader.owner_lost = xy_owner_lost
+ 
++            if args.first_run_auto_bench:
++                from navigation.dynamic_mission import Blocked
++                from stop_latch_test.externalnav import alignment_record, static_planar_message
++
++                bench_record = None
++
++
++                def auto_bench_gate():
++                    status = operator_status()
++                    pwm = log_telemetry()
++                    return (approved_isolation() and status['disarmed'] and status['inhibit']
++                            and status['stop_latch'] and status['hold_only']
++                            and not diagnostics.fault and not log_queue.fault
++                            and not log_queue.job and operator.job is None and not operator.logs.busy
++                            and not bench.disarm_pending()
++                            and pwm['pwm_current'] and 0 <= pwm['servo_age'] < 3
++                            and pwm['servo5'] == pwm['servo6'] == 999
++                            and operator.source.read() == 2
++                            and root_directory(args.mission_admission_marker)
++                            and root_attested(args.mission_admission_marker,
++                                f'FIRST-RUN {pi_boot} {mission.transfer.request_id}')
++                            and bench_record is not None and alignment_record() == bench_record
++                            and diagnostics.readback_epoch == reader.heartbeat_safety_serial
++                            and pose is not None and pose['source_marker'] == 23)
++
++                def begin_auto_bench():
++                    nonlocal bench_record
++                    record = alignment_record()
++                    bench_record = record
++                    pose = nav.route_pose()
++                    if (not auto_bench_gate() or pose is None or pose['source_marker'] != 23
++                            or static_planar_message(pose, reader.clock(), diagnostics.origin,
++                                                      diagnostics.params, record, mission_session=True) is None
++                            or nav.sent != 0):
++                        raise Blocked('ISOLATED_AUTO_PREFLIGHT_REQUIRED')
++                    mission.begin_isolated_auto()
++                    nav.static_writer = auto_bench_writer
++
++                def auto_bench_writer(pose, now):
++                    # Gate sampled on the serial tick before taking the nav lock.
++                    stop = production.core.snapshot()
++                    if (not auto_bench_tick_ok or pose['source_marker'] != 23
++                            or not stop.stop_latch or stop.reasons or bench.disarm_pending()
++                            or not guarded.policy.blocked() or not approved_isolation()
++                            or not root_attested(args.mission_admission_marker,
++                                f'FIRST-RUN {pi_boot} {mission.transfer.request_id}')):
++                        return None
++                    return static_planar_message(pose, now, diagnostics.origin, diagnostics.params,
++                                                 bench_record, mission_session=True)
++
++                admission, admission_tick = mission_admission(
++                    mission, args.mission_admission_marker, pi_boot,
++                    str(Path(args.web_disarm_db).parent), Blocked, admit=begin_auto_bench)
++
+             def dispatch(peer, op, payload):
+                 with operator.lock:
++                    if (auto_bench_gate is not None and mission.isolated_auto_active()
++                            and (op == 'S3_BENCH_REQUEST' or op in LOG_OPS - {'S3_LOG_STATUS', 'S3_LOG_RESULT'})):
++                        raise Refused('ISOLATED_AUTO_TRANSPORT_HELD')
+                     if (xy_window is not None and xy_window.hold_transport()
+                             and (op == 'S3_BENCH_REQUEST' or op in LOG_OPS - {'S3_LOG_STATUS', 'S3_LOG_RESULT'})):
+                         raise Refused('STATIC_XY_TRANSPORT_HELD')
+@@ -649,6 +717,8 @@ def main(*, interlock_io=None, native_interlock=None):
+         else:
+             dispatch = operator.dispatch if operator is not None else None
+ 
++        last_bench_sync = None
++        auto_bench_tick_ok = False
+         owner_heartbeat = None
+         if args.gcs_heartbeat_bench:
+             owner_heartbeat = build_owner_heartbeat(reader.clock, encoder,
+@@ -656,7 +726,7 @@ def main(*, interlock_io=None, native_interlock=None):
+                     mav.MAV_TYPE_GCS, mav.MAV_AUTOPILOT_INVALID, 0, 0, mav.MAV_STATE_ACTIVE, 3))
+ 
+         def owner_tick(fd):
+-            nonlocal heartbeat_sent_at
++            nonlocal heartbeat_sent_at, auto_bench_tick_ok, last_bench_sync
+             guarded.tick(fd)
+             if brake is not None:
+                 brake.tick(fd)
+@@ -668,13 +738,24 @@ def main(*, interlock_io=None, native_interlock=None):
+                 navigation_hold.tick(fd, command_pending=bench.disarm_pending())
+             if mode_change is not None:
+                 mode_change.tick(fd, command_pending=bench.disarm_pending())
+-            diagnostics.tick(fd,command_pending=bench.disarm_pending() or
++            auto_bench_tick_ok = False
++            auto_bench_active = auto_bench_gate is not None and mission.isolated_auto_active()
++            if auto_bench_active:
++                with operator.lock:
++                    safe = auto_bench_gate()
++                    mission.tick_isolated_auto(safe)
++                    auto_bench_tick_ok = safe and mission.isolated_auto_active()
++                    now = reader.clock()
++                    if auto_bench_tick_ok and (last_bench_sync is None or now - last_bench_sync >= 1):
++                        if operator.probe.poll(lambda nonce: operator_send(fd, 'timesync', nonce)):
++                            last_bench_sync = now
++            diagnostics.tick(fd,command_pending=auto_bench_active or bench.disarm_pending() or
+                              (log_queue is not None and
+                               log_queue.job in ('failsafe_apply', 'failsafe_restore')) or
+                              (xy_window is not None and xy_window.hold_transport()) or
+                              (arm is not None and arm.active is not None) or
+                              (mode_change is not None and mode_change.writing))
+-            if operator is not None:
++            if operator is not None and not auto_bench_active:
+                 operator.tick(lambda op, *fields: operator_send(fd, op, *fields),
+                               connected=reader.state == 'READING' and reader.source == (1, 1),
+                               priority_clear=not bench.disarm_pending())
+@@ -696,9 +777,10 @@ def main(*, interlock_io=None, native_interlock=None):
+             if owner_heartbeat is not None:
+                 status = operator_status()
+                 sent_at = owner_heartbeat(fd, approved_isolation()
++                    and (auto_bench_gate is None or mission.isolated_auto_phase not in ('REVOKED', 'FINISHED'))
+                     and status['heartbeat_age'] is not None and 0 <= status['heartbeat_age'] < 1.5
+                     and status['disarmed'] and status['inhibit'] and status['stop_latch']
+-                    and not status['tx_enabled'] and not diagnostics.fault
++                    and (not status['tx_enabled'] or auto_bench_tick_ok) and not diagnostics.fault
+                     and not production.storage_fault and not bench.disarm_pending())
+         reader.bench_tick = owner_tick
+         stop_operations = {'STOP_STATUS': production.status}
