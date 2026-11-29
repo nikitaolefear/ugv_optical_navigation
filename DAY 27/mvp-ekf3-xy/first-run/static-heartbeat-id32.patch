@@ -1,0 +1,99 @@
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -145,14 +145,23 @@
+                         help='Opt in to Owner GCS heartbeat for an isolated B2-LOG bench')
+     parser.add_argument('--first-run-auto-bench', action='store_true',
+                         help='Permit one physically isolated DISARMED AUTO observation')
++    parser.add_argument('--static-heartbeat-id32', action='store_true',
++                        help='Isolated StaticXYWindow with Owner heartbeat and ID32 at 10 Hz')
+     args = parser.parse_args(argv)
++    if args.static_heartbeat_id32 and not (
++            args.ekf_xy_marker and args.gcs_heartbeat_bench
++            and args.local_position_interval_us == 100000
++            and not args.dynamic_mission_profile and not args.first_run_auto_bench
++            and not args.mission_admission_marker):
++        parser.error('Static heartbeat/ID32 requires the isolated EKF XY profile without missions')
+     if args.first_run_auto_bench and not (
+             args.gcs_heartbeat_bench and args.stage3_lua_attestation_file
+             and args.dynamic_mission_profile and args.mission_admission_marker):
+         parser.error('Isolated AUTO requires the B2-LOG heartbeat and verified mission profile')
+     if args.gcs_heartbeat_bench and not (args.web_disarm_socket and
+             args.stage3_operator_mode == 'B2' and args.stage3_log_approval_file and
+-            args.externalnav_observe_only and args.brake_hold_only and not args.ekf_xy_marker):
++            args.externalnav_observe_only and args.brake_hold_only
++            and (not args.ekf_xy_marker or args.static_heartbeat_id32)):
+         parser.error('Owner heartbeat requires an isolated TX-off B2-LOG Owner')
+     if args.local_position_interval_us is not None and not (args.brake_hold_only and args.navigation_readback):
+         parser.error('LOCAL_POSITION_NED interval requires the HOLD-only navigation readback owner')
+@@ -172,7 +181,7 @@
+             or args.web_arm_boot_id or args.local_ekf_bench_action or args.ch6_mode_change
+             or args.enable_bench_hold or args.brake_pwm_interval_us
+             or ((args.local_position_interval_us is not None or args.mission_admission_marker)
+-                and not args.first_run_auto_bench)):
++                and not (args.first_run_auto_bench or args.static_heartbeat_id32))):
+         parser.error('operator profile requires observe-only HOLD-only; no TX or write actions')
+     if bool(args.stage3_bench_approval_file) != (args.stage3_operator_mode == 'B2'):
+         parser.error('B2 requires an independent physical isolation approval file')
+@@ -586,11 +595,13 @@
+                     return (stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022
+                             and root_attested(args.ekf_xy_marker, f'EKF-XY {pi_boot} {token}'))
+ 
+-                def xy_safe():
++                def xy_safe(require_interval_ack=True):
+                     s = operator_status()
+                     pwm = log_telemetry()
+                     pose = nav.route_pose()
+                     return (approved_isolation() and not bench.disarm_pending() and not diagnostics.fault
++                            and (not args.static_heartbeat_id32 or not require_interval_ack
++                                 or diagnostics.lpn_request_state == 'ACK_ACCEPTED')
+                             and (diagnostics.firmware or {}).get('version') == '4.7.2'
+                             and diagnostics.readback_epoch == reader.heartbeat_safety_serial
+                             and all(s[key] is True for key in ('hold', 'disarmed', 'inhibit',
+@@ -632,6 +643,9 @@
+                         xy_alignment = record
+                     return frame
+ 
++                if args.static_heartbeat_id32:
++                    diagnostics.lpn_guard = lambda: xy_safe(require_interval_ack=False)
++
+                 xy_window = StaticXYWindow(reader.clock, operator.probe, operator.source,
+                                            xy_marker, xy_safe, xy_idle, xy_log_ready,
+                                            xy_build, checked_send)
+@@ -776,11 +790,15 @@
+ 
+             if owner_heartbeat is not None:
+                 status = operator_status()
+-                sent_at = owner_heartbeat(fd, approved_isolation()
++                static_hb_ok = not args.static_heartbeat_id32 or (
++                    xy_window.state == 'CLOSED' or
++                    (xy_window.state == 'ACTIVE' and xy_window.allowed()))
++                sent_at = owner_heartbeat(fd, approved_isolation() and static_hb_ok
+                     and (auto_bench_gate is None or mission.isolated_auto_phase not in ('REVOKED', 'FINISHED'))
+                     and status['heartbeat_age'] is not None and 0 <= status['heartbeat_age'] < 1.5
+                     and status['disarmed'] and status['inhibit'] and status['stop_latch']
+-                    and (not status['tx_enabled'] or auto_bench_tick_ok) and not diagnostics.fault
++                    and (not status['tx_enabled'] or auto_bench_tick_ok or args.static_heartbeat_id32)
++                    and not diagnostics.fault
+                     and not production.storage_fault and not bench.disarm_pending())
+                 if sent_at is not None:
+                     heartbeat_sent_at = sent_at
+--- a/owner/stop_latch_test/diagnostics.py
++++ b/owner/stop_latch_test/diagnostics.py
+@@ -87,6 +87,7 @@
+         self.local_ekf_guard = self.local_ekf_claim = None
+         self.local_home_before = None
+         self.lpn_interval = local_position_interval
++        self.lpn_guard = None
+         self.lpn_request_state = 'WAITING' if local_position_interval is not None else 'DISABLED'
+         self.lpn_deadline = None
+         self.lpn_samples = deque(maxlen=21)
+@@ -159,7 +160,8 @@
+         if self.lpn_request_state != 'WAITING':
+             return
+         heartbeat = self.reader.messages.get('HEARTBEAT')
+-        if (command_pending or self.reader.state != 'READING' or self.reader.source != (1, 1) or
++        if (command_pending or (self.lpn_guard is not None and not self.lpn_guard())
++                or self.reader.state != 'READING' or self.reader.source != (1, 1) or
+                 heartbeat is None or not 0 <= now - heartbeat[0] < 1.5 or heartbeat[1].base_mode & 128):
+             return
+         packet = mav.MAVLink_command_long_message(
