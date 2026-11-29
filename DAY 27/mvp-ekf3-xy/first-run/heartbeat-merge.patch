@@ -1,0 +1,70 @@
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -71,6 +71,26 @@
+     return status, tick
+ 
+ 
++
++
++def build_owner_heartbeat(clock, encoder, message, write=os.write):
++    """Write only when called by a completed serial tick."""
++    last_sent = None
++
++    def send_if_due(fd, ready):
++        nonlocal last_sent
++        if not ready:
++            return
++        now = clock()
++        if last_sent is not None and now - last_sent < 0.5:
++            return
++        packet = message.pack(encoder)
++        if write(fd, packet) != len(packet):
++            raise OSError('Partial Owner HEARTBEAT write')
++        encoder.seq = (encoder.seq + 1) % 256
++        last_sent = now
++
++    return send_if_due
+ def parse_args(argv=None):
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument('--journal', required=True)
+@@ -120,7 +140,13 @@
+                         help='One telemetry-only LOCAL_POSITION_NED interval request while DISARMED')
+     parser.add_argument('--mission-admission-marker', choices=('/run/ugv-first-run/admission',),
+                         help='Root-owned one-shot admission of the verified mission for this boot')
++    parser.add_argument('--gcs-heartbeat-bench', action='store_true',
++                        help='Opt in to Owner GCS heartbeat for an isolated B2-LOG bench')
+     args = parser.parse_args(argv)
++    if args.gcs_heartbeat_bench and not (args.web_disarm_socket and
++            args.stage3_operator_mode == 'B2' and args.stage3_log_approval_file and
++            args.externalnav_observe_only and args.brake_hold_only and not args.ekf_xy_marker):
++        parser.error('Owner heartbeat requires an isolated TX-off B2-LOG Owner')
+     if args.local_position_interval_us is not None and not (args.brake_hold_only and args.navigation_readback):
+         parser.error('LOCAL_POSITION_NED interval requires the HOLD-only navigation readback owner')
+     if args.mission_admission_marker and not args.dynamic_mission_profile:
+@@ -615,6 +641,12 @@
+         else:
+             dispatch = operator.dispatch if operator is not None else None
+ 
++        owner_heartbeat = None
++        if args.gcs_heartbeat_bench:
++            owner_heartbeat = build_owner_heartbeat(reader.clock, encoder,
++                mav.MAVLink_heartbeat_message(
++                    mav.MAV_TYPE_GCS, mav.MAV_AUTOPILOT_INVALID, 0, 0, mav.MAV_STATE_ACTIVE, 3))
++
+         def owner_tick(fd):
+             guarded.tick(fd)
+             if brake is not None:
+@@ -650,6 +682,13 @@
+             if admission_tick is not None and not bench.disarm_pending():
+                 admission_tick()
+ 
++            if owner_heartbeat is not None:
++                status = operator_status()
++                owner_heartbeat(fd, approved_isolation()
++                    and status['heartbeat_age'] is not None and 0 <= status['heartbeat_age'] < 1.5
++                    and status['disarmed'] and status['inhibit'] and status['stop_latch']
++                    and not status['tx_enabled'] and not diagnostics.fault
++                    and not production.storage_fault and not bench.disarm_pending())
+         reader.bench_tick = owner_tick
+         stop_operations = {'STOP_STATUS': production.status}
+         if not args.brake_hold_only:
