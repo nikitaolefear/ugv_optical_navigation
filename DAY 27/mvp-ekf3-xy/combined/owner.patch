@@ -1,0 +1,130 @@
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -61,0 +62 @@
++    parser.add_argument('--ekf-xy-marker', choices=('/run/ugv-stage3-ekf-xy/authorization',))
+@@ -62,0 +64,4 @@
++    if args.ekf_xy_marker and (not args.stage3_log_approval_file
++            or not args.stage3_lua_attestation_file or not args.externalnav_observe_only
++            or args.dynamic_mission_profile or args.externalnav_bench_profile):
++        parser.error('EKF XY requires isolated B2-LOG observe-only and excludes missions')
+@@ -183,0 +189 @@
++    xy_window = None
+@@ -198,0 +205,3 @@
++            if xy_window is not None:
++                with operator.lock:
++                    xy_window.observe(message)
+@@ -378 +387,2 @@
+-                            tx_enabled=nav.snapshot()['tx_enabled'])
++                            tx_enabled=nav.snapshot()['tx_enabled'] or
++                            (xy_window is not None and xy_window.hold_transport()))
+@@ -385 +395 @@
+-            def operator_send(fd, op, *values):
++            def checked_send(fd, msg):
+@@ -387,0 +398,6 @@
++                packet = msg.pack(encoder)
++                if os.write(fd, packet) != len(packet):
++                    raise OSError('partial Owner frame')
++                encoder.seq = (encoder.seq + 1) % 256
++
++            def operator_send(fd, op, *values):
+@@ -400,4 +416 @@
+-                packet = msg.pack(encoder)
+-                if os.write(fd, packet) != len(packet):
+-                    raise OSError('partial diagnostic write')
+-                encoder.seq = (encoder.seq + 1) % 256
++                checked_send(fd, msg)
+@@ -426,0 +440,2 @@
++                            # The legacy sender must never run. operator_status also excludes
++                            # the separate XY sender and its tail before LOG restore.
+@@ -452,0 +468,75 @@
++            if args.ekf_xy_marker:
++                from disarm_control.ekf_xy import StaticXYWindow
++                from disarm_control.log_disarmed import Refused as LogRefused
++                from stop_latch_test.externalnav import alignment_record, static_planar_message
++
++                xy_identity = None
++                xy_alignment = None
++
++                def xy_marker(token):
++                    directory = Path(args.ekf_xy_marker).parent
++                    try:
++                        meta = directory.lstat()
++                    except OSError:
++                        return False
++                    return (stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022
++                            and root_attested(args.ekf_xy_marker, f'EKF-XY {pi_boot} {token}'))
++
++                def xy_safe():
++                    s = operator_status()
++                    pwm = log_telemetry()
++                    return (approved_isolation() and not bench.disarm_pending() and not diagnostics.fault
++                            and (diagnostics.firmware or {}).get('version') == '4.7.2'
++                            and diagnostics.readback_epoch == reader.heartbeat_safety_serial
++                            and all(s[key] is True for key in ('hold', 'disarmed', 'inhibit',
++                                                              'stop_latch', 'hold_only'))
++                            and pwm['pwm_current'] and 0 <= pwm['pwm_age'] < 3
++                            and pwm['servo5'] == pwm['servo6'] == 999
++                            and nav.tx is False and nav.static_writer is None
++                            and (xy_identity is None or log_queue.identity() == xy_identity))
++
++                def xy_idle():
++                    return (operator.job is None and not operator.logs.busy and
++                            not log_queue.job and log_queue.slot is None and not log_queue.fault)
++
++                def xy_log_ready():
++                    nonlocal xy_identity
++                    try:
++                        row = log_queue.journal.load()
++                    except (OSError, ValueError, KeyError, TypeError, LogRefused):
++                        return False
++                    proof = log_queue.verified()
++                    if proof is None:
++                        return False
++                    current = log_queue.identity()
++                    enabled = row and row['phase'] == 'enabled' and row['last_session'] == current
++                    baseline = (row is None or row['phase'] == 'restored') and proof['value'] in (1, 2, 3)
++                    if not (enabled or baseline):
++                        return False
++                    xy_identity = current
++                    return True
++
++                def xy_build(now):
++                    nonlocal xy_alignment
++                    pose = nav.route_pose()
++                    record = alignment_record()
++                    if pose is None or not record or (xy_alignment is not None and xy_alignment != record):
++                        return None
++                    frame = static_planar_message(pose, now, diagnostics.origin, diagnostics.params, record)
++                    if frame is not None:
++                        xy_alignment = record
++                    return frame
++
++                xy_window = StaticXYWindow(reader.clock, operator.probe, operator.source,
++                                           xy_marker, xy_safe, xy_idle, xy_log_ready,
++                                           xy_build, checked_send)
++                previous_owner_lost = reader.owner_lost
++
++                def xy_owner_lost():
++                    with operator.lock:
++                        xy_window.stop('OWNER_LOST')
++                    if previous_owner_lost is not None:
++                        previous_owner_lost()
++
++                reader.owner_lost = xy_owner_lost
++
+@@ -454,0 +545,3 @@
++                    if (xy_window is not None and xy_window.hold_transport()
++                            and (op == 'S3_BENCH_REQUEST' or op in LOG_OPS - {'S3_LOG_STATUS', 'S3_LOG_RESULT'})):
++                        raise Refused('STATIC_XY_TRANSPORT_HELD')
+@@ -477,0 +571 @@
++                             (xy_window is not None and xy_window.hold_transport()) or
+@@ -488,0 +583,3 @@
++            if xy_window is not None:
++                with operator.lock:
++                    xy_window.tick(fd, lambda nonce: operator_send(fd, 'timesync', nonce))
+@@ -527,0 +625,5 @@
++    if xy_window is not None:
++        def xy_status():
++            with operator.lock:
++                return jsonify(xy_window.snapshot())
++        page_app.add_url_rule('/api/ekf-xy-static', 'ekf_xy_static', xy_status, methods=['GET'])
