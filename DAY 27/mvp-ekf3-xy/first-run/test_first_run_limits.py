@@ -7,9 +7,10 @@ from types import SimpleNamespace
 
 from disarm_control.log_disarmed import FAILSAFE_BASELINE, FAILSAFE_TARGET, GUARDS, Refused, execute_failsafe
 from disarm_control.log_queue import LogQueue, identity, mav
-from navigation.dynamic_mission import OwnerEvidence, compile_leg
-from navigation.mission_owner import AUTO, HOLD, MissionOwner
-from navigation.dynamic_mission import Blocked
+from navigation.dynamic_mission import (Blocked, MissionSession, OwnerEvidence, Pose,
+                                        compile_first_run, compile_leg)
+from navigation.marker_catalog import section_covers, validate
+from navigation.mission_owner import AUTO, FIRST_RUN_REQUEST, HOLD, MissionOwner
 from stop_latch_test.externalnav import ExternalNav
 from stop_latch_test.hold_runner import build_owner_heartbeat
 
@@ -97,8 +98,9 @@ class FirstRunLimits(unittest.TestCase):
         path = Path(__import__('navigation.mission_owner', fromlist=['MissionOwner']).__file__).parent
         cfg = json.loads((path / 'mission-survey/mission-survey.json').read_text())
         origin = cfg['survey']['expected_ekf_origin']
-        expected = compile_leg(dict(start_m=0, target_m=.5, reverse=False),
-                               cfg, OwnerEvidence(home=origin, origin=origin))
+        expected = compile_first_run(cfg, OwnerEvidence(home=origin, origin=origin))
+        self.catalog = json.loads((path / 'mission-survey/marker-catalog.json').read_text())
+        self.marker_map = json.loads((path.parent / 'optical/marker_map.json').read_text())
         self.owner = MissionOwner.__new__(MissionOwner)
         self.owner.session = SimpleNamespace(config=cfg)
         self.owner.transfer = SimpleNamespace(phase='VERIFIED', expected=expected)
@@ -106,6 +108,40 @@ class FirstRunLimits(unittest.TestCase):
         self.owner.diagnostics = SimpleNamespace(
             readback_epoch=2, local_position=dict(at=1., vn_mps=.06, ve_mps=.06),
             params=dict(WP_SPEED={'value': .1}, WP_RADIUS={'value': .1}))
+
+    def test_two_metre_endpoint_and_old_plan_rejection(self):
+        items = self.owner.transfer.expected
+        self.assertEqual(FIRST_RUN_REQUEST['distance_m'], 2.0)
+        self.assertEqual([(row['command'], row['param1']) for row in items], [(16, 0), (194, 0), (16, 2)])
+        self.assertEqual(items[-1]['x'], 450000180)
+        self.assertEqual(items[-1]['y'], 150000000)
+        cfg = self.owner.session.config
+        origin = cfg['survey']['expected_ekf_origin']
+        self.owner.transfer.expected = compile_leg(dict(start_m=0, target_m=.5, reverse=False),
+                                                   cfg, OwnerEvidence(home=origin, origin=origin))
+        self.assertFalse(self.owner._verified_first_run())
+
+    def test_first_run_requires_continuous_coverage_and_facing_forward(self):
+        cfg = self.owner.session.config
+        origin = cfg['survey']['expected_ekf_origin']
+        validate(self.catalog)
+        self.assertFalse(section_covers(self.catalog, 0, 2))
+        pose = Pose(0, 0, 0, 1., 23)
+        session = MissionSession(cfg, self.marker_map, lambda: OwnerEvidence(pose, 1., 1., origin, origin),
+                                 clock=lambda: 1.1, catalog=self.catalog,
+                                 storage_without_coverage=True, first_run=True)
+        with self.assertRaisesRegex(Blocked, 'CONTINUOUS_COVERAGE'):
+            session.prepare(FIRST_RUN_REQUEST, create=True)
+        self.catalog['confirmed_sections'] = [dict(from_m=0, to_m=1.99, evidence='test')]
+        with self.assertRaisesRegex(Blocked, 'CONTINUOUS_COVERAGE'):
+            session.prepare(FIRST_RUN_REQUEST, create=True)
+        self.catalog['confirmed_sections'][0]['to_m'] = 2
+        pose = Pose(0, 0, 180, 1., 23)
+        with self.assertRaisesRegex(Blocked, 'FORWARD_SECTION'):
+            session.prepare(FIRST_RUN_REQUEST, create=True)
+        pose = Pose(0, 0, 0, 1., 23)
+        self.assertTrue(session.prepare(FIRST_RUN_REQUEST, create=True)['execution_coverage_confirmed'])
+        self.assertEqual(session.items, self.owner.transfer.expected)
 
     def test_exact_plan_and_fresh_speed_are_required(self):
         self.assertTrue(self.owner._first_run_ready(1.1))

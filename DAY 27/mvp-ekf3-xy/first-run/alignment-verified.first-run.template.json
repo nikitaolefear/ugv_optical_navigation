@@ -11,7 +11,7 @@
   "scope": {
     "purpose": "FIRST_CONTROLLED_RUN_FUNCTIONAL_ONLY",
     "markers": [23],
-    "section_m": [0.0, 0.5],
+    "section_m": [0.0, 2.0],
     "evidence": ["HOME and ID23 geometry (bench)", "marker code direction by photo", "active optical file hashes"],
     "accepted_residual_m": {"lens_centre_3d": 0.0857, "lens_centre_horizontal": 0.0848},
     "static_xy_bias_m": {"along": -0.0506, "lateral": -0.0770},
