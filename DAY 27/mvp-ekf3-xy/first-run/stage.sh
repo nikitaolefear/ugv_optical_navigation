@@ -14,4 +14,5 @@ bash "$bundle/../combined/stage.sh" "$base" "$dest"
     patch --batch --forward --fuzz=0 -p1 < "$bundle/limits-failsafe.patch"
     patch --batch --forward --fuzz=0 -p1 < "$bundle/isolated-auto-phase.patch"
     patch --batch --forward --fuzz=0 -p1 < "$bundle/scenario-2m.patch"
+    patch --batch --forward --fuzz=0 -p1 < "$bundle/heartbeat-readiness.patch"
 )
