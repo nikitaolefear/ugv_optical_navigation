@@ -15,4 +15,4 @@
 - Фізичний цикл 18:05 Київ: **INCONCLUSIVE** (RELEASE ~18:05:05, PWM лишився 999/999). Див. WEB-PHYSICAL-RESULT-1805.md.
 - Фікс fail-1805 встановлено (`9996bfa` / `ca747f4`); READY PASS.
 - Фізичний цикл 18:27 Київ: **INCONCLUSIVE** — BENCH_READY на СТАРТ; **немає** HMI/Owner RELEASE; PWM лише 999/999; термінал `BENCH_WINDOW_EXPIRED` від `setup_s=30` (≈GO+8 с). Оператор: кнопки RELEASE/APPLY неактивні. Див. WEB-PHYSICAL-RESULT-1827.md.
-- Патч HMI+таймінг (офлайн): `WEB-HMI-TIMING-1827.md` / `patches/web-hmi-timing-1827/`. Live — після погодження; фізичний тест не призначено.
+- Патч HMI+таймінг **встановлено** на Pi (`WEB-HMI-TIMING-1827-INSTALL.md`). READY PASS; `setup_remaining` на READY ≈30 с. Планшет: `OPERATOR-BRIEF-HMI-TIMING-1827.md`. Фізичний тест — після підтвердження кнопок оператором.
