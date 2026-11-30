@@ -1,0 +1,22 @@
+{
+  "when_utc": "2026-11-30T16:58:00Z",
+  "backup": "/var/lib/ugv-day30-4e59f5a/brakes-js-strict-fix-backup-20261130T165759Z",
+  "brakes_js_sha256": "4a1349d696ef9e24adaa8a16ebaa0f4bf766a1bb623473991b89d9a601f69562",
+  "first_line": "'use strict';",
+  "cache_bust": "day30-hmi-timing-1827-strict-fix",
+  "node_check": "PASS",
+  "hold": "OK",
+  "https_static_hash_match": true,
+  "chromium_runtime_error": null,
+  "chromium_status_polls": true,
+  "hold_with_pixhawk_brakes": {
+    "apply_available": true,
+    "release_blocker": "BRAKE_SERVICE_REQUIRED",
+    "command": "APPLY",
+    "pwm": [999, 999]
+  },
+  "owner_lua_elrs_timers_changed": false,
+  "physical_release": false,
+  "physical_test_scheduled": false,
+  "tablet_recheck_pending": true
+}

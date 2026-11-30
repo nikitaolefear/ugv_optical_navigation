@@ -16,6 +16,16 @@ echo "REFUSING automatic run — invoke explicitly after approval:"
 echo "  sudo -n bash $HERE/install-web-hmi-timing-1827.sh --apply"
 [[ "${1:-}" == "--apply" ]] || exit 2
 
+# Mandatory JS syntax gate before any HMI static install
+command -v node >/dev/null || { echo "node required for JS syntax gate"; exit 3; }
+node --check "$PAYLOAD/frontend/brakes.js"
+[[ -f $PAYLOAD/frontend/telemetry_bridge.py ]] || true
+for f in "$PAYLOAD/frontend"/*.js; do
+  [[ -f $f ]] || continue
+  echo "node --check $f"
+  node --check "$f"
+done
+
 mkdir -p "$BACKUP"
 cp -a -- "$OWNER_B" "$OWNER_O" "$HMI_JS" "$HMI_TB" "$BACKUP/"
 [[ -f $REC_A ]] && cp -a -- "$REC_A" "$BACKUP/web_no_elrs_physical_cycle.py"
