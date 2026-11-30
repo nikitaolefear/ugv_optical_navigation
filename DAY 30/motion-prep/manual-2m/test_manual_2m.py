@@ -73,6 +73,8 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(summary['sources'], [23, 24])
         self.assertEqual(len(summary['transitions']), 1)
         self.assertAlmostEqual(summary['transitions'][0]['along_m'], 1.2, delta=0.01)
+        self.assertAlmostEqual(summary['frames']['update_hz_median'], 1 / 0.033, delta=1.0)
+        self.assertGreater(summary['frames']['valid_pose_hz_median'], 20.0)
         for c in summary['checkpoints']:
             self.assertLess(abs(c['along_error_m']), 0.01)
         self.assertEqual([s['source'] for s in evidence['allowed_sources']], [23, 24])

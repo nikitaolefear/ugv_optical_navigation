@@ -158,13 +158,21 @@ def analyze(frames, marks, notes):
         issues.append('FALLBACK_SOURCE_USED')
     frame_dt = [b['sensor_ns'] - a['sensor_ns'] for a, b in zip(section, section[1:])
                 if a['sensor_ns'] is not None and b['sensor_ns'] is not None]
+    wall_dt = [b['t'] - a['t'] for a, b in zip(section, section[1:]) if b['t'] > a['t']]
+    median_dt_s = (sorted(frame_dt)[len(frame_dt) // 2] / 1e9) if frame_dt else (
+        sorted(wall_dt)[len(wall_dt) // 2] if wall_dt else None)
+    update_hz = (1.0 / median_dt_s) if median_dt_s and median_dt_s > 0 else None
+    valid_wall_dt = [b['t'] - a['t'] for a, b in zip(section_valid, section_valid[1:]) if b['t'] > a['t']]
+    valid_hz = (1.0 / sorted(valid_wall_dt)[len(valid_wall_dt) // 2]
+                if valid_wall_dt else None)
     summary = dict(
         verdict='SECTION_CANDIDATE' if not issues else 'PENDING',
         issues=sorted(set(issues)), limits=LIMITS,
         frames=dict(total=len(frames), section=len(section), section_valid=len(section_valid),
                     section_valid_ratio=len(section_valid) / len(section) if section else 0.0,
                     multi_id_frames=sum(1 for f in section if len(f['ids']) >= 2),
-                    sensor_interval_ms_median=sorted(frame_dt)[len(frame_dt) // 2] / 1e6 if frame_dt else None),
+                    sensor_interval_ms_median=(median_dt_s * 1000.0) if median_dt_s else None,
+                    update_hz_median=update_hz, valid_pose_hz_median=valid_hz),
         timing=dict(section_s=t_end - t0, max_valid_gap_s=max_gap, gaps_over_freshness=len(stale),
                     mean_speed_mps=(max(marks) / (t_end - t0)) if t_end > t0 else None),
         yaw_drift_deg=yaw_drift, checkpoints=checkpoints, segments=segments,
@@ -191,6 +199,9 @@ def report(summary, meta):
     fr, tm = summary['frames'], summary['timing']
     lines += [f"Кадри секції: {fr['section']} (валідних {fr['section_valid']}, "
               f"{fr['section_valid_ratio'] * 100:.1f} %), з ≥2 ID: {fr['multi_id_frames']}.",
+              f"Частота оновлення: кадри {fmt(fr.get('update_hz_median'), 1)} Гц, "
+              f"валідна поза {fmt(fr.get('valid_pose_hz_median'), 1)} Гц "
+              f"(медіанний інтервал {fmt(fr.get('sensor_interval_ms_median'), 1)} мс).",
               f"Тривалість {fmt(tm['section_s'], 2)} с, середня швидкість {fmt(tm['mean_speed_mps'])} м/с, "
               f"найбільший пропуск пози {fmt(tm['max_valid_gap_s'])} с (межа {FRESHNESS_S} с), "
               f"пропусків понад межу: {tm['gaps_over_freshness']}. Дрейф yaw {fmt(summary['yaw_drift_deg'], 2)}°.", '',
