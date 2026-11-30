@@ -3,8 +3,8 @@
 **Дата:** 2026-11-30  
 **Гілка роботи:** `feature/ugv-day30-web-ready-fix`  
 **Підтверджений фізичний PASS:** 19:56 Київ · коміт `91766b5`  
-**Closeout tip:** `d427748` (автор Mykyta Olefir; пакет `e060d7c` + pin SHA)  
-**Резервна гілка:** `backup/ugv-day30-20261130-cursor` @ той самий tip
+**Closeout пакет:** `e060d7c` (звіт/handoff/safe-state; автор Mykyta Olefir)  
+**Tip гілок** `feature/ugv-day30-web-ready-fix` і `backup/ugv-day30-20261130-cursor`: див. GitHub HEAD (після closeout — коміти pin SHA)
 
 Один фізичний PASS **не** є доказом загальної надійності гальм.
 
