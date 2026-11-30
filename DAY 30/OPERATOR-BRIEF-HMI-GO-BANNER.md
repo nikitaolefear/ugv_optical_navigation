@@ -1,8 +1,6 @@
 # Оператор: HMI GO/СТАРТ на планшеті
 
-**Live ще не встановлено** — лише після окремого OK.
-
-Після install hard-refresh → `JS day30-hmi-go-banner`.
+**Live встановлено.** Hard-refresh планшета → рядок `JS day30-hmi-go-banner`.
 
 | Банер | Дія оператора |
 |---|---|
