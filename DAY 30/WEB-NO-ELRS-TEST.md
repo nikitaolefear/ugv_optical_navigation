@@ -12,3 +12,4 @@
 - READY-зонд без RELEASE: **PASS** (`BENCH_READY`, `mode=WEB`, `ready_blocker=null`). Доказ: `ready-after-elrs-unplug.json`.
 - Фізичний RELEASE→APPLY: **ваш час + окремий дозвіл**; скрипт `web_no_elrs_physical_cycle.py`; вікно WEB 15 с (lease 350 мс); 10 с запису; лист `WEB-PHYSICAL-NO-ELRS.md`.
 - Патч вікна 3→15 с (**встановлено** 8cfc46e; READY PASS; RELEASE очікує ваш час). Див. WEB-RELEASE-15S-INSTALL.md.
+- Фізичний цикл 18:05 Київ: **INCONCLUSIVE** (RELEASE ~18:05:05, PWM лишився 999/999). Див. WEB-PHYSICAL-RESULT-1805.md.
