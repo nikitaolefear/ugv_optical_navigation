@@ -10,6 +10,9 @@ Timing: isolated profile starts near GO (not GO-23). setup_s is not burned while
 waiting for the agreed wall-clock time. START is announced only with enough
 setup_remaining_s; expired permits are never auto-extended.
 
+Writes /run/ugv-day30-brake-test.json so HMI shows GO/СТАРТ from server phase
+(RELEASE before GO is rejected by Owner).
+
 Usage:
   sudo -n python -I web_no_elrs_physical_cycle.py prepare
   sudo -n python -I web_no_elrs_physical_cycle.py cycle START_EPOCH
@@ -37,7 +40,7 @@ hold_disarmed = ns['hold_disarmed']
 inhibit = ns['inhibit']
 stop_owner = ns['stop_owner']
 start_owner = ns['start_owner']
-restore = ns['restore']
+_restore = ns['restore']
 prepare = ns['prepare']
 dropin = ns['dropin']
 profile = ns['profile']
@@ -46,6 +49,14 @@ status_line = ns['status_line']
 atomic = ns['atomic']
 state = ns['state']
 
+# Phase helper ships beside this script and under production_stop/.
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE))
+sys.path.insert(0, str(_HERE / 'production_stop'))
+from brake_test_phase import (  # noqa: E402
+    GO_BLOCKER, clear_phase, write_phase,
+)
+
 RELEASE_WINDOW_S = 15.0
 POST_RECORD_S = 10.0
 READY_GRACE_S = 20.0
@@ -53,6 +64,21 @@ READY_GRACE_S = 20.0
 PROFILE_LEAD_S = 16.0
 # Before СТАРТ: require enough remaining service window for operator RELEASE accept.
 MIN_SETUP_REMAIN_S = 20.0
+
+
+def restore():
+    try:
+        clear_phase()
+    except OSError:
+        pass
+    _restore()
+
+
+def _set_phase(phase, *, go_unix=None, reason=None, record_until_unix=None):
+    try:
+        write_phase(phase, go_unix=go_unix, reason=reason, record_until_unix=record_until_unix)
+    except OSError as exc:
+        status_line(f'PHASE_WRITE_FAIL — {exc}')
 
 
 def cycle_no_elrs(start: int):
@@ -65,6 +91,7 @@ def cycle_no_elrs(start: int):
             'Unexpected baseline profile')
     execstart = next(line for line in conf.splitlines() if line.startswith('ExecStart=/'))
     status_line('SCHEDULED_NO_ELRS')
+    _set_phase('WAIT_START', go_unix=start)
     # Wait in HOLD-only until near GO — setup_s must not run during this sleep.
     time.sleep(max(0, start - PROFILE_LEAD_S - time.time()))
     stage = 0
@@ -76,6 +103,8 @@ def cycle_no_elrs(start: int):
     saw_ready = False
     announced = False
     prev_phase = None
+    recording_marked = False
+    aborted = False
     log_path = Path(f'/run/ugv-day30-web-no-elrs-pwm-{start}.jsonl')
     fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
     try:
@@ -92,13 +121,20 @@ def cycle_no_elrs(start: int):
                 if terminal_at is not None and now_mono >= terminal_at + POST_RECORD_S:
                     break
                 if not announced and now >= start + READY_GRACE_S:
+                    aborted = True
                     status_line('ABORTED — BENCH_READY not reached in time')
+                    _set_phase('ABORTED', go_unix=start, reason='BENCH_READY_TIMEOUT')
                     break
                 if (announced and terminal_at is None and apply_observed_at is None
                         and now >= start + RELEASE_WINDOW_S + 1.0):
                     # Full absolute window elapsed without a recorded clamp edge.
                     terminal_at = now_mono
                     status_line('WINDOW_END — запис ще 10 с')
+                    if not recording_marked:
+                        _set_phase('RECORDING', go_unix=start,
+                                   record_until_unix=now + POST_RECORD_S,
+                                   reason='WINDOW_END')
+                        recording_marked = True
                 require(inhibit.is_file(), 'Inhibit missing')
                 try:
                     diagnostic = api(8084, 'owner-diagnostics')
@@ -122,6 +158,9 @@ def cycle_no_elrs(start: int):
                 fault = stop.get('brake_fault')
                 saw_ready = saw_ready or phase == 'BENCH_READY'
 
+                if announced and phase == 'BENCH_RELEASE' and not recording_marked:
+                    _set_phase('RELEASE_ACTIVE', go_unix=start)
+
                 # Attribute APPLY / expiry from phase/fault (no RELEASE injection here).
                 if prev_phase == 'BENCH_RELEASE' and phase in ('BENCH_FINISHED', 'BENCH_READY', 'HOLD'):
                     if fault in ('BENCH_WINDOW_EXPIRED', 'BENCH_WEB_LEASE_LOST', 'BRAKE_OWNER_LEASE_LOST'):
@@ -133,6 +172,11 @@ def cycle_no_elrs(start: int):
                     if terminal_at is None:
                         terminal_at = time.monotonic()
                         status_line(f'TERMINAL — {apply_source or fault}; запис ще 10 с')
+                        if not recording_marked:
+                            _set_phase('RECORDING', go_unix=start,
+                                       record_until_unix=time.time() + POST_RECORD_S,
+                                       reason=apply_source or fault)
+                            recording_marked = True
                 if phase == 'BENCH_FINISHED' and fault == 'BENCH_WINDOW_EXPIRED':
                     apply_source = 'WINDOW_EXPIRED'
                     if terminal_at is None:
@@ -144,7 +188,9 @@ def cycle_no_elrs(start: int):
                 prev_phase = phase
 
                 if not announced and phase == 'BENCH_FINISHED':
+                    aborted = True
                     status_line(f'ABORTED — {fault}')
+                    _set_phase('ABORTED', go_unix=start, reason=fault or 'BENCH_FINISHED')
                     break
                 if sample['servo_state'] == 'FRESH' and sample['servo_received_unix_s'] != last_sample:
                     last_sample = sample['servo_received_unix_s']
@@ -159,6 +205,7 @@ def cycle_no_elrs(start: int):
                         'release_blocker': web.get('release_blocker'),
                         'setup_remaining_s': web.get('setup_remaining_s'),
                         'release_remaining_s': web.get('release_remaining_s'),
+                        'test_phase': web.get('test_phase'),
                         'mode': web.get('mode'),
                         'apply_source': apply_source,
                     }, ensure_ascii=False) + '\n')
@@ -171,6 +218,11 @@ def cycle_no_elrs(start: int):
                         apply_observed_at = time.monotonic()
                         apply_source = apply_source or 'WEB_APPLY'
                         status_line(f'APPLY — запис PWM 10 с; source={apply_source}')
+                        if not recording_marked:
+                            _set_phase('RECORDING', go_unix=start,
+                                       record_until_unix=time.time() + POST_RECORD_S,
+                                       reason=apply_source)
+                            recording_marked = True
                     elif stage == 3 and apply_observed_at is not None:
                         require(last_pair == (999, 999), 'PWM changed during post-APPLY recording')
                 if apply_observed_at is not None:
@@ -180,16 +232,22 @@ def cycle_no_elrs(start: int):
                     if now < start:
                         # Hold announcement until wall-clock GO; do not extend expired windows.
                         if isinstance(remain, (int, float)) and remain < MIN_SETUP_REMAIN_S:
+                            aborted = True
                             status_line(
                                 f'ABORTED — setup_remaining {remain}s < {MIN_SETUP_REMAIN_S}s before GO')
+                            _set_phase('ABORTED', go_unix=start, reason='SETUP_REMAIN_LOW')
                             break
                         time.sleep(0.05)
                         continue
-                    require(web.get('release_blocker') is None and
+                    # GO gate itself must not block СТАРТ announcement.
+                    blk = web.get('release_blocker')
+                    require((blk is None or blk == GO_BLOCKER) and
                             sample['servo_state'] == 'FRESH' and last_pair == (999, 999),
                             f'No BENCH_READY at start: {phase} {fault} {web}')
                     require(isinstance(remain, (int, float)) and remain >= MIN_SETUP_REMAIN_S,
                             f'Insufficient setup_remaining at START: {remain}')
+                    # Open GO on server before HMI may RELEASE.
+                    _set_phase('GO_OPEN', go_unix=start)
                     print(f'BENCH_READY (WEB); PWM 999/999; setup_remaining_s={remain}', flush=True)
                     status_line(f'СТАРТ — WEB; залишок {remain:.1f} с')
                     announced = True
@@ -207,8 +265,12 @@ def cycle_no_elrs(start: int):
             print(json.dumps(summary, ensure_ascii=False), flush=True)
             if stage == 3:
                 status_line(f'PWM_PASS — 999→2000→999; 10s; source={apply_source}')
+                if not aborted:
+                    _set_phase('DONE', go_unix=start, reason=apply_source or 'PWM_PASS')
             elif not state.read_text().startswith('ABORTED'):
                 status_line('INCONCLUSIVE — full PWM sequence not observed')
+                if not aborted:
+                    _set_phase('DONE', go_unix=start, reason=apply_source or 'INCONCLUSIVE')
     finally:
         if state.read_text().startswith(('СТАРТ', 'APPLY —', 'SCHEDULED', 'TERMINAL', 'WINDOW_END')):
             status_line('ЗАВЕРШЕНО — restore HOLD-only')

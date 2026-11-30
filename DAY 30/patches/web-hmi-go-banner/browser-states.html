@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>DAY30 HMI GO banner offline states</title>
+<style>
+#brake-test-banner{margin:0 0 .75rem;padding:.9rem 1rem;border:2px solid #333;font-weight:700;line-height:1.35}
+#brake-test-banner[data-phase="WAIT_START"]{background:#fff3cd;border-color:#856404;color:#856404}
+#brake-test-banner[data-phase="GO_OPEN"]{background:#198754;border-color:#0f5132;color:#fff;font-size:1.6rem;text-align:center}
+#brake-test-banner[data-phase="RELEASE_ACTIVE"]{background:#cff4fc;border-color:#055160;color:#055160}
+#brake-test-banner[data-phase="RECORDING"]{background:#e7e7ff;border-color:#3d3d8f;color:#3d3d8f}
+#brake-test-banner[data-phase="DONE"]{background:#d1e7dd;border-color:#0f5132;color:#0f5132}
+#brake-test-banner[data-phase="ABORTED"]{background:#f8d7da;border-color:#842029;color:#842029}
+button:disabled{opacity:.45}
+#results{font-family:monospace;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<section id="brake-panel">
+  <div id="brake-test-banner" role="status" hidden></div>
+  <button id="brake-apply" type="button">APPLY</button>
+  <button id="brake-release" type="button">RELEASE</button>
+  <p id="brake-pwm"></p>
+</section>
+<pre id="results"></pre>
+<script>
+'use strict';
+const banner = document.getElementById('brake-test-banner');
+const apply = document.getElementById('brake-apply');
+const release = document.getElementById('brake-release');
+const pwm = document.getElementById('brake-pwm');
+const results = document.getElementById('results');
+
+function fmtRemain(seconds) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return null;
+  return `${Math.max(0, seconds).toFixed(1)} с`;
+}
+
+function paintBanner(data) {
+  const phase = data && data.test_phase;
+  if (!phase) {
+    banner.hidden = true;
+    banner.textContent = '';
+    banner.removeAttribute('data-phase');
+    return;
+  }
+  banner.hidden = false;
+  banner.setAttribute('data-phase', phase);
+  const goLeft = fmtRemain(data.go_remaining_s);
+  const relLeft = fmtRemain(data.release_remaining_s);
+  const recLeft = fmtRemain(data.record_remaining_s);
+  let text = '';
+  if (phase === 'WAIT_START') text = goLeft ? `ОЧІКУЙТЕ СТАРТУ · залишок ${goLeft}` : 'ОЧІКУЙТЕ СТАРТУ';
+  else if (phase === 'GO_OPEN') text = 'СТАРТ';
+  else if (phase === 'RELEASE_ACTIVE') text = relLeft ? `RELEASE АКТИВНИЙ · залишок ${relLeft}` : 'RELEASE АКТИВНИЙ';
+  else if (phase === 'RECORDING') text = recLeft ? `APPLY · запис ще ${recLeft}` : 'APPLY · запис';
+  else if (phase === 'DONE') text = data.test_reason ? `ТЕСТ ЗАВЕРШЕНО · ${data.test_reason}` : 'ТЕСТ ЗАВЕРШЕНО';
+  else if (phase === 'ABORTED') text = data.test_reason ? `ТЕСТ ПЕРЕРВАНО · ${data.test_reason}` : 'ТЕСТ ПЕРЕРВАНО';
+  else text = String(phase);
+  banner.textContent = text;
+}
+
+function render(data) {
+  paintBanner(data);
+  pwm.textContent = data?.pwm
+    ? `(телеметрія PWM ${data.pwm.join('/')} мкс; не підтвердження фізики)`
+    : '';
+  const relWhy = data?.release_blocker;
+  const appWhy = data?.apply_available === true ? null : (data?.apply_blocker || 'BRAKE_CONTROL_UNAVAILABLE');
+  apply.disabled = appWhy != null;
+  release.disabled = relWhy != null;
+}
+
+const cases = [
+  {name:'WAIT_START', data:{test_phase:'WAIT_START', go_remaining_s:12.5, release_blocker:'BRAKE_TEST_GO_CLOSED', apply_available:true, pwm:[999,999]}},
+  {name:'GO_OPEN', data:{test_phase:'GO_OPEN', release_blocker:null, apply_available:true, pwm:[999,999]}},
+  {name:'RELEASE_ACTIVE', data:{test_phase:'RELEASE_ACTIVE', release_remaining_s:8.2, release_blocker:'BRAKE_RELEASE_ALREADY_REQUESTED', apply_available:true, pwm:[2000,2000]}},
+  {name:'RECORDING', data:{test_phase:'RECORDING', record_remaining_s:6.0, release_blocker:'BRAKE_TEST_GO_CLOSED', apply_available:true, pwm:[999,999]}},
+  {name:'DONE', data:{test_phase:'DONE', test_reason:'WEB_APPLY', release_blocker:'BRAKE_TEST_GO_CLOSED', apply_available:true}},
+  {name:'ABORTED', data:{test_phase:'ABORTED', test_reason:'BENCH_READY_TIMEOUT', release_blocker:'BRAKE_TEST_GO_CLOSED', apply_available:true}}
+];
+
+const out = [];
+let pass = 0;
+for (const c of cases) {
+  render(c.data);
+  const text = banner.textContent;
+  const relDis = release.disabled;
+  const appDis = apply.disabled;
+  let ok = true;
+  let detail = '';
+  if (c.name === 'WAIT_START') {
+    ok = text.includes('ОЧІКУЙТЕ СТАРТУ') && relDis && !appDis;
+    detail = `banner=${text} relDis=${relDis} appDis=${appDis}`;
+  } else if (c.name === 'GO_OPEN') {
+    ok = text === 'СТАРТ' && !relDis && !appDis && banner.getAttribute('data-phase') === 'GO_OPEN';
+    detail = `banner=${text} relDis=${relDis}`;
+  } else if (c.name === 'RELEASE_ACTIVE') {
+    ok = text.includes('RELEASE АКТИВНИЙ') && relDis && !appDis;
+  } else if (c.name === 'RECORDING') {
+    ok = text.includes('APPLY') && text.includes('запис');
+  } else if (c.name === 'DONE') {
+    ok = text.includes('ТЕСТ ЗАВЕРШЕНО');
+  } else if (c.name === 'ABORTED') {
+    ok = text.includes('ТЕСТ ПЕРЕРВАНО');
+  }
+  if (ok) pass += 1;
+  out.push(`${ok ? 'PASS' : 'FAIL'} ${c.name} ${detail || text}`);
+}
+out.push(`SUMMARY ${pass}/${cases.length}`);
+document.title = pass === cases.length ? 'GO_BANNER_PASS' : 'GO_BANNER_FAIL';
+results.textContent = out.join('\n');
+</script>
+</body>
+</html>
