@@ -13,11 +13,12 @@ class RcReceiverBlocker(unittest.TestCase):
     def setUp(self):
         self.now = 10.0
         self.sys = dict(at=self.now, present=65536, enabled=65536, health=65536)
+        # RC-authority service mode still requires receiver health / fresh RC.
         self.params = {
-            'UGVB_SERVICE': {'value': 2}, 'UGVB_APPLY_ONLY': {'value': 0},
+            'UGVB_SERVICE': {'value': 1}, 'UGVB_APPLY_ONLY': {'value': 0},
             'UGVB_CH_APPLY': {'value': 999}, 'UGVB_CH_RELEASE': {'value': 2000},
             'RCMAP_THROTTLE': {'value': 3}, 'RC8_OPTION': {'value': 0},
-            'RC3_TRIM': {'value': 1500}, 'RC3_DZ': {'value': 30}, 'RC_OPTIONS': {'value': 2},
+            'RC3_TRIM': {'value': 1500}, 'RC3_DZ': {'value': 30}, 'RC_OPTIONS': {'value': 34},
             'MODE_CH': {'value': 0},
         }
         self.reader = SimpleNamespace(lock=RLock(), clock=lambda: self.now, heartbeat_safety_serial=0)
@@ -31,7 +32,7 @@ class RcReceiverBlocker(unittest.TestCase):
             self.reader, self.disarm, self.stop, mav.MAVLink(None, 255, 190),
             lambda: {'at': self.now, 'channels': {'3': 1500, '8': 999}},
             parameters=lambda: self.params,
-            inhibited=lambda: True, write=lambda fd, raw: len(raw), web_direct=True,
+            inhibited=lambda: True, write=lambda fd, raw: len(raw), web_direct=False,
             rc_interval_blocker=lambda: None,
             rc_health=lambda: dict(self.sys, at=self.now))
 

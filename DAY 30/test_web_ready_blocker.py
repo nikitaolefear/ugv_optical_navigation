@@ -64,10 +64,13 @@ class WaitApplyDiagnostics(unittest.TestCase):
         self.tick()
         self.assertEqual(self.link.wait_reason, 'BRAKE_UGVB_SERVICE_MISMATCH')
 
-    def test_wait_apply_names_rc_interval_pending(self):
+    def test_web_direct_ignores_rc_interval_pending(self):
+        # WEB_ONLY must not require ELRS RC interval verification.
         self.rc_interval = 'GET_SENT'
+        self.rc_ok = False
         self.tick()
-        self.assertEqual(self.link.wait_reason, 'BRAKE_RC_INTERVAL_GET_SENT')
+        self.assertEqual(self.link.phase, 'BENCH_READY')
+        self.assertIsNone(self.link.wait_reason)
 
     def test_wait_apply_names_gpio(self):
         self.now += .11

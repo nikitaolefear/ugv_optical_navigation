@@ -45,5 +45,10 @@
 Див. `WEB-PHYSICAL-CHECKLIST.md`. Час задає оператор. CH8 лишається в APPLY.
 
 ## Локалізація health (оновлення)
-Див. `BRAKE-RC-RECEIVER-HEALTH.md`. Коренева причина: `in_rc_failsafe()` на Pixhawk; `RC_OPTIONS=34` без біта 2. Кандидат після погодження: `RC_OPTIONS` 34→38, потім повтор `bench_ready_only ready` без RELEASE.
+Див. `BRAKE-RC-RECEIVER-HEALTH.md`. Коренева причина: `in_rc_failsafe()` на Pixhawk; `RC_OPTIONS=34` без біта 2.
+
+## Зміна вимог власника (WEB/AUTO без обов’язкового ELRS)
+Див. `CONTROL-SOURCE-SAFETY.md`. `RC_RECEIVER_HEALTH` **більше не** обов’язковий блокер для `WEB_ONLY`.  
+Кандидат (офлайн, **не встановлено** без погодження): `control-source-web-without-elrs.patch` + `install-control-source-web.sh`.  
+`RC_OPTIONS` залишається 34 у цьому пакеті.
 
