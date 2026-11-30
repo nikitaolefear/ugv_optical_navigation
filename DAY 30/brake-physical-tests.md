@@ -29,4 +29,7 @@
 Старт скасовано до сигналу. Owner залишався в BENCH_WAIT_APPLY на момент запланованого старту, без зареєстрованого коду несправності. Записані SERVO5/6 залишалися 999/999. RELEASE не спостерігався, тому 10-секундний запис після повторного APPLY не запускався. Відновлено HOLD-only та Pixhawk APPLY-only.
 
 ### Локалізація BENCH_READY (Cursor, після недоступності Codex)
-Див. `WEB-READY-FIX.md`. Коренева причина: у `BENCH_WAIT_APPLY` причина блокера з `_service_request` відкидалась (тому `brake_fault` лишався порожнім); на payload також не було інтегровано `f7aa0f6` (RC ~10 Гц / `service_rc`). Кандидат виправлення: `web-ready-fix.patch` + `install-web-ready-fix.sh` (офлайн 6 тестів OK). На Pi не встановлено без окремого допуску.
+Див. `WEB-READY-FIX.md`. Коренева причина: у `BENCH_WAIT_APPLY` причина блокера з `_service_request` відкидалась (тому `brake_fault` лишався порожнім); на payload також не було інтегровано `f7aa0f6` (RC ~10 Гц / `service_rc`). Кандидат виправлення: `web-ready-fix.patch` + `install-web-ready-fix.sh` (офлайн 6 тестів OK).
+
+### Встановлення web-ready-fix (допуск оператора, 30.11.2026 ~16:45 Київ)
+Див. `WEB-READY-INSTALL.md`. Перед встановленням телеметрія: CH8=999 APPLY, CH3=1488 нейтраль, SERVO5/6=999/999, FRONT STOP RELEASED, inhibit, HOLD-only, тяга закрита. Пакет і userspace pre-backup на Pi у `/home/ugvs2/day30-web-ready-fix/`. Встановлення через `sudo bash …/install-web-ready-fix.sh` (потрібен пароль sudo на хості). Фізичний RELEASE не виконувався.
