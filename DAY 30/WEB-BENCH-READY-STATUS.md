@@ -1,4 +1,4 @@
-# WEB BENCH_READY — статус після встановлення 33b6a05 (30.11.2026)
+﻿# WEB BENCH_READY — статус після встановлення 33b6a05 (30.11.2026)
 
 ## Живий стан після встановлення
 - Патч `web-ready-fix` на payload: `ready_blocker` / `wait_reason` / `service_rc` / `BRAKE_RC_INTERVAL` підтверджено SHA.
@@ -43,3 +43,7 @@
 
 ## Фізичний WEB-тест (чекає READY + окремий дозвіл)
 Див. `WEB-PHYSICAL-CHECKLIST.md`. Час задає оператор. CH8 лишається в APPLY.
+
+## Локалізація health (оновлення)
+Див. `BRAKE-RC-RECEIVER-HEALTH.md`. Коренева причина: `in_rc_failsafe()` на Pixhawk; `RC_OPTIONS=34` без біта 2. Кандидат після погодження: `RC_OPTIONS` 34→38, потім повтор `bench_ready_only ready` без RELEASE.
+
