@@ -49,3 +49,7 @@
 Після скасування вікна 13:58 див. `WEB-READY-FIX.md`. Патч `web-ready-fix.patch` додає `web_brake.ready_blocker`, уточнює коди `UGVB_SERVICE` і інтегрує RC-інтервал з `f7aa0f6` в ізольований цикл. Установник: `install-web-ready-fix.sh` (`--rollback`). Не встановлювати без окремого допуску; фізичний RELEASE цим пакетом не передбачено.
 
 Непостійна відмова правого гальма залишається відкритою. Рух під тягою заборонено.
+
+## Closeout 2026-11-30
+
+Фінальний звіт: CURSOR-FINAL-REPORT.md. Handoff DAY 31: CURSOR-DAY31-HANDOVER.md. Фізичний PASS 19:56: WEB-PHYSICAL-RESULT-1956.md / коміт 91766b5. Backup: ackup/ugv-day30-20261130-cursor.

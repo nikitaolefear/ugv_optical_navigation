@@ -1,0 +1,31 @@
+{
+  "captured_kyiv": "2026-11-30 ~20:02",
+  "hold_only": true,
+  "apply_only": true,
+  "armed": "DISARMED",
+  "servo5_us": 999,
+  "servo6_us": 999,
+  "servo_state": "FRESH",
+  "brake_command": "APPLY",
+  "brake_release": "HOLD",
+  "inhibit": true,
+  "stop_latch": true,
+  "movement_allowed": false,
+  "web_brake_mode": "INACTIVE",
+  "release_blocker": "BRAKE_SERVICE_REQUIRED",
+  "test_phase": null,
+  "phase_armed_file": false,
+  "test_procs": "none",
+  "elrs": "physically disconnected (operator; CH freeze failsafe expected)",
+  "ugv_hmi": "active",
+  "dropin": "zzzz-day30-4e59f5a.conf --brake-hold-only (no isolated cycle)",
+  "backend_sock": "present after 19:56 restore",
+  "payload_root": "/var/lib/ugv-day30-4e59f5a/payload",
+  "hashes": {
+    "owner_bridge.py": "f62201088ef44847fe7afc78e53ef563538bc7993b24711f191192247504aef8",
+    "brake_test_phase.py": "4fd4041d017f4d48122ddaecf8ea0430809e39fff787fc3586718fff7fb614aa",
+    "brakes.js": "656aa2cbc5e84bb9cabb2a13031625c30757fa81b0455248be70cecacbb0da83",
+    "web_no_elrs_physical_cycle.py": "b853e9e8a67f56b5275679ba1250f61ecb5a33466c7cce960701871fb978596c"
+  },
+  "physical_pass_1956_commit": "91766b5"
+}

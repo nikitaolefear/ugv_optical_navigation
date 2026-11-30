@@ -1,0 +1,9 @@
+SCHEDULED_NO_ELRS
+TEST_ARMED — 4d76bc5d-1e5b-4d81-9bb5-8f38c37a43c1
+BENCH_READY (WEB); PWM 999/999; setup_remaining_s=21.802
+СТАРТ — WEB; залишок 21.8 с
+TERMINAL — WEB_APPLY; запис ще 10 с
+APPLY — запис PWM 10 с; source=WEB_APPLY
+{"stage": 3, "apply_source": "WEB_APPLY", "log": "/run/ugv-day30-web-no-elrs-pwm-1796061360.jsonl", "announced": true, "test_id": "4d76bc5d-1e5b-4d81-9bb5-8f38c37a43c1", "release_window_s": 15.0, "post_record_s": 10.0, "profile_lead_s": 16.0, "min_setup_remain_s": 20.0}
+PWM_PASS — 999→2000→999; 10s; source=WEB_APPLY
+HOLD-only and Pixhawk APPLY-only restored

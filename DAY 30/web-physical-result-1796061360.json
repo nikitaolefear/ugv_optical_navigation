@@ -159,5 +159,8 @@
     "armed": "DISARMED",
     "brake_command": "APPLY",
     "movement_allowed": false
-  }
+  },
+  "operator_both_brakes_confirmed": true,
+  "operator_note": "Operator confirmed physical reaction of both brakes during 19:56 cycle; right-brake incident remains open",
+  "reliability_caveat": "Single PASS is not proof of overall reliability"
 }
