@@ -1,0 +1,453 @@
+diff --git a/frontend/auth/web_hmi/app.py b/frontend/auth/web_hmi/app.py
+index 746201e..80db232 100644
+--- a/frontend/auth/web_hmi/app.py
++++ b/frontend/auth/web_hmi/app.py
+@@ -11,6 +11,7 @@ from pathlib import Path
+ import sqlite3
+ import time
+ from urllib.parse import urlsplit
++from uuid import UUID as SessionUUID
+ 
+ from flask import Flask, g, jsonify, redirect, render_template, request
+ from werkzeug.exceptions import SecurityError
+@@ -521,37 +522,49 @@ def create_app(simulator=None, telemetry=None, *, config=None, auth_store=None,
+ 
+     @app.post('/api/pixhawk/brakes/<action>')
+     def pixhawk_brakes(action):
+-        operation = {'apply': 'BRAKE_APPLY', 'release': 'BRAKE_RELEASE'}.get(action)
++        operation = {'apply': 'BRAKE_APPLY', 'release': 'BRAKE_RELEASE', 'keep': 'BRAKE_WEB_KEEP'}.get(action)
+         if operation is None:
+             return jsonify(state='BLOCKED'), 404
+         if disarm is None:
+             return jsonify(state='UNKNOWN', reason='BRAKE_CONTROL_UNAVAILABLE'), 503
+         body = request.get_json(silent=True)
+-        required = {'request_id'} if action == 'apply' else {'request_id', 'confirmed'}
++        required = {'request_id', 'confirmed'} if action == 'release' else {'request_id'}
+         if (type(body) is not dict or set(body) != required or
+                 type(body['request_id']) is not str or not UUID.fullmatch(body['request_id']) or
+-                (action != 'apply' and body['confirmed'] is not True)):
++                (action == 'release' and body['confirmed'] is not True)):
+             return jsonify(state='BLOCKED'), 400
+         request_id = body['request_id']
++        mode = None
+         if action == 'release':
+-            blocker = bridge.brakes()['release_blocker']
++            brake_status = bridge.brakes()
++            mode = brake_status['service_mode']
++            blocker = brake_status['release_blocker']
+             if blocker is not None:
+                 store.audit(g.user, 'pixhawk.brake.release', 'BLOCKED', request_id)
+                 return jsonify(state='BLOCKED', request_id=request_id, reason=blocker), 409
+-        event = store.audit(g.user, 'pixhawk.brake.' + action, 'PENDING', request_id)
++        # A request UUID from a different logged-in browser cannot renew this grant.
++        owner_id = request_id
++        if action in ('release', 'keep'):
++            digest = hmac.digest(g.token.encode(), ('brake:' + request_id).encode(), 'sha256')
++            owner_id = str(SessionUUID(bytes=digest[:16], version=4))
++        event = (None if action == 'keep'
++                 else store.audit(g.user, 'pixhawk.brake.' + action, 'PENDING', request_id))
+         result = dict(state='UNKNOWN', request_id=request_id)
+         try:
+-            reply = disarm.call(operation, g.user, request_id)
++            reply = disarm.call(operation, g.user, owner_id)
+             if type(reply) is dict and reply.get('ok') is True:
+                 command = reply.get('command')
+-                if brake_reply_valid(command, g.user['id'], request_id):
++                if brake_reply_valid(command, g.user['id'], owner_id):
+                     result['state'] = command['state']
+                     if 'reason' in command:
+                         result['reason'] = command['reason']
+         except (OSError, ValueError, RuntimeError):
+             pass
+         state = result['state']
+-        store.finish_event(event, state)
++        if event is not None:
++            store.finish_event(event, state)
++        if action == 'release' and state == 'REQUESTED':
++            result['mode'] = mode
+         return jsonify(result), {'BLOCKED': 409, 'UNKNOWN': 503}.get(state, 202)
+ 
+     return app
+diff --git a/frontend/auth/web_hmi/static/brakes.js b/frontend/auth/web_hmi/static/brakes.js
+index 55c33d9..abde26b 100644
+--- a/frontend/auth/web_hmi/static/brakes.js
++++ b/frontend/auth/web_hmi/static/brakes.js
+@@ -9,8 +9,11 @@
+   const pwm = document.getElementById('brake-pwm');
+   const mode = document.getElementById('brake-mode');
+   const blocker = document.getElementById('brake-blocker');
++  const permit = document.getElementById('brake-permit');
+   const modes = { UNKNOWN: 'Невідомо', UNAVAILABLE: 'Недоступний', INACTIVE: 'Неактивний',
+-                  CH8: 'CH8', WEB_CH8: 'WEB із підтвердженням CH8' };
++                  CH8: 'CH8', WEB_CH8: 'WEB із підтвердженням CH8', WEB: 'WEB без CH8' };
++  const permitStates = { BENCH_WAIT_APPLY: 'Очікування APPLY', BENCH_READY: 'Готовий до запиту',
++                         BENCH_RELEASE: 'Дозвіл активний', BENCH_FINISHED: 'Цикл завершено' };
+   const reasons = {
+     BRAKE_PERMISSION_REQUIRED: 'Потрібен дозвіл «Сервісне керування гальмами».',
+     BRAKE_SERVICE_REQUIRED: 'Owner не запущений у сервісному режимі.',
+@@ -36,6 +39,7 @@
+     BENCH_STOP: 'Сервісний цикл скасовано командою APPLY або STOP.',
+     BENCH_CH8_LEFT_RELEASE: 'CH8 вийшов із положення RELEASE.',
+     BENCH_HEARTBEAT_LOST: 'Втрачено heartbeat Pixhawk.',
++    BENCH_WEB_LEASE_LOST: 'Втрачено підтвердження WEB-сеансу.',
+     BENCH_OWNER_LOST: 'Втрачено зв’язок з Owner.',
+     BENCH_DISARM_REQUEST: 'Сервісний цикл скасовано запитом DISARM.'
+   };
+@@ -43,6 +47,7 @@
+   let releasing = false;
+   let sequence = 0;
+   let current = null;
++  let grant = null;
+ 
+   function reason(code) {
+     return Object.hasOwn(reasons, code) ? reasons[code] : (code || 'Причина недоступна.');
+@@ -53,7 +58,9 @@
+     command.textContent = data?.command || 'UNKNOWN';
+     pwm.textContent = data?.pwm ? `(${data.pwm.join('/')} мкс)` : '';
+     mode.textContent = modes[data?.service_mode] || modes.UNKNOWN;
+-    blocker.textContent = data?.release_blocker === null ? 'RELEASE доступний із підтвердженням CH8.'
++    permit.textContent = permitStates[data?.permit] || (data?.service_mode === 'INACTIVE' ? 'Вимкнений' : 'Невідомо');
++    blocker.textContent = data?.release_blocker === null
++      ? (data.service_mode === 'WEB' ? 'RELEASE доступний через WEB.' : 'RELEASE доступний із підтвердженням CH8.')
+       : `RELEASE заблоковано. ${reason(data?.release_blocker || 'BRAKE_CONTROL_UNAVAILABLE')}`;
+     if (apply) apply.disabled = applying || !data?.apply_available;
+     if (release) release.disabled = applying || releasing || data?.release_blocker !== null;
+@@ -70,6 +77,25 @@
+     }
+   }
+ 
++  async function keep(expected) {
++    if (grant !== expected || document.hidden) return;
++    try {
++      const reply = await hmiFetch('/api/pixhawk/brakes/keep', {
++        method: 'POST', headers: {'Content-Type': 'application/json'},
++        body: JSON.stringify({request_id: expected}), signal: AbortSignal.timeout(250)
++      });
++      if (reply.status !== 202) throw new Error('Grant expired');
++    } catch (_) {
++      if (grant === expected) grant = null;
++      return;
++    }
++    if (grant === expected) window.setTimeout(() => keep(expected), 85);
++  }
++
++  document.addEventListener('visibilitychange', () => {
++    if (document.hidden) grant = null;
++  });
++
+   async function send(action) {
+     const order = ++sequence;
+     const label = action.toUpperCase();
+@@ -84,8 +110,16 @@
+       });
+       const result = await reply.json();
+       if (result.request_id === body.request_id && reply.status === 202 && result.state === 'REQUESTED') {
+-        message = action === 'release' ? 'Запит прийнято. Переведіть CH8 униз протягом 3 с.'
+-          : 'Owner прийняв команду APPLY. Перевірте обидва механізми.';
++        if (action === 'release' && result.mode === 'WEB') {
++          message = 'Запит прийнято. Перевірте обидва механізми.';
++          if (order === sequence && !document.hidden) {
++            grant = body.request_id;
++            void keep(grant);
++          }
++        } else {
++          message = action === 'release' ? 'Запит прийнято. Переведіть CH8 униз протягом 3 с.'
++            : 'Owner прийняв команду APPLY. Перевірте обидва механізми.';
++        }
+       } else if (result.reason) {
+         message = reason(result.reason);
+       }
+@@ -94,6 +128,7 @@
+   }
+ 
+   apply?.addEventListener('click', async () => {
++    grant = null;
+     applying = true;
+     render(current);
+     await send('apply');
+@@ -101,8 +136,11 @@
+     render(current);
+   });
+   release?.addEventListener('click', async () => {
+-    if (current?.release_blocker !== null ||
+-        !window.confirm('Запитати RELEASE? Для відпускання потрібне перемикання CH8.')) return;
++    if (current?.release_blocker !== null) return;
++    const prompt = current.service_mode === 'WEB'
++      ? 'Запитати WEB RELEASE обох гальм? CH8 не перемикайте.'
++      : 'Запитати RELEASE? Для відпускання потрібне перемикання CH8.';
++    if (!window.confirm(prompt)) return;
+     releasing = true;
+     render(current);
+     await send('release');
+diff --git a/frontend/auth/web_hmi/telemetry_bridge.py b/frontend/auth/web_hmi/telemetry_bridge.py
+index 9b3eaf8..a94750f 100644
+--- a/frontend/auth/web_hmi/telemetry_bridge.py
++++ b/frontend/auth/web_hmi/telemetry_bridge.py
+@@ -69,7 +69,7 @@ class TelemetryBridge:
+         return json.loads(raw)
+ 
+     def brakes(self):
+-        result = dict(command='UNKNOWN', pwm=None, service_mode='UNKNOWN', apply_available=False,
++        result = dict(command='UNKNOWN', pwm=None, service_mode='UNKNOWN', permit=None, apply_available=False,
+                       release_blocker='BRAKE_CONTROL_UNAVAILABLE')
+         opener = build_opener(ProxyHandler({}), NoRedirect())
+ 
+@@ -91,7 +91,8 @@ class TelemetryBridge:
+             blocker = service['release_blocker']
+             if blocker is None and result['command'] != 'APPLY':
+                 blocker = 'BRAKE_PWM_UNCONFIRMED'
+-            result.update(service_mode=service['mode'], apply_available=service['apply_available'] is True,
++            result.update(service_mode=service['mode'], permit=service.get('permit'),
++                          apply_available=service['apply_available'] is True,
+                           release_blocker=blocker)
+         except (OSError, ValueError, KeyError, TypeError):
+             pass
+diff --git a/frontend/auth/web_hmi/templates/index.html b/frontend/auth/web_hmi/templates/index.html
+index d87ef6c..4ee0f2a 100644
+--- a/frontend/auth/web_hmi/templates/index.html
++++ b/frontend/auth/web_hmi/templates/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+-<meta name="csrf-token" content="{{ csrf }}"><title>UGV №1 — HMI v0.3</title><link rel="stylesheet" href="/static/style.css?v=pixhawk-actions-20261117"><script src="/static/account.js" defer></script><script src="/static/brakes.js?v=day30" defer></script><script src="/static/disarm.js?v=pixhawk-actions-20261117" defer></script><script src="/static/app.js?v=telemetry-no-freshness-20261116" defer></script></head>
++<meta name="csrf-token" content="{{ csrf }}"><title>UGV №1 — HMI v0.3</title><link rel="stylesheet" href="/static/style.css?v=pixhawk-actions-20261117"><script src="/static/account.js" defer></script><script src="/static/brakes.js?v=day30-web-direct" defer></script><script src="/static/disarm.js?v=pixhawk-actions-20261117" defer></script><script src="/static/app.js?v=telemetry-no-freshness-20261116" defer></script></head>
+ <body data-control="{{ 'yes' if can('demo.control') else 'no' }}" data-status="{{ 'yes' if can('status.view') else 'no' }}" data-telemetry="{{ 'yes' if can('telemetry.view') else 'no' }}"><main>{% include 'account.html' %}<h1>UGV №1 <small>HMI v0.3</small></h1>
+ <aside><strong>DEMO · телеметрія Pixhawk · DISARM</strong><p>Фізичний E-STOP незалежний від Web HMI. Вебкнопка DISARM не замінює його.</p></aside>
+ <section><h2>Pixhawk 6C</h2>
+@@ -17,7 +17,9 @@
+ <section id="brake-panel" aria-labelledby="brake-title">
+ <h3 id="brake-title">Механічні гальма</h3>
+ <p>Команда SERVO5/6 <strong id="brake-command">UNKNOWN</strong> <span id="brake-pwm"></span></p>
+-<p>Сервісний режим <strong id="brake-mode">Невідомо</strong></p>
++<p>Активне джерело <strong id="brake-mode">Невідомо</strong></p>
++<p>Стан дозволу <strong id="brake-permit">Невідомо</strong></p>
++<p>Командний PWM. Фізичне положення гальм перевіряє оператор.</p>
+ <p id="brake-blocker" role="status"></p>
+ {% if can('pixhawk.brakes') %}
+ <div class="brake-actions">
+diff --git a/frontend/disarm_control/ipc.py b/frontend/disarm_control/ipc.py
+index df79e76..7fe5f82 100644
+--- a/frontend/disarm_control/ipc.py
++++ b/frontend/disarm_control/ipc.py
+@@ -98,7 +98,7 @@ def peer_uid(stream):
+         socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i')))[1]
+ 
+ 
+-BRAKE_OPERATIONS = ('BRAKE_APPLY', 'BRAKE_RELEASE')
++BRAKE_OPERATIONS = ('BRAKE_APPLY', 'BRAKE_RELEASE', 'BRAKE_WEB_KEEP')
+ 
+ BRAKE_STATES = ('REQUESTED', 'BLOCKED', 'UNKNOWN')
+ 
+diff --git a/owner/disarm_control/ipc.py b/owner/disarm_control/ipc.py
+index 23356fd..40be68b 100644
+--- a/owner/disarm_control/ipc.py
++++ b/owner/disarm_control/ipc.py
+@@ -112,7 +112,7 @@ def peer_generation(pid):
+ 
+ 
+ MISSION_OPERATIONS = ('MISSION_PREVIEW', 'MISSION_REQUEST', 'MISSION_STATUS')
+-BRAKE_OPERATIONS = ('BRAKE_APPLY', 'BRAKE_RELEASE', 'BRAKE_RESET')
++BRAKE_OPERATIONS = ('BRAKE_APPLY', 'BRAKE_RELEASE', 'BRAKE_WEB_KEEP', 'BRAKE_RESET')
+ BRAKE_STATES = ('REQUESTED', 'BLOCKED', 'UNKNOWN')
+ 
+ 
+diff --git a/owner/owner/stop_latch_test/hold_runner.py b/owner/owner/stop_latch_test/hold_runner.py
+index 3d2d956..8c5dcf4 100644
+--- a/owner/owner/stop_latch_test/hold_runner.py
++++ b/owner/owner/stop_latch_test/hold_runner.py
+@@ -127,7 +127,7 @@ def parse_args(argv=None):
+     parser.add_argument('--functional-brake-boot-id', help='Bench-approved functional brake lease for this boot')
+     parser.add_argument('--brake-hold-only', action='store_true',
+                         help='Bench GPIO17 verification with HOLD as the only brake message')
+-    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM'),
++    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM', 'VESC_ISOLATED_WEB_ONLY'),
+                         help='One explicitly approved stationary brake service cycle')
+     pwm = parser.add_mutually_exclusive_group()
+     pwm.add_argument('--observe-brake-pwm', action='store_true')
+@@ -352,6 +352,7 @@ def main(*, interlock_io=None, native_interlock=None):
+                             rc_health=lambda: diagnostics.sys,
+                             parameters=lambda: diagnostics.params,
+                             web_confirm=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_CONFIRM',
++                            web_direct=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_ONLY',
+                             inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
+ 
+                         def gpio_observer(contact, observed_at):
+@@ -823,8 +824,9 @@ def main(*, interlock_io=None, native_interlock=None):
+         channel = OwnerServer(guarded, args.web_disarm_socket,
+             stop_operations=stop_operations,
+             brake_operations={op: partial(production.web_brake, op) for op in BRAKE_OPERATIONS
+-                              if (op in ('BRAKE_APPLY', 'BRAKE_RELEASE') if args.isolated_brake_cycle
+-                                  else not (planar_tx or args.local_ekf_bench_action) or op == 'BRAKE_APPLY')},
++                              if (op in ('BRAKE_APPLY', 'BRAKE_RELEASE', 'BRAKE_WEB_KEEP') if args.isolated_brake_cycle
++                                  else (op != 'BRAKE_WEB_KEEP' and
++                                        (not (planar_tx or args.local_ekf_bench_action) or op == 'BRAKE_APPLY')))},
+             mission_operations={op: partial(mission.command, op) for op in MISSION_OPERATIONS}
+             if mission is not None else None,
+             arm_operations={'ARM': arm.request, 'ARM_READY': arm.ready, 'ARM_STATUS': arm.status} if arm else None,
+diff --git a/owner/production_stop/bench_brake_link.py b/owner/production_stop/bench_brake_link.py
+index 6763411..8fe8e37 100644
+--- a/owner/production_stop/bench_brake_link.py
++++ b/owner/production_stop/bench_brake_link.py
+@@ -10,11 +10,18 @@ class BenchBrakeLink(BrakeLink):
+     setup_s = 30.0
+     release_s = 3.0
+ 
+-    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, web_confirm=False, **kwargs):
++    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, web_confirm=False, web_direct=False, **kwargs):
+         super().__init__(reader, disarm, stop, encoder, rc_snapshot,
+                          hold_only=True, **kwargs)
+         self.inhibited = inhibited
++        if web_confirm and web_direct:
++            raise ValueError('Brake command sources must be exclusive')
+         self.web_confirm = web_confirm
++        self.web_direct = web_direct
++        if web_direct:
++            self.wire_name = b'UGVWEBBR01'
++        self.web_actor_id = None
++        self.web_keep_at = None
+         self.confirm_deadline = None
+         self.ready_epoch = None
+         self.setup_deadline = reader.clock() + self.setup_s
+@@ -72,16 +79,16 @@ class BenchBrakeLink(BrakeLink):
+             return None, 'BENCH_GPIO_UNAVAILABLE'
+         params = self.parameters()
+         if any(params.get(name, {}).get('value') != expected for name, expected in (
+-                ('UGVB_SERVICE', 1), ('UGVB_CH_APPLY', 999), ('UGVB_CH_RELEASE', 2000))):
++                ('UGVB_SERVICE', 2 if self.web_direct else 1), ('UGVB_CH_APPLY', 999), ('UGVB_CH_RELEASE', 2000))):
+             return None, 'BRAKE_RC_PROFILE_UNVERIFIED'
+-        return self._operator_request(now)
++        return self._operator_request(now, web_direct=self.web_direct)
+ 
+     def _fresh_hold(self, now):
+         return (self.last_state == self.HOLD and self.last_sent is not None
+                 and 0 <= now - self.last_sent < self.LEASE)
+ 
+     def web_release_blocker(self, now):
+-        if not self.web_confirm:
++        if not (self.web_confirm or self.web_direct):
+             return 'BRAKE_SERVICE_CH8_ONLY'
+         if self.phase != 'BENCH_READY' or self.confirm_deadline is not None:
+             return 'BRAKE_RELEASE_ALREADY_REQUESTED' if self.confirm_deadline else 'BRAKE_HOLD_LEASE_UNAVAILABLE'
+@@ -94,9 +101,26 @@ class BenchBrakeLink(BrakeLink):
+             return 'BRAKE_OWNER_LINK_UNAVAILABLE'
+         return reason or ('BRAKE_CH8_APPLY_REQUIRED' if request != self.HOLD else None)
+ 
+-    def accept_web_release(self, request_id):
++    def accept_web_release(self, request_id, actor_id=None):
+         self.request_id = request_id
+-        self.confirm_deadline = self.reader.clock() + self.release_s
++        now = self.reader.clock()
++        self.confirm_deadline = now + self.release_s
++        if self.web_direct:
++            self.web_actor_id = actor_id
++            self.web_keep_at = now
++            self.release_deadline = self.confirm_deadline
++
++    def keep_web_release(self, request_id, actor_id, now):
++        if (not self.web_direct or self.phase not in ('BENCH_READY', 'BENCH_RELEASE')
++                or request_id != self.request_id or actor_id != self.web_actor_id
++                or self.web_keep_at is None):
++            return False
++        if (now >= self.release_deadline or not 0 <= now - self.web_keep_at < self.LEASE
++                or self.ready_epoch != self.reader.heartbeat_safety_serial):
++            self.cancel_service('BENCH_WEB_LEASE_LOST')
++            return False
++        self.web_keep_at = now
++        return True
+ 
+     def _state(self, now, hb):
+         if self.phase == 'BENCH_FINISHED':
+@@ -119,6 +143,16 @@ class BenchBrakeLink(BrakeLink):
+         if reason:
+             self.cancel_service(reason)
+             return self.HOLD
++        if self.web_direct:
++            if self.web_keep_at is None:
++                return self.HOLD
++            if not 0 <= now - self.web_keep_at < self.LEASE:
++                self.cancel_service('BENCH_WEB_LEASE_LOST')
++                return self.HOLD
++            if self.phase == 'BENCH_READY':
++                self.phase = 'BENCH_RELEASE'
++                return self.RELEASE
++            return self.KEEP
+         if self.phase == 'BENCH_READY':
+             if request == self.RELEASE:
+                 if self.web_confirm and self.confirm_deadline is None:
+diff --git a/owner/production_stop/brake_link.py b/owner/production_stop/brake_link.py
+index 77cfdf7..b3544be 100644
+--- a/owner/production_stop/brake_link.py
++++ b/owner/production_stop/brake_link.py
+@@ -32,7 +32,7 @@ class BrakeLink:
+             raise Rejected('Brake heartbeat unavailable')
+         return hb
+ 
+-    def _operator_request(self, now):
++    def _operator_request(self, now, *, web_direct=False):
+         rc = self.rc_snapshot()
+         health = self.rc_health()
+         receiver = 1 << 16  # MAV_SYS_STATUS_SENSOR_RC_RECEIVER
+@@ -63,13 +63,18 @@ class BrakeLink:
+                 abs(apply - release) < 200 or not 0 <= deadzone <= 200 or
+                 options < 0 or not int(options) & 2):
+             return None, 'BRAKE_RC_PROFILE_UNVERIFIED'
+-        required_channels = ('3', '8', '6') if mode_channel == 6 else ('3', '8')
++        required_channels = ('3',) if web_direct else ('3', '8')
++        if mode_channel == 6:
++            required_channels += ('6',)
+         pulses = [rc['channels'].get(channel) for channel in required_channels]
+         if not all(type(pwm) is int and 800 <= pwm <= 2200 for pwm in pulses):
+             return None, 'BRAKE_RC_CHANNEL_INVALID'
+-        throttle, ch8 = pulses[:2]
++        throttle = pulses[0]
+         if abs(throttle - trim) > min(deadzone, 50):
+             return None, 'BRAKE_THROTTLE_NOT_NEUTRAL'
++        if web_direct:
++            return self.HOLD, None
++        ch8 = pulses[1]
+         if abs(ch8 - apply) <= 75:
+             return self.HOLD, None
+         if abs(ch8 - release) <= 75:
+diff --git a/owner/production_stop/owner_bridge.py b/owner/production_stop/owner_bridge.py
+index 6822d6a..fa9dbf7 100644
+--- a/owner/production_stop/owner_bridge.py
++++ b/owner/production_stop/owner_bridge.py
+@@ -204,9 +204,12 @@ class OwnerProductionStop:
+         elif not brake.isolated_service:
+             mode, blocker = 'INACTIVE', 'BRAKE_SERVICE_REQUIRED'
+         else:
+-            mode = 'WEB_CH8' if brake.web_confirm else 'CH8'
++            mode = 'WEB' if brake.web_direct else 'WEB_CH8' if brake.web_confirm else 'CH8'
+             blocker = brake.fault_reason or brake.web_release_blocker(now)
+-        return dict(mode=mode, release_blocker=blocker, apply_available=brake is not None)
++        status = dict(mode=mode, release_blocker=blocker, apply_available=brake is not None)
++        if brake is not None and brake.isolated_service:
++            status['permit'] = brake.phase
++        return status
+ 
+     def web_brake(self, operation, actor_id, actor, request_id):
+         if (type(actor_id) is not int or actor_id <= 0 or type(actor) is not str or
+@@ -226,6 +229,11 @@ class OwnerProductionStop:
+                 return reply(state='REQUESTED')
+             if self.brake is None:
+                 return reply(state='BLOCKED', reason='BRAKE_CONTROL_UNAVAILABLE')
++            if operation == 'BRAKE_WEB_KEEP':
++                if self.brake.isolated_service and self.brake.keep_web_release(
++                        request_id, actor_id, self.reader.clock()):
++                    return reply(state='REQUESTED')
++                return reply(state='BLOCKED', reason='BENCH_WEB_LEASE_LOST')
+             if self.brake.hold_only and not (self.brake.isolated_service and operation == 'BRAKE_RELEASE'):
+                 return reply(state='BLOCKED', reason='BRAKE_HOLD_ONLY')
+             if operation == 'BRAKE_RESET':
+@@ -243,7 +251,10 @@ class OwnerProductionStop:
+             except (OSError, sqlite3.Error):
+                 self._storage_failed()
+                 return reply(state='UNKNOWN', reason='BRAKE_STORAGE_FAULT')
+-            self.brake.accept_web_release(request_id)
++            if self.brake.isolated_service:
++                self.brake.accept_web_release(request_id, actor_id)
++            else:
++                self.brake.accept_web_release(request_id)
+             return reply(state='REQUESTED')
+ 
+     def close(self):

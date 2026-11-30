@@ -63,13 +63,14 @@ local function init_gate()
     mavlink:register_rx_msgid(252)
 end
 
-local function functional_update(link, report_hold, fallback, service)
+local function functional_update(link, report_hold, fallback, profile)
     local ch_apply, ch_release = configured("CH_APPLY"), configured("CH_RELEASE")
     local step = configured("STEP")
     assert(link <= 31 and step > 0 and step <= 1000, "Invalid brake link or ramp")
     assert(ch_apply >= 800 and ch_apply <= 2200 and ch_release >= 800 and ch_release <= 2200
            and math.abs(ch_apply - ch_release) >= 200, "Invalid CH8 switch points")
-    local wire_name = service and "UGVBENCH01" or "UGVBRAKE03"
+    local service, direct = profile == 1 or profile == 2, profile == 2
+    local wire_name = direct and "UGVWEBBR01" or service and "UGVBENCH01" or "UGVBRAKE03"
     local trim, deadzone
     if service then
         trim, deadzone = param:get("RC3_TRIM"), param:get("RC3_DZ")
@@ -79,6 +80,7 @@ local function functional_update(link, report_hold, fallback, service)
                and deadzone and deadzone >= 0 and deadzone <= 200, "Invalid service CH3 profile")
     end
     local last_permit, last_apply_hold, authorized = nil, nil, false
+    local web_started, profile_changed = nil, false
     local left, right = la, ra
     local function ramp(value, target)
         return value + math.max(-step, math.min(step, target - value))
@@ -92,23 +94,32 @@ local function functional_update(link, report_hold, fallback, service)
             if arming:is_armed() then return end
             if param:get("UGVB_APPLY_ONLY") ~= 0 then return fallback() end
         end
+        if not fallback and (profile_changed or param:get("UGVB_SERVICE") ~= profile
+                            or param:get("UGVB_APPLY_ONLY") ~= 0) then
+            -- Changing source requires a new APPLY-only startup and Owner.
+            profile_changed = true
+            SRV_Channels:set_output_pwm(94, la)
+            SRV_Channels:set_output_pwm(95, ra)
+            return update, period
+        end
         local now = millis()
-        if last_permit and (now - last_permit):toint() >= lease then
+        if last_permit and ((now - last_permit):toint() >= lease
+                or (web_started and (now - web_started):toint() >= 3000 - period)) then
             last_permit, last_apply_hold, authorized = nil, nil, false
         end
-        local pwm = rc:has_valid_input() and rc:get_pwm(8)
-        local manual_apply = type(pwm) == "number" and around(pwm, ch_apply)
-        local manual_release = type(pwm) == "number" and around(pwm, ch_release)
+        local rc_valid = rc:has_valid_input()
+        local pwm = not direct and rc_valid and rc:get_pwm(8)
+        local manual_apply = direct and rc_valid or type(pwm) == "number" and around(pwm, ch_apply)
+        local manual_release = direct and rc_valid or type(pwm) == "number" and around(pwm, ch_release)
         if service then
-            local throttle = rc:has_valid_input() and rc:get_pwm(3)
+            local throttle = rc_valid and rc:get_pwm(3)
             if arming:is_armed() or type(throttle) ~= "number"
                or throttle < 800 or throttle > 2200
-               or math.abs(throttle - trim) > math.min(deadzone, 50)
-               or param:get("UGVB_SERVICE") ~= 1 or param:get("UGVB_APPLY_ONLY") ~= 0 then
+               or math.abs(throttle - trim) > math.min(deadzone, 50) then
                 manual_apply, manual_release = false, false
             end
         end
-        if not (manual_apply or manual_release) or (service and manual_apply and authorized) then
+        if not (manual_apply or manual_release) or (service and not direct and manual_apply and authorized) then
             last_permit, last_apply_hold, authorized = nil, nil, false
         end
         local hold_received = false
@@ -129,6 +140,8 @@ local function functional_update(link, report_hold, fallback, service)
                     authorized = hold_age ~= nil and hold_age >= 0 and hold_age < lease
                                  and (manual_apply or manual_release)
                                  and (not service or (manual_release and not hold_received))
+                                 and (not direct or not web_started)
+                    if direct and authorized then web_started = received end
                     last_apply_hold = nil
                     last_permit = authorized and received or nil
                 elseif not fallback and state == KEEP and last_permit then
@@ -208,7 +221,7 @@ if apply_only == 1 then
 end
 local link = configured("LINK")
 local service = configured("SERVICE")
-assert(service == 0 or service == 1, "Invalid UGVB_SERVICE")
-local update = functional_update(link, nil, nil, service == 1)
+assert(service == 0 or service == 1 or service == 2, "Invalid UGVB_SERVICE")
+local update = functional_update(link, nil, nil, service)
 init_gate()
 return update()
