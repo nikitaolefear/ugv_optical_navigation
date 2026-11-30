@@ -1,4 +1,4 @@
-use strict';
+'use strict';
 (() => {
   const panel = document.getElementById('brake-panel');
   if (!panel) return;
@@ -10,6 +10,15 @@ use strict';
   const mode = document.getElementById('brake-mode');
   const blocker = document.getElementById('brake-blocker');
   const permit = document.getElementById('brake-permit');
+  // Visible runtime diagnostics (does not weaken gates).
+  let diag = document.getElementById('brake-diag');
+  if (!diag) {
+    diag = document.createElement('p');
+    diag.id = 'brake-diag';
+    diag.setAttribute('role', 'status');
+    panel.appendChild(diag);
+  }
+  const JS_VER = 'day30-hmi-timing-1827+strict-fix';
   const modes = { UNKNOWN: 'Невідомо', UNAVAILABLE: 'Недоступний', INACTIVE: 'Неактивний',
                   CH8: 'CH8', WEB_CH8: 'WEB із підтвердженням CH8', WEB: 'WEB без CH8' };
   const permitStates = { BENCH_WAIT_APPLY: 'Очікування APPLY', BENCH_READY: 'Готовий до запиту',
@@ -50,8 +59,16 @@ use strict';
   let current = null;
   let grant = null;
 
+  let lastHttp = '—';
+  let lastErr = '—';
+  let lastOkAt = '—';
+
   function reason(code) {
-    return Object.hasOwn(reasons, code) ? reasons[code] : (code || 'Причина недоступна.');
+    return Object.prototype.hasOwnProperty.call(reasons, code) ? reasons[code] : (code || 'Причина недоступна.');
+  }
+
+  function paintDiag() {
+    diag.textContent = `JS ${JS_VER} · HTTP ${lastHttp} · остання помилка: ${lastErr} · останній OK: ${lastOkAt}`;
   }
 
   function fmtRemain(seconds) {
@@ -98,15 +115,34 @@ use strict';
     if (release) release.disabled = applying || releasing || relWhy != null;
   }
 
+  function abortSignal(ms) {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      return AbortSignal.timeout(ms);
+    }
+    if (typeof AbortController === 'undefined') return undefined;
+    const c = new AbortController();
+    window.setTimeout(() => c.abort(), ms);
+    return c.signal;
+  }
+
   async function refresh() {
     try {
-      const reply = await hmiFetch('/api/pixhawk/brakes/status', {signal: AbortSignal.timeout(1800)});
+      const reply = await hmiFetch('/api/pixhawk/brakes/status', {signal: abortSignal(1800)});
+      lastHttp = String(reply.status);
       if (!reply.ok) {
+        lastErr = `status ${reply.status}`;
+        paintDiag();
         render(null);
       } else {
+        lastErr = '—';
+        lastOkAt = new Date().toLocaleTimeString('uk-UA', {hour12: false});
+        paintDiag();
         render(await reply.json());
       }
-    } catch (_) {
+    } catch (err) {
+      lastHttp = lastHttp === '—' ? 'ERR' : lastHttp;
+      lastErr = (err && err.name) ? err.name : 'fetch';
+      paintDiag();
       render(null);
     } finally {
       window.setTimeout(refresh, 500);
@@ -118,7 +154,7 @@ use strict';
     try {
       const reply = await hmiFetch('/api/pixhawk/brakes/keep', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({request_id: expected}), signal: AbortSignal.timeout(250)
+        body: JSON.stringify({request_id: expected}), signal: abortSignal(250)
       });
       if (reply.status !== 202) throw new Error('Grant expired');
     } catch (_) {
@@ -142,7 +178,7 @@ use strict';
       if (action === 'release') body.confirmed = true;
       const reply = await hmiFetch(`/api/pixhawk/brakes/${action}`, {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
-        signal: AbortSignal.timeout(2000)
+        signal: abortSignal(2000)
       });
       const result = await reply.json();
       if (result.request_id === body.request_id && reply.status === 202 && result.state === 'REQUESTED') {
@@ -186,5 +222,6 @@ use strict';
     releasing = false;
     render(current);
   });
+  paintDiag();
   refresh();
 })();

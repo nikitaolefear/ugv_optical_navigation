@@ -24,6 +24,8 @@ class WebCommandChainContracts(unittest.TestCase):
         self.assertIn("grant = null;", js)
         self.assertIn("await send('apply');", js)
         self.assertIn("applyDisabledReason", js)
+        self.assertTrue(js.lstrip().startswith("'use strict';"), "brakes.js must quote use strict")
+        self.assertIn("brake-diag", js)
         release_handler = js.split("release?.addEventListener('click'")[1]
         self.assertIn("window.confirm", release_handler)
         self.assertIn("!== 'WEB'", release_handler)
