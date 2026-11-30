@@ -1,0 +1,34 @@
+diff --git a/frontend/auth/web_hmi/static/brakes.js b/frontend/auth/web_hmi/static/brakes.js
+index 143babb..c8875bb 100644
+--- a/frontend/auth/web_hmi/static/brakes.js
++++ b/frontend/auth/web_hmi/static/brakes.js
+@@ -9,6 +9,9 @@
+   let releasePending = false;
+   let releaseLocked = false;
+   const reasons = {
++    BRAKE_SERVICE_CH8_ONLY: 'У цьому сервісному циклі RELEASE запитується через CH8.',
++    BENCH_PRECONDITION_LOST: 'Втрачено умову ізольованого сервісу.',
++    BENCH_GPIO_UNAVAILABLE: 'Немає свіжого сигналу GPIO17.',
+     BRAKE_HOLD_ONLY: 'Профіль HOLD-only.',
+     BRAKE_RELEASE_INHIBITED: 'Діє inhibit.',
+     BRAKE_STOP_RESET_REQUIRED: 'Потрібен авторизований STOP_RESET.',
+@@ -53,7 +56,9 @@
+     } catch (_) {}
+     if (sequence === latest) {
+       const detail = reason || {
+-        REQUESTED: 'Owner прийняв запит.',
++        REQUESTED: action === 'release'
++          ? 'Owner прийняв запит. У сервісному режимі переведіть CH8 у RELEASE протягом 3 секунд.'
++          : 'Owner прийняв запит.',
+         BLOCKED: 'Owner або gateway відхилив запит.',
+         UNKNOWN: 'Приймання запиту не підтверджено.'
+       }[state];
+@@ -72,7 +77,7 @@
+ 
+   release.addEventListener('click', async () => {
+     if (applying || releasePending || releaseLocked) return;
+-    if (!window.confirm('Запитати RELEASE обох гальм? Потрібні чинний STOP_RESET і фізичне перемикання CH8.')) return;
++    if (!window.confirm('Запитати RELEASE обох гальм? Залиште CH8 у APPLY до підтвердження від Owner. Для відпускання потрібне фізичне перемикання CH8.')) return;
+     releasePending = release.disabled = true;
+     releaseLocked = await send('release') !== 'BLOCKED';
+     releasePending = false;
