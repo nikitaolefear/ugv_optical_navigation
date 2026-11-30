@@ -31,6 +31,7 @@ use strict';
     BRAKE_OWNER_LINK_UNAVAILABLE: 'Немає свіжого зв’язку з Pixhawk.',
     BRAKE_OWNER_LEASE_LOST: 'Дозвіл Owner сплив.',
     BRAKE_STORAGE_FAULT: 'Журнал Owner недоступний.',
+    BRAKE_STATUS_UNAVAILABLE: 'HMI не отримав стан гальм (API/мережа).',
     BENCH_WINDOW_EXPIRED: 'Вікно сервісного циклу завершено.',
     BENCH_GPIO_UNAVAILABLE: 'Немає свіжого сигналу GPIO17.',
     BENCH_GPIO_STOP: 'Сервісний цикл зупинено через GPIO17.',
@@ -53,23 +54,58 @@ use strict';
     return Object.hasOwn(reasons, code) ? reasons[code] : (code || 'Причина недоступна.');
   }
 
+  function fmtRemain(seconds) {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return null;
+    return `${Math.max(0, seconds).toFixed(1)} с`;
+  }
+
+  function releaseDisabledReason(data) {
+    if (!data) return 'BRAKE_STATUS_UNAVAILABLE';
+    if (data.release_blocker != null) return data.release_blocker;
+    return null;
+  }
+
+  function applyDisabledReason(data) {
+    if (!data) return 'BRAKE_STATUS_UNAVAILABLE';
+    if (data.apply_available === true) return null;
+    // app.py may only set release_blocker=BRAKE_PERMISSION_REQUIRED for both buttons.
+    return data.apply_blocker || data.release_blocker || 'BRAKE_CONTROL_UNAVAILABLE';
+  }
+
   function render(data) {
     current = data;
     command.textContent = data?.command || 'UNKNOWN';
     pwm.textContent = data?.pwm ? `(${data.pwm.join('/')} мкс)` : '';
     mode.textContent = modes[data?.service_mode] || modes.UNKNOWN;
     permit.textContent = permitStates[data?.permit] || (data?.service_mode === 'INACTIVE' ? 'Вимкнений' : 'Невідомо');
-    blocker.textContent = data?.release_blocker === null
-      ? (data.service_mode === 'WEB' ? 'RELEASE доступний через WEB (без діалогу).' : 'RELEASE доступний із підтвердженням CH8.')
-      : `RELEASE заблоковано. ${reason(data?.release_blocker || 'BRAKE_CONTROL_UNAVAILABLE')}`;
-    if (apply) apply.disabled = applying || !data?.apply_available;
-    if (release) release.disabled = applying || releasing || data?.release_blocker !== null;
+    const relWhy = releaseDisabledReason(data);
+    const appWhy = applyDisabledReason(data);
+    const setupLeft = fmtRemain(data?.setup_remaining_s);
+    const relLeft = fmtRemain(data?.release_remaining_s);
+    const clock = relLeft ? `RELEASE-вікно: ${relLeft}.`
+      : (setupLeft ? `Сервісне вікно: ${setupLeft}.` : '');
+    const releaseLine = relWhy == null
+      ? (data.service_mode === 'WEB'
+        ? 'RELEASE доступний через WEB (без діалогу).'
+        : 'RELEASE доступний із підтвердженням CH8.')
+      : `RELEASE недоступний: ${reason(relWhy)}`;
+    const applyLine = appWhy == null
+      ? 'APPLY/STOP доступні незалежно від готовності RELEASE.'
+      : `APPLY недоступний: ${reason(appWhy)}`;
+    blocker.textContent = [releaseLine, applyLine, clock].filter(Boolean).join(' ');
+    // APPLY is never gated on release_blocker; server gates stay authoritative.
+    if (apply) apply.disabled = applying || appWhy != null;
+    if (release) release.disabled = applying || releasing || relWhy != null;
   }
 
   async function refresh() {
     try {
       const reply = await hmiFetch('/api/pixhawk/brakes/status', {signal: AbortSignal.timeout(1800)});
-      render(reply.ok ? await reply.json() : null);
+      if (!reply.ok) {
+        render(null);
+      } else {
+        render(await reply.json());
+      }
     } catch (_) {
       render(null);
     } finally {
@@ -137,7 +173,7 @@ use strict';
     render(current);
   });
   release?.addEventListener('click', async () => {
-    if (current?.release_blocker !== null) return;
+    if (releaseDisabledReason(current) != null) return;
     // Isolated WEB service mode is already explicitly authorized — no second popup.
     // CH8 / WEB_CH8 keep a confirm because the switch still has to move.
     if (current.service_mode !== 'WEB') {

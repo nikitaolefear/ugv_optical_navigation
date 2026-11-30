@@ -163,6 +163,10 @@ class BenchBrakeLink(BrakeLink):
                 self.phase = 'BENCH_READY'
                 self.ready_epoch = self.reader.heartbeat_safety_serial
                 self.wait_reason = None
+                # WEB: operator accept window starts at READY — boot/WAIT_APPLY must not burn it.
+                # Does not extend an already-expired permit; only arms the window on first READY.
+                if self.web_direct:
+                    self.setup_deadline = now + self.setup_s
             else:
                 # CH8 profiles still need APPLY; WEB_ONLY returns HOLD without CH8.
                 self.wait_reason = reason or ('BRAKE_CH8_APPLY_REQUIRED'

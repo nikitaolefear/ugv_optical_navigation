@@ -18,11 +18,12 @@ class WebCommandChainContracts(unittest.TestCase):
         self.assertNotIn("local manual_release = direct and rc_valid", lua)
 
     def test_hmi_web_skips_confirm_apply_immediate(self):
-        js = (ROOT / "patches" / "web-release-fail-1805" / "payload" / "frontend" / "brakes.js").read_text(
+        js = (ROOT / "patches" / "web-hmi-timing-1827" / "payload" / "frontend" / "brakes.js").read_text(
             encoding="utf-8")
         self.assertIn("current.service_mode !== 'WEB'", js)
         self.assertIn("grant = null;", js)
         self.assertIn("await send('apply');", js)
+        self.assertIn("applyDisabledReason", js)
         release_handler = js.split("release?.addEventListener('click'")[1]
         self.assertIn("window.confirm", release_handler)
         self.assertIn("!== 'WEB'", release_handler)
@@ -31,7 +32,10 @@ class WebCommandChainContracts(unittest.TestCase):
         src = (ROOT / "web_no_elrs_physical_cycle.py").read_text(encoding="utf-8")
         self.assertIn("RELEASE_WINDOW_S = 15.0", src)
         self.assertIn("POST_RECORD_S = 10.0", src)
+        self.assertIn("PROFILE_LEAD_S = 16.0", src)
+        self.assertIn("MIN_SETUP_REMAIN_S = 20.0", src)
         self.assertNotIn("else time.time() < start + 12)", src)
+        self.assertNotIn("start - 23 - time.time()", src)
         self.assertIn("WEB_APPLY", src)
         self.assertIn("BENCH_STOP", src)
 

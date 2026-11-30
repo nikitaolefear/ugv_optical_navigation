@@ -6,6 +6,10 @@ Keeps 15 s WEB absolute release window (firmware/Owner; lease 350 ms).
 Records the full active window, then 10 s after cycle completion (APPLY or expiry).
 Requires explicit operator GO time; run only after separate RELEASE permission.
 
+Timing: isolated profile starts near GO (not GO-23). setup_s is not burned while
+waiting for the agreed wall-clock time. START is announced only with enough
+setup_remaining_s; expired permits are never auto-extended.
+
 Usage:
   sudo -n python -I web_no_elrs_physical_cycle.py prepare
   sudo -n python -I web_no_elrs_physical_cycle.py cycle START_EPOCH
@@ -44,11 +48,16 @@ state = ns['state']
 
 RELEASE_WINDOW_S = 15.0
 POST_RECORD_S = 10.0
-READY_GRACE_S = 12.0
+READY_GRACE_S = 20.0
+# Start isolated only this many seconds before GO — do not burn setup while waiting.
+PROFILE_LEAD_S = 16.0
+# Before СТАРТ: require enough remaining service window for operator RELEASE accept.
+MIN_SETUP_REMAIN_S = 20.0
 
 
 def cycle_no_elrs(start: int):
-    require(start - time.time() >= 25 and (session_dir / 'original-parameters.json').is_file(),
+    require(start - time.time() >= PROFILE_LEAD_S + 5
+            and (session_dir / 'original-parameters.json').is_file(),
             'Prepared cycle and a future start are required')
     require(inhibit.is_file() and hold_disarmed(), 'HOLD/DISARMED with inhibit required')
     conf = dropin.read_text()
@@ -56,7 +65,8 @@ def cycle_no_elrs(start: int):
             'Unexpected baseline profile')
     execstart = next(line for line in conf.splitlines() if line.startswith('ExecStart=/'))
     status_line('SCHEDULED_NO_ELRS')
-    time.sleep(max(0, start - 23 - time.time()))
+    # Wait in HOLD-only until near GO — setup_s must not run during this sleep.
+    time.sleep(max(0, start - PROFILE_LEAD_S - time.time()))
     stage = 0
     apply_observed_at = None
     terminal_at = None
@@ -82,6 +92,7 @@ def cycle_no_elrs(start: int):
                 if terminal_at is not None and now_mono >= terminal_at + POST_RECORD_S:
                     break
                 if not announced and now >= start + READY_GRACE_S:
+                    status_line('ABORTED — BENCH_READY not reached in time')
                     break
                 if (announced and terminal_at is None and apply_observed_at is None
                         and now >= start + RELEASE_WINDOW_S + 1.0):
@@ -146,6 +157,8 @@ def cycle_no_elrs(start: int):
                         'fault': fault,
                         'ready_blocker': web.get('ready_blocker'),
                         'release_blocker': web.get('release_blocker'),
+                        'setup_remaining_s': web.get('setup_remaining_s'),
+                        'release_remaining_s': web.get('release_remaining_s'),
                         'mode': web.get('mode'),
                         'apply_source': apply_source,
                     }, ensure_ascii=False) + '\n')
@@ -162,13 +175,23 @@ def cycle_no_elrs(start: int):
                         require(last_pair == (999, 999), 'PWM changed during post-APPLY recording')
                 if apply_observed_at is not None:
                     require(sample['servo_state'] == 'FRESH', 'Post-APPLY PWM not fresh')
-                if now >= start and not announced:
-                    require(phase == 'BENCH_READY' and web.get('mode') == 'WEB' and
-                            web.get('release_blocker') is None and
+                if phase == 'BENCH_READY' and web.get('mode') == 'WEB' and not announced:
+                    remain = web.get('setup_remaining_s')
+                    if now < start:
+                        # Hold announcement until wall-clock GO; do not extend expired windows.
+                        if isinstance(remain, (int, float)) and remain < MIN_SETUP_REMAIN_S:
+                            status_line(
+                                f'ABORTED — setup_remaining {remain}s < {MIN_SETUP_REMAIN_S}s before GO')
+                            break
+                        time.sleep(0.05)
+                        continue
+                    require(web.get('release_blocker') is None and
                             sample['servo_state'] == 'FRESH' and last_pair == (999, 999),
                             f'No BENCH_READY at start: {phase} {fault} {web}')
-                    print('BENCH_READY (WEB, ELRS not required); PWM 999/999', flush=True)
-                    status_line('СТАРТ — WEB без ELRS')
+                    require(isinstance(remain, (int, float)) and remain >= MIN_SETUP_REMAIN_S,
+                            f'Insufficient setup_remaining at START: {remain}')
+                    print(f'BENCH_READY (WEB); PWM 999/999; setup_remaining_s={remain}', flush=True)
+                    status_line(f'СТАРТ — WEB; залишок {remain:.1f} с')
                     announced = True
                 time.sleep(0.035)
             summary = {
@@ -178,6 +201,8 @@ def cycle_no_elrs(start: int):
                 'announced': announced,
                 'release_window_s': RELEASE_WINDOW_S,
                 'post_record_s': POST_RECORD_S,
+                'profile_lead_s': PROFILE_LEAD_S,
+                'min_setup_remain_s': MIN_SETUP_REMAIN_S,
             }
             print(json.dumps(summary, ensure_ascii=False), flush=True)
             if stage == 3:
