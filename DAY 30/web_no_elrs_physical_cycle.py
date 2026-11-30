@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Physical WEB cycle without ELRS requirement at GO.
+
+Reuses Codex web-direct helpers. Does NOT send RELEASE itself — operator uses HMI.
+Keeps 3 s release window (firmware/Owner) and 10 s post-APPLY PWM log.
+Requires explicit operator GO time; run only after separate RELEASE permission.
+
+Usage:
+  sudo -n python -I web_no_elrs_physical_cycle.py prepare
+  sudo -n python -I web_no_elrs_physical_cycle.py cycle START_EPOCH
+  sudo -n python -I web_no_elrs_physical_cycle.py restore
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+CODEX = Path('/tmp/day30-web-direct-diagnostic-record.py')
+ns: dict = {'__name__': 'day30_web_helpers', '__file__': str(CODEX)}
+source = CODEX.read_text(encoding='utf-8')
+cut = source.find('signal.signal(signal.SIGTERM')
+if cut < 0:
+    raise SystemExit('Codex helper layout changed')
+exec(compile(source[:cut], str(CODEX), 'exec'), ns)  # noqa: S102
+
+require = ns['require']
+api = ns['api']
+hold_disarmed = ns['hold_disarmed']
+inhibit = ns['inhibit']
+stop_owner = ns['stop_owner']
+start_owner = ns['start_owner']
+restore = ns['restore']
+prepare = ns['prepare']
+dropin = ns['dropin']
+profile = ns['profile']
+session_dir = ns['session_dir']
+status_line = ns['status_line']
+atomic = ns['atomic']
+state = ns['state']
+
+
+def cycle_no_elrs(start: int):
+    require(start - time.time() >= 25 and (session_dir / 'original-parameters.json').is_file(),
+            'Prepared cycle and a future start are required')
+    require(inhibit.is_file() and hold_disarmed(), 'HOLD/DISARMED with inhibit required')
+    conf = dropin.read_text()
+    require('--brake-hold-only' in conf and '--isolated-brake-cycle' not in conf,
+            'Unexpected baseline profile')
+    execstart = next(line for line in conf.splitlines() if line.startswith('ExecStart=/'))
+    status_line('SCHEDULED_NO_ELRS')
+    time.sleep(max(0, start - 23 - time.time()))
+    stage = 0
+    apply_observed_at = None
+    apply_source = None  # 'WEB_APPLY' | 'WINDOW_EXPIRED' | None
+    last_sample = None
+    last_pair = None
+    saw_ready = False
+    announced = False
+    prev_phase = None
+    log_path = Path(f'/run/ugv-day30-web-no-elrs-pwm-{start}.jsonl')
+    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    try:
+        with os.fdopen(fd, 'w', buffering=1) as log:
+            stop_owner()
+            atomic(profile, ('[Service]\nExecStart=\n' + execstart +
+                             ' --isolated-brake-cycle VESC_ISOLATED_WEB_ONLY\n').encode(), 0o644)
+            start_owner()
+            while (time.monotonic() < apply_observed_at + 10 if apply_observed_at is not None
+                   else time.time() < start + 12):
+                require(inhibit.is_file(), 'Inhibit missing')
+                try:
+                    diagnostic = api(8084, 'owner-diagnostics')
+                    sample = diagnostic['brake_pwm']
+                    stop = api(8084, 'production-stop')
+                    telemetry = api(8082, 'telemetry')
+                    armed, flight = telemetry['armed'], telemetry['flight_mode']
+                except (OSError, ValueError, KeyError):
+                    time.sleep(0.10)
+                    continue
+                now = time.time()
+                require(stop['stop_latch'] is True and not stop['movement_allowed'],
+                        'Owner no longer confirms STOP')
+                if armed['state'] != 'FRESH' or flight['state'] != 'FRESH':
+                    require(now < start and not saw_ready, 'HOLD/DISARMED telemetry became stale')
+                    time.sleep(0.10)
+                    continue
+                require(armed['value'] == 'DISARMED' and flight['value']['custom_mode'] == 4,
+                        'Pixhawk is no longer HOLD/DISARMED')
+                phase = stop.get('brake_release')
+                web = stop.get('web_brake') or {}
+                fault = stop.get('brake_fault')
+                saw_ready = saw_ready or phase == 'BENCH_READY'
+
+                # Attribute APPLY source from phase/fault transitions (no RELEASE injection here).
+                if prev_phase == 'BENCH_RELEASE' and phase in ('BENCH_FINISHED', 'BENCH_READY', 'HOLD'):
+                    if fault in ('BENCH_WINDOW_EXPIRED', 'BENCH_WEB_LEASE_LOST', 'BRAKE_OWNER_LEASE_LOST'):
+                        apply_source = apply_source or 'WINDOW_EXPIRED'
+                    elif fault is None and last_pair == (999, 999):
+                        apply_source = apply_source or 'WEB_APPLY_OR_FINISHED'
+                if phase == 'BENCH_FINISHED' and fault == 'BENCH_WINDOW_EXPIRED':
+                    apply_source = 'WINDOW_EXPIRED'
+                prev_phase = phase
+
+                if not announced and phase == 'BENCH_FINISHED':
+                    status_line(f'ABORTED — {fault}')
+                    break
+                if sample['servo_state'] == 'FRESH' and sample['servo_received_unix_s'] != last_sample:
+                    last_sample = sample['servo_received_unix_s']
+                    last_pair = (sample['servo5_raw_us'], sample['servo6_raw_us'])
+                    log.write(json.dumps({
+                        'received_unix_s': last_sample,
+                        'pwm': last_pair,
+                        'rc8_us': sample.get('rc8_us'),
+                        'phase': phase,
+                        'fault': fault,
+                        'ready_blocker': web.get('ready_blocker'),
+                        'release_blocker': web.get('release_blocker'),
+                        'mode': web.get('mode'),
+                        'apply_source': apply_source,
+                    }, ensure_ascii=False) + '\n')
+                    if last_pair == (999, 999) and stage in (0, 2):
+                        stage += 1
+                    elif last_pair == (2000, 2000) and stage == 1:
+                        require(now >= start and announced, 'Unexpected PWM RELEASE before GO')
+                        stage = 2
+                    if stage == 3 and apply_observed_at is None:
+                        apply_observed_at = time.monotonic()
+                        status_line(f'APPLY — запис PWM 10 с; source={apply_source}')
+                    elif stage == 3:
+                        require(last_pair == (999, 999), 'PWM changed during post-APPLY recording')
+                if apply_observed_at is not None:
+                    require(sample['servo_state'] == 'FRESH', 'Post-APPLY PWM not fresh')
+                if now >= start and not announced:
+                    # No ELRS/RC freshness requirement — control source is WEB.
+                    require(phase == 'BENCH_READY' and web.get('mode') == 'WEB' and
+                            web.get('release_blocker') is None and
+                            sample['servo_state'] == 'FRESH' and last_pair == (999, 999),
+                            f'No BENCH_READY at start: {phase} {fault} {web}')
+                    print('BENCH_READY (WEB, ELRS not required); PWM 999/999', flush=True)
+                    status_line('СТАРТ — WEB без ELRS')
+                    announced = True
+                time.sleep(0.035)
+            summary = {
+                'stage': stage,
+                'apply_source': apply_source,
+                'log': str(log_path),
+                'announced': announced,
+            }
+            print(json.dumps(summary, ensure_ascii=False), flush=True)
+            if stage == 3:
+                status_line(f'PWM_PASS — 999→2000→999; 10s; source={apply_source}')
+            elif not state.read_text().startswith('ABORTED'):
+                status_line('INCONCLUSIVE — full PWM sequence not observed')
+    finally:
+        if state.read_text().startswith(('СТАРТ', 'APPLY —', 'SCHEDULED')):
+            status_line('ЗАВЕРШЕНО — restore HOLD-only')
+        restore()
+        print('HOLD-only and Pixhawk APPLY-only restored', flush=True)
+
+
+if __name__ == '__main__':
+    os.umask(0o022)
+    if sys.argv[1:] == ['prepare']:
+        prepare()
+    elif sys.argv[1:] == ['restore']:
+        restore()
+    elif len(sys.argv) == 3 and sys.argv[1] == 'cycle':
+        cycle_no_elrs(int(sys.argv[2]))
+    else:
+        raise SystemExit('Expected: prepare | restore | cycle START_EPOCH')
