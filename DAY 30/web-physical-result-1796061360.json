@@ -1,0 +1,163 @@
+{
+  "go_epoch": 1796061360,
+  "go_kyiv": "19:56:00.000",
+  "test_id": "4d76bc5d-1e5b-4d81-9bb5-8f38c37a43c1",
+  "n_samples": 33,
+  "verdict": "PWM_PASS",
+  "apply_source": "WEB_APPLY",
+  "phase_transitions": [
+    {
+      "unix": 1796061345.7413924,
+      "kyiv": "19:55:45.741",
+      "phase": "BENCH_WAIT_APPLY",
+      "test_phase": "WAIT_START",
+      "pwm": [
+        999,
+        999
+      ],
+      "setup_remaining_s": 28.982,
+      "release_blocker": "BRAKE_HOLD_LEASE_UNAVAILABLE",
+      "ready_blocker": "BRAKE_RC_PROFILE_UNVERIFIED"
+    },
+    {
+      "unix": 1796061351.913428,
+      "kyiv": "19:55:51.913",
+      "phase": "BENCH_READY",
+      "test_phase": "WAIT_START",
+      "pwm": [
+        999,
+        999
+      ],
+      "setup_remaining_s": 29.866,
+      "release_blocker": "BRAKE_TEST_GO_CLOSED",
+      "ready_blocker": null
+    },
+    {
+      "unix": 1796061360.9157438,
+      "kyiv": "19:56:00.915",
+      "phase": "BENCH_READY",
+      "test_phase": "GO_OPEN",
+      "pwm": [
+        999,
+        999
+      ],
+      "setup_remaining_s": 20.857,
+      "release_blocker": null,
+      "ready_blocker": null
+    },
+    {
+      "unix": 1796061365.917237,
+      "kyiv": "19:56:05.917",
+      "phase": "BENCH_RELEASE",
+      "test_phase": "RELEASE_ACTIVE",
+      "pwm": [
+        2000,
+        2000
+      ],
+      "setup_remaining_s": 15.845,
+      "release_blocker": "BRAKE_RELEASE_ALREADY_REQUESTED",
+      "ready_blocker": null
+    },
+    {
+      "unix": 1796061367.914738,
+      "kyiv": "19:56:07.914",
+      "phase": "BENCH_FINISHED",
+      "test_phase": "RECORDING",
+      "pwm": [
+        999,
+        999
+      ],
+      "setup_remaining_s": null,
+      "release_blocker": "BENCH_STOP",
+      "ready_blocker": null
+    }
+  ],
+  "pwm_transitions": [
+    {
+      "unix": 1796061345.7413924,
+      "kyiv": "19:55:45.741",
+      "pwm": [
+        999,
+        999
+      ],
+      "phase": "BENCH_WAIT_APPLY",
+      "test_phase": "WAIT_START"
+    },
+    {
+      "unix": 1796061365.917237,
+      "kyiv": "19:56:05.917",
+      "pwm": [
+        2000,
+        2000
+      ],
+      "phase": "BENCH_RELEASE",
+      "test_phase": "RELEASE_ACTIVE"
+    },
+    {
+      "unix": 1796061367.914738,
+      "kyiv": "19:56:07.914",
+      "pwm": [
+        999,
+        999
+      ],
+      "phase": "BENCH_FINISHED",
+      "test_phase": "RECORDING"
+    }
+  ],
+  "first_bench_ready": {
+    "unix": 1796061351.913428,
+    "kyiv": "19:55:51.913",
+    "setup_remaining_s": 29.866,
+    "release_blocker": "BRAKE_TEST_GO_CLOSED",
+    "mode": "WEB",
+    "delta_go_s": -8.087
+  },
+  "go_open": {
+    "unix": 1796061360.9157438,
+    "kyiv": "19:56:00.915",
+    "setup_remaining_s": 20.857,
+    "delta_go_s": 0.916
+  },
+  "bench_release": {
+    "unix": 1796061365.917237,
+    "kyiv": "19:56:05.917",
+    "delta_go_s": 5.917
+  },
+  "release_pwm": {
+    "unix": 1796061365.917237,
+    "kyiv": "19:56:05.917",
+    "delta_go_s": 5.917
+  },
+  "apply_pwm": {
+    "unix": 1796061367.914738,
+    "kyiv": "19:56:07.914",
+    "delta_go_s": 7.915
+  },
+  "release_duration_s": 1.998,
+  "audit": {
+    "release": {
+      "unix": 1796061365.28531,
+      "kyiv": "19:56:05.285",
+      "action": "pixhawk.brake.release",
+      "result": "REQUESTED",
+      "actor": "mykyta",
+      "detail": "0a9b94f8-2f6f-48c4-a036-3257612b7fb8"
+    },
+    "apply": {
+      "unix": 1796061367.207786,
+      "kyiv": "19:56:07.208",
+      "action": "pixhawk.brake.apply",
+      "result": "REQUESTED",
+      "actor": "mykyta",
+      "detail": "392dbc60-2f46-4771-a471-efc5f5ea5847"
+    }
+  },
+  "postflight": {
+    "inhibit": true,
+    "servo5": 999,
+    "servo6": 999,
+    "armed": "DISARMED",
+    "brake_command": "APPLY",
+    "movement_allowed": false
+  }
+}
