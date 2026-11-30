@@ -13,3 +13,5 @@
 - Фізичний RELEASE→APPLY: **ваш час + окремий дозвіл**; скрипт `web_no_elrs_physical_cycle.py`; вікно WEB 15 с (lease 350 мс); 10 с запису; лист `WEB-PHYSICAL-NO-ELRS.md`.
 - Патч вікна 3→15 с (**встановлено** 8cfc46e; READY PASS; RELEASE очікує ваш час). Див. WEB-RELEASE-15S-INSTALL.md.
 - Фізичний цикл 18:05 Київ: **INCONCLUSIVE** (RELEASE ~18:05:05, PWM лишився 999/999). Див. WEB-PHYSICAL-RESULT-1805.md.
+- Фікс fail-1805 встановлено (`9996bfa` / `ca747f4`); READY PASS.
+- Фізичний цикл 18:27 Київ: **INCONCLUSIVE** — BENCH_READY на СТАРТ; **немає** HMI/Owner RELEASE; PWM лише 999/999; термінал `BENCH_WINDOW_EXPIRED` від `setup_s=30` (≈GO+8 с). Див. WEB-PHYSICAL-RESULT-1827.md.
