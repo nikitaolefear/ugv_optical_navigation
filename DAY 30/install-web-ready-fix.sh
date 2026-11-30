@@ -39,8 +39,13 @@ restore_files() {
 if [ "${1:-}" = --rollback ]; then
   echo "Rolling back web-ready-fix"
   systemctl stop "$UNIT" || true
+  sock=/run/ugv-pixhawk-control/backend.sock
+  if [ -S "$sock" ] || [ -e "$sock" ]; then
+    rm -f "$sock" || die "cannot clear stale $sock"
+  fi
   restore_files
   systemctl start "$UNIT"
+  systemctl is-active --quiet "$UNIT" || die "$UNIT failed to start after rollback"
   echo "Rollback complete; HOLD-only Owner restarted"
   exit 0
 fi
@@ -59,10 +64,17 @@ cp -a "$PAYLOAD/." "$tmpdir/payload/"
 
 backup_files
 systemctl stop "$UNIT"
+# OwnerServer does not unlink-on-start; a leftover backend.sock after stop
+# causes OSError EADDRINUSE and leaves ugv-hmi failed.
+sock=/run/ugv-pixhawk-control/backend.sock
+if [ -S "$sock" ] || [ -e "$sock" ]; then
+  rm -f "$sock" || die "cannot clear stale $sock"
+fi
 for f in "${files[@]}"; do
   install -m 644 -o root -g root "$tmpdir/payload/$f" "$PAYLOAD/$f"
 done
 systemctl start "$UNIT"
+systemctl is-active --quiet "$UNIT" || die "$UNIT failed to start after install"
 echo "Installed web-ready-fix.patch; Owner restarted HOLD-only (no RELEASE)."
 echo "Next WEB window: poll http://127.0.0.1:8084/api/production-stop → web_brake.ready_blocker while permit=BENCH_WAIT_APPLY."
 echo "Rollback: sudo bash '$HERE/install-web-ready-fix.sh' --rollback"

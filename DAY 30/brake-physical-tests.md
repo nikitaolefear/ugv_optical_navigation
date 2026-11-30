@@ -32,4 +32,7 @@
 Див. `WEB-READY-FIX.md`. Коренева причина: у `BENCH_WAIT_APPLY` причина блокера з `_service_request` відкидалась (тому `brake_fault` лишався порожнім); на payload також не було інтегровано `f7aa0f6` (RC ~10 Гц / `service_rc`). Кандидат виправлення: `web-ready-fix.patch` + `install-web-ready-fix.sh` (офлайн 6 тестів OK).
 
 ### Встановлення web-ready-fix (допуск оператора, 30.11.2026 ~16:45 Київ)
-Див. `WEB-READY-INSTALL.md`. Перед встановленням телеметрія: CH8=999 APPLY, CH3=1488 нейтраль, SERVO5/6=999/999, FRONT STOP RELEASED, inhibit, HOLD-only, тяга закрита. Пакет і userspace pre-backup на Pi у `/home/ugvs2/day30-web-ready-fix/`. Встановлення через `sudo bash …/install-web-ready-fix.sh` (потрібен пароль sudo на хості). Фізичний RELEASE не виконувався.
+Див. `WEB-READY-INSTALL.md`. Перед встановленням телеметрія: CH8=999 APPLY, CH3=1488 нейтраль, SERVO5/6=999/999, FRONT STOP RELEASED, inhibit, HOLD-only, тяга закрита. Пакет і userspace pre-backup на Pi у `/home/ugvs2/day30-web-ready-fix/`. Оператор встановив `33b6a05` через sudo. Після встановлення Owner впав на стейл `backend.sock` (EADDRINUSE); сокет знято, HOLD-only відновлено. Установник доповнено очищенням сокета.
+
+### Зонд BENCH_READY без RELEASE (Cursor)
+Див. `WEB-BENCH-READY-STATUS.md`. RC ~10 Гц і `brake_rc_interval=VERIFIED` підтверджено. `ready_blocker` живий. READY не досягнуто: **`BRAKE_RC_RECEIVER_HEALTH`** (`SYS_STATUS.health` без біта RC_RECEIVER; present/enabled є). Діагностичний патч `rc-receiver-blocker` встановлено (гейти ті самі). Фізичний RELEASE не виконувався. Чеклист фізичного WEB: `WEB-PHYSICAL-CHECKLIST.md`.

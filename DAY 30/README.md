@@ -20,7 +20,7 @@
 
 `web-brakes.patch` накладається на встановлені frontend, gateway і Owner. `install-web-brakes.sh` зберігає попередні файли, перемикає штатні служби й відновлює їх у разі помилки. Після встановлення профіль залишається HOLD-only: RELEASE заблоковано до окремого запуску ізольованого циклу WEB з підтвердженням CH8.
 
-Встановлення діагностики BENCH_READY: `WEB-READY-FIX.md`, журнал допуску/телеметрії — `WEB-READY-INSTALL.md`.
+Встановлення діагностики BENCH_READY: `WEB-READY-FIX.md`, журнал допуску/телеметрії — `WEB-READY-INSTALL.md`, поточний статус зонда — `WEB-BENCH-READY-STATUS.md`, фізичний чеклист — `WEB-PHYSICAL-CHECKLIST.md`.
 
 Адреса HMI залишається `https://192.168.110.59/`. Для кнопок авторизований superadmin надає потрібній ролі дозвіл `pixhawk.brakes` («Сервісне керування гальмами APPLY та RELEASE») в розділі «Доступ». Індикацію видно з дозволом `status.view`. Установник також підтримує `--rollback`.
 

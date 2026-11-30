@@ -61,6 +61,9 @@ python3 /home/ugvs2/day30-web-ready-fix/08_postinstall_verify.py
 
 Очікувано: маркери `ready_blocker` / `service_rc` / `BRAKE_RC_INTERVAL` у payload; HOLD/999/999/inhibit збережені; у `web_brake` з’являється поле `ready_blocker` (у HOLD-only може бути відсутнє значення до сервісного вікна).
 
+## 4b. Після встановлення 33b6a05 (факт)
+Файли патчу на payload підтверджено. Перший рестарт Owner упав: `Address already in use` на `backend.sock`. Стейл-сокет знято; HOLD-only знову active. `install-web-ready-fix.sh` оновлено (clear sock + `is-active`).
+
 ## 5. Контрольована перевірка BENCH_READY (час оператора; без фізичного RELEASE)
 
 Окремий допуск і час оператора. Порядок:
