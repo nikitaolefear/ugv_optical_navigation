@@ -51,4 +51,8 @@
 Див. `CONTROL-SOURCE-SAFETY.md`. `RC_RECEIVER_HEALTH` **більше не** обов’язковий блокер для `WEB_ONLY`.  
 Кандидат (офлайн, **не встановлено** без погодження): `control-source-web-without-elrs.patch` + `install-control-source-web.sh`.  
 `RC_OPTIONS` залишається 34 у цьому пакеті.
+## Встановлення control-source-web (погодження, 30.11.2026 ~17:33 Київ)
+Встановлено install-control-source-web.sh з c9784a. Резерв: /var/lib/ugv-day30-4e59f5a/control-source-web-backup/. Відкат: той самий скрипт --rollback.
+READY-зонд без RELEASE: **PASS** (BENCH_READY, mode=WEB, eady_blocker=null) при health_rc=False. Живі unit-тести на payload: 14 OK (WEB без ELRS-гейтів; RC зберігає health/interval).
+RC_OPTIONS лишився 34. Фізичний WEB без ELRS: WEB-NO-ELRS-TEST.md. Відключення RX: ELRS-DISCONNECT-GUIDANCE.md (SERIAL2=RCIN).
 
