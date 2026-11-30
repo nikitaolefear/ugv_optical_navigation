@@ -260,8 +260,9 @@ web_release()
 config.UGVB_SERVICE = 1; service_rx(2); tick(); read(999, 999)
 config.UGVB_SERVICE = 2; web_rx(1); tick(); read(999, 999)
 web_release()
-for _ = 1, 27 do
+-- settle() after RESET advances 200 ms; window is web_window - period = 14950 ms.
+for _ = 1, 147 do
     web_rx(1); tick(100); read(2000, 2000)
 end
-web_rx(1); tick(50); read(999, 999) -- Absolute window, even with KEEP.
+web_rx(1); tick(50); read(999, 999) -- Absolute 15 s WEB window, even with KEEP.
 print("Pixhawk direct WEB arbitration: OK")

@@ -2,7 +2,7 @@
 """Physical WEB cycle without ELRS requirement at GO.
 
 Reuses Codex web-direct helpers. Does NOT send RELEASE itself — operator uses HMI.
-Keeps 3 s release window (firmware/Owner) and 10 s post-APPLY PWM log.
+Keeps 15 s WEB absolute release window (firmware/Owner; lease 350 ms) and 10 s post-APPLY PWM log.
 Requires explicit operator GO time; run only after separate RELEASE permission.
 
 Usage:

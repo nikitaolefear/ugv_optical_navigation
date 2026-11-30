@@ -2,6 +2,8 @@
 -- brake profile. Script outputs 94/95 must belong exclusively to 5/6.
 local HOLD, KEEP, RESET_RELEASE = 0, 1, 2
 local period, lease = 50, 350
+-- Absolute WEB-direct RELEASE window (ms). Lease stays 350; CH8 service has no web_started.
+local web_window = 15000
 local KEY = 87
 assert(param:add_table(KEY, "UGVB_", 10), "UGV brake parameter table")
 local names = {"LINK", "CH_APPLY", "CH_RELEASE", "L_APPLY", "L_RELEASE", "R_APPLY", "R_RELEASE", "STEP"}
@@ -104,7 +106,7 @@ local function functional_update(link, report_hold, fallback, profile)
         end
         local now = millis()
         if last_permit and ((now - last_permit):toint() >= lease
-                or (web_started and (now - web_started):toint() >= 3000 - period)) then
+                or (web_started and (now - web_started):toint() >= web_window - period)) then
             last_permit, last_apply_hold, authorized = nil, nil, false
         end
         local rc_valid = rc:has_valid_input()
