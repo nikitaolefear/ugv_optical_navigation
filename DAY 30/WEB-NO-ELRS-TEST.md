@@ -11,4 +11,4 @@
 - HOLD/DISARMED, APPLY-only, 999/999, inhibit, тяга закрита — OK.
 - READY-зонд без RELEASE: **PASS** (`BENCH_READY`, `mode=WEB`, `ready_blocker=null`). Доказ: `ready-after-elrs-unplug.json`.
 - Фізичний RELEASE→APPLY: **ваш час + окремий дозвіл**; скрипт `web_no_elrs_physical_cycle.py`; вікно WEB 15 с (lease 350 мс); 10 с запису; лист `WEB-PHYSICAL-NO-ELRS.md`.
-- Патч вікна 3→15 с (лише isolated WEB): `patches/web-release-15s/` — **офлайн OK; на Pi не встановлено без окремого дозволу**.
+- Патч вікна 3→15 с (**встановлено** 8cfc46e; READY PASS; RELEASE очікує ваш час). Див. WEB-RELEASE-15S-INSTALL.md.
