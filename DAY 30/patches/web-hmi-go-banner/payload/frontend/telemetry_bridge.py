@@ -111,11 +111,12 @@ class TelemetryBridge:
                           release_remaining_s=service.get('release_remaining_s'),
                           test_phase=service.get('test_phase'),
                           test_reason=service.get('test_reason'),
+                          test_id=service.get('test_id'),
                           go_remaining_s=service.get('go_remaining_s'),
                           record_remaining_s=service.get('record_remaining_s'))
-            # Defense in depth: re-apply GO gate from phase file if Owner omitted it.
-            if enrich_web_brake is not None and read_phase is not None:
-                enrich_web_brake(result, read_phase(), time.time())
+            # Defense in depth: re-apply GO/armed gate from phase files if Owner omitted it.
+            if enrich_web_brake is not None:
+                enrich_web_brake(result, now=time.time())
         except (OSError, ValueError, KeyError, TypeError):
             result['apply_blocker'] = 'BRAKE_CONTROL_UNAVAILABLE'
         return result

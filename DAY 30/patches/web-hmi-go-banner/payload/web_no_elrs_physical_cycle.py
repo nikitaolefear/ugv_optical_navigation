@@ -54,7 +54,7 @@ _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
 sys.path.insert(0, str(_HERE / 'production_stop'))
 from brake_test_phase import (  # noqa: E402
-    GO_BLOCKER, clear_phase, write_phase,
+    GO_BLOCKER, arm_test, clear_phase, heartbeat, write_phase,
 )
 
 RELEASE_WINDOW_S = 15.0
@@ -74,10 +74,11 @@ def restore():
     _restore()
 
 
-def _set_phase(phase, *, go_unix=None, reason=None, record_until_unix=None):
+def _set_phase(phase, *, go_unix=None, reason=None, record_until_unix=None, test_id=None):
     try:
-        write_phase(phase, go_unix=go_unix, reason=reason, record_until_unix=record_until_unix)
-    except OSError as exc:
+        write_phase(phase, go_unix=go_unix, reason=reason,
+                    record_until_unix=record_until_unix, test_id=test_id)
+    except (OSError, ValueError) as exc:
         status_line(f'PHASE_WRITE_FAIL — {exc}')
 
 
@@ -91,7 +92,8 @@ def cycle_no_elrs(start: int):
             'Unexpected baseline profile')
     execstart = next(line for line in conf.splitlines() if line.startswith('ExecStart=/'))
     status_line('SCHEDULED_NO_ELRS')
-    _set_phase('WAIT_START', go_unix=start)
+    test_id = arm_test(start)
+    status_line(f'TEST_ARMED — {test_id}')
     # Wait in HOLD-only until near GO — setup_s must not run during this sleep.
     time.sleep(max(0, start - PROFILE_LEAD_S - time.time()))
     stage = 0
@@ -123,7 +125,7 @@ def cycle_no_elrs(start: int):
                 if not announced and now >= start + READY_GRACE_S:
                     aborted = True
                     status_line('ABORTED — BENCH_READY not reached in time')
-                    _set_phase('ABORTED', go_unix=start, reason='BENCH_READY_TIMEOUT')
+                    _set_phase('ABORTED', go_unix=start, reason='BENCH_READY_TIMEOUT', test_id=test_id)
                     break
                 if (announced and terminal_at is None and apply_observed_at is None
                         and now >= start + RELEASE_WINDOW_S + 1.0):
@@ -133,9 +135,13 @@ def cycle_no_elrs(start: int):
                     if not recording_marked:
                         _set_phase('RECORDING', go_unix=start,
                                    record_until_unix=now + POST_RECORD_S,
-                                   reason='WINDOW_END')
+                                   reason='WINDOW_END', test_id=test_id)
                         recording_marked = True
                 require(inhibit.is_file(), 'Inhibit missing')
+                try:
+                    heartbeat()
+                except (OSError, ValueError):
+                    pass
                 try:
                     diagnostic = api(8084, 'owner-diagnostics')
                     sample = diagnostic['brake_pwm']
@@ -159,7 +165,7 @@ def cycle_no_elrs(start: int):
                 saw_ready = saw_ready or phase == 'BENCH_READY'
 
                 if announced and phase == 'BENCH_RELEASE' and not recording_marked:
-                    _set_phase('RELEASE_ACTIVE', go_unix=start)
+                    _set_phase('RELEASE_ACTIVE', go_unix=start, test_id=test_id)
 
                 # Attribute APPLY / expiry from phase/fault (no RELEASE injection here).
                 if prev_phase == 'BENCH_RELEASE' and phase in ('BENCH_FINISHED', 'BENCH_READY', 'HOLD'):
@@ -175,7 +181,7 @@ def cycle_no_elrs(start: int):
                         if not recording_marked:
                             _set_phase('RECORDING', go_unix=start,
                                        record_until_unix=time.time() + POST_RECORD_S,
-                                       reason=apply_source or fault)
+                                       reason=apply_source or fault, test_id=test_id)
                             recording_marked = True
                 if phase == 'BENCH_FINISHED' and fault == 'BENCH_WINDOW_EXPIRED':
                     apply_source = 'WINDOW_EXPIRED'
@@ -190,7 +196,7 @@ def cycle_no_elrs(start: int):
                 if not announced and phase == 'BENCH_FINISHED':
                     aborted = True
                     status_line(f'ABORTED — {fault}')
-                    _set_phase('ABORTED', go_unix=start, reason=fault or 'BENCH_FINISHED')
+                    _set_phase('ABORTED', go_unix=start, reason=fault or 'BENCH_FINISHED', test_id=test_id)
                     break
                 if sample['servo_state'] == 'FRESH' and sample['servo_received_unix_s'] != last_sample:
                     last_sample = sample['servo_received_unix_s']
@@ -221,7 +227,7 @@ def cycle_no_elrs(start: int):
                         if not recording_marked:
                             _set_phase('RECORDING', go_unix=start,
                                        record_until_unix=time.time() + POST_RECORD_S,
-                                       reason=apply_source)
+                                       reason=apply_source, test_id=test_id)
                             recording_marked = True
                     elif stage == 3 and apply_observed_at is not None:
                         require(last_pair == (999, 999), 'PWM changed during post-APPLY recording')
@@ -235,7 +241,7 @@ def cycle_no_elrs(start: int):
                             aborted = True
                             status_line(
                                 f'ABORTED — setup_remaining {remain}s < {MIN_SETUP_REMAIN_S}s before GO')
-                            _set_phase('ABORTED', go_unix=start, reason='SETUP_REMAIN_LOW')
+                            _set_phase('ABORTED', go_unix=start, reason='SETUP_REMAIN_LOW', test_id=test_id)
                             break
                         time.sleep(0.05)
                         continue
@@ -247,7 +253,7 @@ def cycle_no_elrs(start: int):
                     require(isinstance(remain, (int, float)) and remain >= MIN_SETUP_REMAIN_S,
                             f'Insufficient setup_remaining at START: {remain}')
                     # Open GO on server before HMI may RELEASE.
-                    _set_phase('GO_OPEN', go_unix=start)
+                    _set_phase('GO_OPEN', go_unix=start, test_id=test_id)
                     print(f'BENCH_READY (WEB); PWM 999/999; setup_remaining_s={remain}', flush=True)
                     status_line(f'СТАРТ — WEB; залишок {remain:.1f} с')
                     announced = True
@@ -257,6 +263,7 @@ def cycle_no_elrs(start: int):
                 'apply_source': apply_source,
                 'log': str(log_path),
                 'announced': announced,
+                'test_id': test_id,
                 'release_window_s': RELEASE_WINDOW_S,
                 'post_record_s': POST_RECORD_S,
                 'profile_lead_s': PROFILE_LEAD_S,
@@ -266,11 +273,11 @@ def cycle_no_elrs(start: int):
             if stage == 3:
                 status_line(f'PWM_PASS — 999→2000→999; 10s; source={apply_source}')
                 if not aborted:
-                    _set_phase('DONE', go_unix=start, reason=apply_source or 'PWM_PASS')
+                    _set_phase('DONE', go_unix=start, reason=apply_source or 'PWM_PASS', test_id=test_id)
             elif not state.read_text().startswith('ABORTED'):
                 status_line('INCONCLUSIVE — full PWM sequence not observed')
                 if not aborted:
-                    _set_phase('DONE', go_unix=start, reason=apply_source or 'INCONCLUSIVE')
+                    _set_phase('DONE', go_unix=start, reason=apply_source or 'INCONCLUSIVE', test_id=test_id)
     finally:
         if state.read_text().startswith(('СТАРТ', 'APPLY —', 'SCHEDULED', 'TERMINAL', 'WINDOW_END')):
             status_line('ЗАВЕРШЕНО — restore HOLD-only')

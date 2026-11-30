@@ -11,9 +11,9 @@ from .stop_journal import StopJournal
 from .state import StopController, ResetConditions, Zone, Contact
 from .interfaces import snapshot_payload
 try:
-    from .brake_test_phase import read_phase, go_release_blocker, enrich_web_brake
+    from .brake_test_phase import go_release_blocker, enrich_web_brake
 except ImportError:  # pragma: no cover - flat layout / offline tests
-    from brake_test_phase import read_phase, go_release_blocker, enrich_web_brake
+    from brake_test_phase import go_release_blocker, enrich_web_brake
 
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 
@@ -223,8 +223,8 @@ class OwnerProductionStop:
             if (brake.release_deadline is not None and brake.phase in ('BENCH_READY', 'BENCH_RELEASE')
                     and finite(brake.release_deadline)):
                 status['release_remaining_s'] = round(max(0.0, brake.release_deadline - now), 3)
-        # Scheduled physical-test GO gate (no effect when phase file absent).
-        return enrich_web_brake(status, read_phase(), now)
+        # Scheduled physical-test GO gate (armed+fresh test_id); absent armed = no gate.
+        return enrich_web_brake(status, now=now)
 
     def web_brake(self, operation, actor_id, actor, request_id):
         if (type(actor_id) is not int or actor_id <= 0 or type(actor) is not str or
@@ -256,7 +256,7 @@ class OwnerProductionStop:
                 return reply(state='REQUESTED' if result['reset_accepted'] else 'BLOCKED')
             if operation != 'BRAKE_RELEASE':
                 raise Rejected('INVALID_REQUEST')
-            go_block = go_release_blocker(read_phase())
+            go_block = go_release_blocker(self.reader.clock())
             if go_block:
                 return reply(state='BLOCKED', reason=go_block)
             blocker = self.brake.web_release_blocker(self.reader.clock())

@@ -65,6 +65,7 @@
     BRAKE_STORAGE_FAULT: 'Журнал Owner недоступний.',
     BRAKE_STATUS_UNAVAILABLE: 'HMI не отримав стан гальм (API/мережа).',
     BRAKE_TEST_GO_CLOSED: 'RELEASE до серверного GO заборонено. Очікуйте СТАРТ на банері.',
+    BRAKE_TEST_PHASE_INVALID: 'Фаза тесту відсутня, пошкоджена, застаріла або test_id не збігається.',
     BENCH_WINDOW_EXPIRED: 'Вікно сервісного циклу завершено.',
     BENCH_GPIO_UNAVAILABLE: 'Немає свіжого сигналу GPIO17.',
     BENCH_GPIO_STOP: 'Сервісний цикл зупинено через GPIO17.',

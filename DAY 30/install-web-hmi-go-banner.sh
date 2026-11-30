@@ -62,7 +62,7 @@ if [[ -f $INDEX ]]; then
 fi
 
 # Clear any stale armed test phase from previous aborted runs.
-rm -f /run/ugv-day30-brake-test.json || true
+rm -f /run/ugv-day30-brake-test.json /run/ugv-day30-brake-test.armed || true
 
 systemctl restart ugv-hmi
 sleep 2
