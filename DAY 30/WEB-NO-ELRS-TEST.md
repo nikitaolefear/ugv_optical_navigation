@@ -18,4 +18,5 @@
 - Патч HMI+таймінг **встановлено** на Pi (`WEB-HMI-TIMING-1827-INSTALL.md`). READY PASS; `setup_remaining` на READY ≈30 с.
 - Планшет-перевірка: **FAIL** через `SyntaxError` у `brakes.js` (`WEB-HMI-TABLET-FAIL-DIAG.md`).
 - Strict-fix **встановлено** на Pi (`WEB-BRAKES-JS-STRICT-FIX-INSTALL.md`); `node --check` у інсталері. Повторна перевірка планшета: **PASS** (оператор, повторний вхід).
-- Фізичний цикл 19:12 Київ: **INCONCLUSIVE** — BENCH_READY на СТАРТ (`setup≈22 с`, `release_blocker=null`); **немає** HMI RELEASE у audit / Owner BENCH_RELEASE; PWM лише 999/999; термінал `BENCH_WINDOW_EXPIRED` (setup ~GO+22.6 с); пізній HMI APPLY о 19:12:25 після FINISHED. Див. `WEB-PHYSICAL-RESULT-1912.md`.
+- Фізичний цикл 19:12 Київ: **INCONCLUSIVE** — BENCH_READY на СТАРТ; оператор уточнив: **RELEASE не натискав**; попередню діагностику HMI скасовано. Див. `WEB-PHYSICAL-RESULT-1912.md`.
+- Фізичний цикл 19:21 Київ: **INCONCLUSIVE** — HMI RELEASE о **19:20:53** (до GO); Owner `BENCH_RELEASE`, SERVO **2000/2000**; рекордер abort `Unexpected PWM RELEASE before GO`; HOLD відновлено. Див. `WEB-PHYSICAL-RESULT-1921.md`.
