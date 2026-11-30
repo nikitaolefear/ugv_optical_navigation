@@ -48,7 +48,8 @@ def load_poses(path):
                 event=row.get('switch_event') or 'NONE',
                 temporal_jump=number(row.get('delta_position_m')),
                 same_frame_jump=number(row.get('same_frame_source_delta_position_m')),
-                same_frame_yaw=number(row.get('same_frame_source_delta_yaw_deg'))))
+                same_frame_yaw=number(row.get('same_frame_source_delta_yaw_deg')),
+                reprojection_rmse_px=number(row.get('quality_reprojection_rmse_px'))))
     return frames
 
 
@@ -77,7 +78,7 @@ def pose_at(valid, t):
                 yaw=a['yaw'] + k * wrap(b['yaw'] - a['yaw']), source=a['source'] if k < .5 else b['source'])
 
 
-def analyze(frames, marks, notes):
+def analyze(frames, marks, notes, *, owner_capture=None):
     valid = [f for f in frames if f['valid']]
     issues = []
     if 0.0 not in marks or len(marks) < 2:
@@ -154,6 +155,12 @@ def analyze(frames, marks, notes):
     jumps = [t['same_frame_jump_m'] for t in transitions if t['same_frame_jump_m'] is not None]
     if jumps and max(jumps) > LIMITS['same_frame_jump_m']:
         issues.append('HANDOFF_JUMP')
+    if owner_capture is not None:
+        if owner_capture is not True:
+            issues.append('OWNER_CAPTURE_INCOMPLETE')
+        if any(a['source'] != b['source'] and b['same_frame_jump'] is None
+               for a, b in zip(section_valid, section_valid[1:])):
+            issues.append('SAME_FRAME_HANDOFF_EVIDENCE_MISSING')
     if any(f['fallback'] for f in section_valid):
         issues.append('FALLBACK_SOURCE_USED')
     frame_dt = [b['sensor_ns'] - a['sensor_ns'] for a, b in zip(section, section[1:])
@@ -178,6 +185,11 @@ def analyze(frames, marks, notes):
         yaw_drift_deg=yaw_drift, checkpoints=checkpoints, segments=segments,
         transitions=transitions, sources=sorted({s['source'] for s in segments}),
         notes=[dict(time=n['t'] - t0, note=n['note']) for n in notes])
+    if owner_capture is not None:
+        residuals = sorted(f['reprojection_rmse_px'] for f in section_valid
+                           if f.get('reprojection_rmse_px') is not None)
+        summary['optical_quality'] = dict(
+            samples=len(residuals), median_reprojection_rmse_px=residuals[len(residuals)//2] if residuals else None)
     evidence = None
     if summary['verdict'] == 'SECTION_CANDIDATE':
         evidence = dict(section_m=[0.0, max(marks)], status='CANDIDATE_REQUIRES_OPERATOR_APPROVAL',
@@ -232,9 +244,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     frames = load_poses(args.run_dir / 'pose.csv')
     marks, notes = load_checkpoints(args.run_dir / 'checkpoints.csv')
-    summary, evidence = analyze(frames, marks, notes)
     meta_path = args.run_dir / 'meta.json'
     meta = json.loads(meta_path.read_text(encoding='utf-8')) if meta_path.exists() else None
+    owner_capture = (meta.get('capture_complete') is True
+                     if meta and meta.get('capture') == 'owner_pose_tap' else None)
+    summary, evidence = analyze(frames, marks, notes, owner_capture=owner_capture)
     if evidence is not None and meta:
         evidence['inputs_sha256'] = meta.get('inputs_sha256')
     (args.run_dir / 'summary.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')

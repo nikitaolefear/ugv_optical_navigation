@@ -1,36 +1,50 @@
-# Мінімальний план інтеграції з актуальним Owner (без конфлікту камери)
+# Read-only pose-tap чинного Owner
 
-Мета: записувати динамічний прохід 2 м **з тієї ж камери**, яку вже тримає observe-only Owner, без другого клієнта `/dev/video*` і без перезапуску Owner під час підготовки.
+Офлайн-пакет на базі Cursor `012a89e`. Патч зачіпає лише `optical/owner_optical_worker.py` та `owner/stop_latch_test/externalnav.py`. Чинний worker володіє камерою. Записувач читає вже наявний loopback `GET http://127.0.0.1:8084/api/externalnav` і не відкриває камеру або serial. v8, карта, калібрування, гальма й шлях ExternalNav TX залишаються в чинному профілі.
 
-## Що вже є в чинному оптичному потоці
-`owner_optical_worker` → `ExternalNav.submit()` уже має в `last_pose` / `pending`:
-- `x`, `y`, `z` (FRD / world planar),
-- `q` (yaw quaternion),
-- `source_marker`, `acquired_at`,
-- опційно `optical_measurement` (камера-маркер, не world X/Y).
+`pose_tap` містить X/Y у метрах і yaw у градусах у конвенції `WORLD_FLU_ROVER`, source ID, `pose_valid`, мітку часу кадру, активний ID і список детекцій. `quality.reprojection_rmse_px` — фактичний залишок репроєкції квадрату маркера після refine/PnP, окремий від рішень алгоритму й точності пози ровера. Якщо залишок недоступний, значення порожнє. Відсутня або прострочена поза не містить координат. Записувач усуває дублікати HTTP-зрізів, припиняє запис при зміні епохи Owner і відмовляється працювати при ExternalNav TX. Підміна міжкадрового стрибка виміром того самого кадру неможлива. Аналізатор залишає `PENDING`, якщо для переходу source бракує same-frame evidence або запис перерваний.
 
-Публічний `GET /api/externalnav` (`ExternalNav.snapshot`) зараз віддає лише службові поля: `marker`, `pose_fresh`, `pose_age_s`, `finite_pose_count`, `reason`, `camera_thread_alive`, … — **без world X/Y/yaw**. Тому сам по собі HTTP-зріз **недостатній** для аналізатора контрольних точок.
+## Підготовка, встановлення та відкат
 
-## Рекомендований мінімум (окремий допуск, staging; не чіпати Codex WEB)
-1. У `ExternalNav.snapshot()` додати read-only поля зі свіжого `last_pose` (лише якщо `pose_fresh`):
-   - `x_m`, `y_m`, `yaw_deg` (з `q`, та сама конвенція, що у валідаторі WORLD_FLU_ROVER / FRD → deg),
-   - `source_marker`, `acquired_at`, `sequence`.
-2. Не відкривати другу камеру. Не змінювати optical worker, v8, карту.
-3. Записувач на localhost: полінг `http://127.0.0.1:8082/api/externalnav` (~20–50 Гц) + Enter для реперів → CSV у форматі, сумісному з `analyze_manual_2m.py` (ті самі колонки `pose.csv` / `checkpoints.csv`).
-4. Аналіз без змін: `python3 analyze_manual_2m.py <out>`.
+З каталогу `DAY 30/motion-prep/manual-2m`, використовуючи копію актуального payload або самі два файли у відповідній структурі:
 
-Альтернатива тому ж ефекту: Owner пише append-only journal (0700) з тими полями; записувач лише читає файл. Теж без другої камери.
+```bash
+python3 install_owner_pose_tap.py stage --payload /var/lib/ugv-day30-4e59f5a/payload \
+  --bundle /var/tmp/ugv-pose-tap-bundle
+```
 
-## Що не робити
-- Не зупиняти Owner лише щоб віддати камеру валідатору, якщо можна розширити snapshot.
-- Не змішувати цей read-only pose-tap із WEB/CH8 правками Codex.
-- Не відкривати Pixhawk serial і не вмикати ExternalNav TX заради тесту пози.
+Команда stage лише читає payload, звіряє базові SHA та готує кандидата й вихідні файли. За розбіжності SHA підготувати rebase на чинну версію. Пакет не змінює гальмівних файлів Cursor.
 
-## Тимчасовий обхід (лише якщо pose-tap відхилено)
-Валідатор як єдиний клієнт камери — див. `DYNAMIC-2M.md`, умова «камера вільна». Це гірший шлях через конфлікт з optical worker.
+Тільки після окремого дозволу на сервісне вікно, коли оператор зупинив штатний Owner:
 
-## Порядок після погодження pose-tap
-1. Staging-патч snapshot (або journal) → офлайн-тест на синтетичному JSON.
-2. На Pi: лише після допуску, без зміни гальмівного шляху Codex.
-3. Живий прохід з ізольованою тягою (гальма — окрема процедура Codex/оператор).
-4. `analyze_manual_2m.py` → критерії з `ACCEPTANCE.md`.
+```bash
+sudo python3 install_owner_pose_tap.py install --payload /var/lib/ugv-day30-4e59f5a/payload \
+  --bundle /var/tmp/ugv-pose-tap-bundle
+```
+
+Перезапуск штатного Owner — окрема дія за погодженням. Установник перевіряє, що Owner неактивний, звіряє SHA і відновлює замінені файли при помилці. Для відкату за тих самих умов використати ту саму команду з `rollback` замість `install`. Зберегти bundle у приватному каталозі до завершення проби.
+
+## Фізичний прохід 2 м
+
+1. Після окремого допуску підтвердити знеструмлені C/D, доступний STOP і безпечний ручний прохід. Будь-яка дія з гальмами потребує окремого дозволу оператора. Розмітити 0 / 0,5 / 1 / 1,5 / 2 м по осі ID23→24→25 та використовувати той самий передній репер ровера. До окремого дозволу зберігати механічну фіксацію.
+2. Запустити запис на **Pi**, з тим самим працюючим observe-only Owner. Камера лишається у чинного worker. На нульовій позначці дочекатися стабільного ID23, тоді натиснути Enter. Повільно прокотити ровер вручну без тяги й натискати Enter на кожній наступній позначці. У разі повідомлення про зупинку запису припинити прохід.
+3. На 2 м натиснути Enter, зупинити і зафіксувати ровер та залишити запис ще приблизно секунду, щоб отримати кадри після останньої позначки. `q` завершує запис. `n текст` додає примітку.
+4. Запустити аналіз Cursor. `SECTION_CANDIDATE` означає кандидат секції для окремого схвалення. Сирі CSV й метадані залишаються локально.
+
+```bash
+run="$HOME/ugv-dynamic-2m/$(date +%Y%m%d-%H%M%S)"
+python3 record_owner_2m.py --optical-dir /var/lib/ugv-day30-4e59f5a/payload/optical --out "$run"
+python3 analyze_manual_2m.py "$run"
+```
+
+## Офлайн-перевірка
+
+Після stage, з цього ж каталогу й інтерпретатором із pymavlink:
+
+```bash
+bundle=/var/tmp/ugv-pose-tap-bundle
+POSE_TAP_FIXTURE="$bundle/original" PYTHONPATH="$bundle/candidate/owner/stop_latch_test" \
+  python3 -m unittest test_owner_pose_tap test_manual_2m
+```
+
+18 тестів охоплюють новий tap, валідність і FLU, втрату Owner, перехід source, сумісність із CSV Cursor, відхилення TX та встановлення/відкат на тимчасовій копії. Живий прохід не проводився.
