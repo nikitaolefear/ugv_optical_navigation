@@ -2,7 +2,8 @@
 """Physical WEB cycle without ELRS requirement at GO.
 
 Reuses Codex web-direct helpers. Does NOT send RELEASE itself — operator uses HMI.
-Keeps 15 s WEB absolute release window (firmware/Owner; lease 350 ms) and 10 s post-APPLY PWM log.
+Keeps 15 s WEB absolute release window (firmware/Owner; lease 350 ms).
+Records the full active window, then 10 s after cycle completion (APPLY or expiry).
 Requires explicit operator GO time; run only after separate RELEASE permission.
 
 Usage:
@@ -41,6 +42,10 @@ status_line = ns['status_line']
 atomic = ns['atomic']
 state = ns['state']
 
+RELEASE_WINDOW_S = 15.0
+POST_RECORD_S = 10.0
+READY_GRACE_S = 12.0
+
 
 def cycle_no_elrs(start: int):
     require(start - time.time() >= 25 and (session_dir / 'original-parameters.json').is_file(),
@@ -54,6 +59,7 @@ def cycle_no_elrs(start: int):
     time.sleep(max(0, start - 23 - time.time()))
     stage = 0
     apply_observed_at = None
+    terminal_at = None
     apply_source = None  # 'WEB_APPLY' | 'WINDOW_EXPIRED' | None
     last_sample = None
     last_pair = None
@@ -68,8 +74,20 @@ def cycle_no_elrs(start: int):
             atomic(profile, ('[Service]\nExecStart=\n' + execstart +
                              ' --isolated-brake-cycle VESC_ISOLATED_WEB_ONLY\n').encode(), 0o644)
             start_owner()
-            while (time.monotonic() < apply_observed_at + 10 if apply_observed_at is not None
-                   else time.time() < start + 12):
+            while True:
+                now_mono = time.monotonic()
+                now = time.time()
+                if apply_observed_at is not None and now_mono >= apply_observed_at + POST_RECORD_S:
+                    break
+                if terminal_at is not None and now_mono >= terminal_at + POST_RECORD_S:
+                    break
+                if not announced and now >= start + READY_GRACE_S:
+                    break
+                if (announced and terminal_at is None and apply_observed_at is None
+                        and now >= start + RELEASE_WINDOW_S + 1.0):
+                    # Full absolute window elapsed without a recorded clamp edge.
+                    terminal_at = now_mono
+                    status_line('WINDOW_END — запис ще 10 с')
                 require(inhibit.is_file(), 'Inhibit missing')
                 try:
                     diagnostic = api(8084, 'owner-diagnostics')
@@ -80,7 +98,6 @@ def cycle_no_elrs(start: int):
                 except (OSError, ValueError, KeyError):
                     time.sleep(0.10)
                     continue
-                now = time.time()
                 require(stop['stop_latch'] is True and not stop['movement_allowed'],
                         'Owner no longer confirms STOP')
                 if armed['state'] != 'FRESH' or flight['state'] != 'FRESH':
@@ -94,14 +111,25 @@ def cycle_no_elrs(start: int):
                 fault = stop.get('brake_fault')
                 saw_ready = saw_ready or phase == 'BENCH_READY'
 
-                # Attribute APPLY source from phase/fault transitions (no RELEASE injection here).
+                # Attribute APPLY / expiry from phase/fault (no RELEASE injection here).
                 if prev_phase == 'BENCH_RELEASE' and phase in ('BENCH_FINISHED', 'BENCH_READY', 'HOLD'):
                     if fault in ('BENCH_WINDOW_EXPIRED', 'BENCH_WEB_LEASE_LOST', 'BRAKE_OWNER_LEASE_LOST'):
                         apply_source = apply_source or 'WINDOW_EXPIRED'
+                    elif fault == 'BENCH_STOP':
+                        apply_source = apply_source or 'WEB_APPLY'
                     elif fault is None and last_pair == (999, 999):
                         apply_source = apply_source or 'WEB_APPLY_OR_FINISHED'
+                    if terminal_at is None:
+                        terminal_at = time.monotonic()
+                        status_line(f'TERMINAL — {apply_source or fault}; запис ще 10 с')
                 if phase == 'BENCH_FINISHED' and fault == 'BENCH_WINDOW_EXPIRED':
                     apply_source = 'WINDOW_EXPIRED'
+                    if terminal_at is None:
+                        terminal_at = time.monotonic()
+                if phase == 'BENCH_FINISHED' and fault == 'BENCH_STOP':
+                    apply_source = apply_source or 'WEB_APPLY'
+                    if terminal_at is None:
+                        terminal_at = time.monotonic()
                 prev_phase = phase
 
                 if not announced and phase == 'BENCH_FINISHED':
@@ -128,13 +156,13 @@ def cycle_no_elrs(start: int):
                         stage = 2
                     if stage == 3 and apply_observed_at is None:
                         apply_observed_at = time.monotonic()
+                        apply_source = apply_source or 'WEB_APPLY'
                         status_line(f'APPLY — запис PWM 10 с; source={apply_source}')
-                    elif stage == 3:
+                    elif stage == 3 and apply_observed_at is not None:
                         require(last_pair == (999, 999), 'PWM changed during post-APPLY recording')
                 if apply_observed_at is not None:
                     require(sample['servo_state'] == 'FRESH', 'Post-APPLY PWM not fresh')
                 if now >= start and not announced:
-                    # No ELRS/RC freshness requirement — control source is WEB.
                     require(phase == 'BENCH_READY' and web.get('mode') == 'WEB' and
                             web.get('release_blocker') is None and
                             sample['servo_state'] == 'FRESH' and last_pair == (999, 999),
@@ -148,6 +176,8 @@ def cycle_no_elrs(start: int):
                 'apply_source': apply_source,
                 'log': str(log_path),
                 'announced': announced,
+                'release_window_s': RELEASE_WINDOW_S,
+                'post_record_s': POST_RECORD_S,
             }
             print(json.dumps(summary, ensure_ascii=False), flush=True)
             if stage == 3:
@@ -155,7 +185,7 @@ def cycle_no_elrs(start: int):
             elif not state.read_text().startswith('ABORTED'):
                 status_line('INCONCLUSIVE — full PWM sequence not observed')
     finally:
-        if state.read_text().startswith(('СТАРТ', 'APPLY —', 'SCHEDULED')):
+        if state.read_text().startswith(('СТАРТ', 'APPLY —', 'SCHEDULED', 'TERMINAL', 'WINDOW_END')):
             status_line('ЗАВЕРШЕНО — restore HOLD-only')
         restore()
         print('HOLD-only and Pixhawk APPLY-only restored', flush=True)

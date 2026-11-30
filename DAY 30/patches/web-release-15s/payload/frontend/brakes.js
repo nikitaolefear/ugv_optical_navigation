@@ -1,4 +1,4 @@
-'use strict';
+use strict';
 (() => {
   const panel = document.getElementById('brake-panel');
   if (!panel) return;
@@ -60,7 +60,7 @@
     mode.textContent = modes[data?.service_mode] || modes.UNKNOWN;
     permit.textContent = permitStates[data?.permit] || (data?.service_mode === 'INACTIVE' ? 'Вимкнений' : 'Невідомо');
     blocker.textContent = data?.release_blocker === null
-      ? (data.service_mode === 'WEB' ? 'RELEASE доступний через WEB.' : 'RELEASE доступний із підтвердженням CH8.')
+      ? (data.service_mode === 'WEB' ? 'RELEASE доступний через WEB (без діалогу).' : 'RELEASE доступний із підтвердженням CH8.')
       : `RELEASE заблоковано. ${reason(data?.release_blocker || 'BRAKE_CONTROL_UNAVAILABLE')}`;
     if (apply) apply.disabled = applying || !data?.apply_available;
     if (release) release.disabled = applying || releasing || data?.release_blocker !== null;
@@ -127,6 +127,7 @@
     if (order === sequence) status.textContent = `${label} · ${message}`;
   }
 
+  // APPLY/STOP: immediate, never blocked by a dialog or an open RELEASE confirm.
   apply?.addEventListener('click', async () => {
     grant = null;
     applying = true;
@@ -137,10 +138,12 @@
   });
   release?.addEventListener('click', async () => {
     if (current?.release_blocker !== null) return;
-    const prompt = current.service_mode === 'WEB'
-      ? 'Запитати WEB RELEASE обох гальм? Вікно 15 с. CH8 не перемикайте.'
-      : 'Запитати RELEASE? Для відпускання потрібне перемикання CH8.';
-    if (!window.confirm(prompt)) return;
+    // Isolated WEB service mode is already explicitly authorized — no second popup.
+    // CH8 / WEB_CH8 keep a confirm because the switch still has to move.
+    if (current.service_mode !== 'WEB') {
+      const prompt = 'Запитати RELEASE? Для відпускання потрібне перемикання CH8.';
+      if (!window.confirm(prompt)) return;
+    }
     releasing = true;
     render(current);
     await send('release');

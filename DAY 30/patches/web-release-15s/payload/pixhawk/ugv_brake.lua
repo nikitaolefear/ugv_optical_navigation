@@ -111,15 +111,19 @@ local function functional_update(link, report_hold, fallback, profile)
         end
         local rc_valid = rc:has_valid_input()
         local pwm = not direct and rc_valid and rc:get_pwm(8)
-        local manual_apply = direct and rc_valid or type(pwm) == "number" and around(pwm, ch_apply)
-        local manual_release = direct and rc_valid or type(pwm) == "number" and around(pwm, ch_release)
-        if service then
+        -- WEB direct (profile 2): operator authority is the Owner wire (UGVWEBBR01), not RC/ELRS.
+        -- Matches Owner control-source contract: WEB skips RC health/CH3; DISARMED still required.
+        local manual_apply = direct or (type(pwm) == "number" and around(pwm, ch_apply))
+        local manual_release = direct or (type(pwm) == "number" and around(pwm, ch_release))
+        if service and not direct then
             local throttle = rc_valid and rc:get_pwm(3)
             if arming:is_armed() or type(throttle) ~= "number"
                or throttle < 800 or throttle > 2200
                or math.abs(throttle - trim) > math.min(deadzone, 50) then
                 manual_apply, manual_release = false, false
             end
+        elseif service and direct and arming:is_armed() then
+            manual_apply, manual_release = false, false
         end
         if not (manual_apply or manual_release) or (service and not direct and manual_apply and authorized) then
             last_permit, last_apply_hold, authorized = nil, nil, false

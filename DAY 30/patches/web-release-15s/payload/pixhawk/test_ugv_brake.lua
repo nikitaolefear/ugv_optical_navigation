@@ -250,15 +250,16 @@ tick(149); read(2000, 2000)
 tick(1); read(999, 999) -- Owner lease.
 web_rx(1); tick(); read(999, 999)
 web_release()
-rc_valid = false; web_rx(1); tick(); read(999, 999)
-rc_valid = true; web_rx(1); tick(); read(999, 999)
-web_release()
-throttle = 1550; web_rx(1); tick(); read(999, 999)
-web_release()
-armed = true; web_rx(1); tick(); read(999, 999)
+rc_valid = false; web_rx(1); tick(); read(2000, 2000) -- WEB direct ignores RC/ELRS loss.
+throttle = 1550; web_rx(1); tick(); read(2000, 2000) -- CH3 gate is CH8-service only.
+armed = true; web_rx(1); tick(); read(999, 999) -- Armed still clamps WEB.
+armed = false; web_rx(1); tick(); read(999, 999) -- Prior grant consumed; no auto re-RELEASE.
 web_release()
 config.UGVB_SERVICE = 1; service_rx(2); tick(); read(999, 999)
 config.UGVB_SERVICE = 2; web_rx(1); tick(); read(999, 999)
+web_release()
+rc_valid = false; web_rx(1); tick(); read(2000, 2000)
+web_rx(0); tick(); read(999, 999) -- STOP/APPLY still immediate without RC.
 web_release()
 -- settle() after RESET advances 200 ms; window is web_window - period = 14950 ms.
 for _ = 1, 147 do
