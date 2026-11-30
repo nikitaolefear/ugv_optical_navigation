@@ -64,6 +64,38 @@ class BenchCycleTests(unittest.TestCase):
         self.tick()
         self.assertEqual(self.packets[-1], 2)
 
+    def test_startup_waits_for_first_heartbeat_with_no_release(self):
+        heartbeat = self.disarm._heartbeat.side_effect
+        self.disarm._heartbeat.side_effect = Rejected('initial heartbeat unavailable')
+        self.pwm = 2000
+        self.tick()
+        self.assertEqual(self.link.phase, 'BENCH_WAIT_APPLY')
+        self.assertEqual(self.packets, [])
+        self.disarm._heartbeat.side_effect = heartbeat
+        self.tick()
+        self.assertEqual(self.link.phase, 'BENCH_WAIT_APPLY')
+        self.assertEqual(self.packets, [0])
+        self.pwm = 999
+        self.tick()
+        self.assertEqual(self.link.phase, 'BENCH_READY')
+        self.disarm._heartbeat.side_effect = Rejected('heartbeat lost after ready')
+        self.tick()
+        self.assertEqual(self.link.phase, 'BENCH_FINISHED')
+        self.disarm._heartbeat.side_effect = heartbeat
+        self.pwm = 2000
+        self.tick()
+        self.assertNotIn(2, self.packets)
+
+    def test_startup_heartbeat_wait_expires_at_setup_deadline(self):
+        heartbeat = self.disarm._heartbeat.side_effect
+        self.disarm._heartbeat.side_effect = Rejected('initial heartbeat unavailable')
+        self.tick(self.link.setup_s)
+        self.assertEqual(self.link.fault_reason, 'BENCH_WINDOW_EXPIRED')
+        self.disarm._heartbeat.side_effect = heartbeat
+        self.tick()
+        self.assertEqual(self.link.phase, 'BENCH_FINISHED')
+        self.assertEqual(self.packets, [0])
+
     def test_requires_manual_apply_before_release(self):
         self.pwm = 2000
         self.tick()
