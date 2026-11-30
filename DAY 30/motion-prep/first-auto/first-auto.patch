@@ -1,0 +1,612 @@
+diff --git a/owner/stop_latch_test/diagnostics.py b/owner/stop_latch_test/diagnostics.py
+index ea478be..300785b 100644
+--- a/owner/stop_latch_test/diagnostics.py
++++ b/owner/stop_latch_test/diagnostics.py
+@@ -66,7 +66,7 @@ LOCAL_POSITION_INTERVALS = (100000, 0)
+ 
+ 
+ class Diagnostics:
+-    def __init__(self,reader,encoder,query=False,write=os.write,*,brake_query=False,export_params=False, pwm_observe=False, pwm_interval=None, manual_readback=False, ch8_readback=False, navigation_readback=False, local_position_interval=None):
++    def __init__(self,reader,encoder,query=False,write=os.write,*,brake_query=False,export_params=False, pwm_observe=False, pwm_interval=None, manual_readback=False, ch8_readback=False, navigation_readback=False, local_position_interval=None, keep_readback_while_armed=False):
+         if local_position_interval is not None and (local_position_interval not in LOCAL_POSITION_INTERVALS
+                                                     or not navigation_readback):
+             raise ValueError('LOCAL_POSITION_NED interval requires navigation readback')
+@@ -79,6 +79,9 @@ class Diagnostics:
+         self.navigation_readback = navigation_readback
+         self.track_readback_epoch = manual_readback or ch8_readback or navigation_readback
+         self.readback_epoch = reader.heartbeat_safety_serial if self.track_readback_epoch else None
++        # FIRST-RUN motion: readback survives ARM, but not a lost heartbeat stream.
++        self.keep_readback_while_armed = keep_readback_while_armed
++        self.readback_link = reader.link_serial if keep_readback_while_armed else None
+         self.firmware = self.origin = self.home = None
+         self.local_position = None
+         self.local_ekf_action = None
+@@ -296,6 +299,10 @@ class Diagnostics:
+         if not self.track_readback_epoch or self.readback_epoch == self.reader.heartbeat_safety_serial:
+             return
+         self.readback_epoch = self.reader.heartbeat_safety_serial
++        if self.keep_readback_while_armed:
++            if self.readback_link == self.reader.link_serial:
++                return
++            self.readback_link = self.reader.link_serial
+         self.firmware = self.origin = self.home = self.rc = self.sys = self.servo_pwm = self.last_query = None
+         self.local_position = None
+         self.lpn_samples.clear()
+diff --git a/owner/stop_latch_test/externalnav.py b/owner/stop_latch_test/externalnav.py
+index 2d05282..7fec4b3 100644
+--- a/owner/stop_latch_test/externalnav.py
++++ b/owner/stop_latch_test/externalnav.py
+@@ -48,7 +48,7 @@ def alignment_status():
+             return False, 'RECORD_BOOT_MISMATCH'
+         optical=Path(__file__).resolve().parents[2]/'optical'
+         assets = ('camera_calibration_fisheye.npz', 'rover_config.json', 'marker_map.json')
+-        if 'nav_mission' in d:
++        if 'nav_mission' in d or 'nav_motion' in d:
+             assets += ('pose_transform_2d.py',)
+         for name in assets:
+             stage = 'ASSET_UNREADABLE_' + name
+@@ -66,18 +66,21 @@ def alignment_verified():
+     return bool(alignment_record())
+ 
+ 
+-def static_planar_message(pose, now, origin, parameters, record, *, mission_session=False):
++def static_planar_message(pose, now, origin, parameters, record, *, mission_session=False, motion=False):
+     """Build only the approved, origin-aligned pose message."""
+     # Canonical map emitted from navigation/aruco_station_candidate_23_25.json.
+     if record.get('sha256', {}).get('marker_map.json') != (
+             'b1a0707d53614c83869e4adffd5ab0d82a9a593969cc1fd606c4b0fabe49039d'):
+         return None
+-    grant = record.get('nav_mission' if mission_session else 'nav_bench', {})
+-    if not isinstance(grant, dict) or grant.get('vesc_physically_isolated') is not True:
++    # nav_motion: separately granted supervised FIRST-RUN with traction connected.
++    grant = record.get('nav_motion' if motion else 'nav_mission' if mission_session else 'nav_bench', {})
++    if not isinstance(grant, dict) or (grant.get('profile') != 'FIRST_RUN_MOTION_2M' if motion
++                                       else grant.get('vesc_physically_isolated') is not True):
+         return None
+     deadline = grant.get('expires_monotonic')
+     if (type(deadline) not in (float, int) or not math.isfinite(deadline) or deadline <= now
+-            or (not mission_session and deadline - now > 120)):
++            or (not mission_session and not motion and deadline - now > 120)
++            or (motion and deadline - now > 1800)):
+         return None
+     keys = ('latitude_deg', 'longitude_deg', 'altitude_msl_m')
+     if not isinstance(origin, dict):
+diff --git a/owner/stop_latch_test/hold_runner.py b/owner/stop_latch_test/hold_runner.py
+index e8c12cb..cd5bc29 100644
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -148,7 +148,21 @@ def parse_args(argv=None):
+                         help='Opt in to Owner GCS heartbeat for an isolated B2-LOG bench')
+     parser.add_argument('--first-run-auto-bench', action='store_true',
+                         help='Permit one physically isolated DISARMED AUTO observation')
++    parser.add_argument('--first-run-motion-grant', choices=('/run/ugv-first-run/motion-grant.json',),
++                        help='Root-owned operator grant: one supervised 2 m AUTO run, brake release only while ARMED')
+     args = parser.parse_args(argv)
++    motion = bool(args.first_run_motion_grant)
++    if motion and (not (args.functional_brake_boot_id and args.web_arm_boot_id and args.externalnav_tx
++                        and args.dynamic_mission_profile and args.mission_admission_marker
++                        and args.navigation_readback and args.observe_brake_pwm
++                        and args.local_position_interval_us == 100000)
++                   or args.brake_hold_only or args.isolated_brake_cycle or args.first_run_auto_bench
++                   or args.nav_bench_tx or args.nav_mission_tx or args.stage3_operator_mode
++                   or args.enable_bench_hold or args.ch6_mode_change or args.local_ekf_bench_action
++                   or args.navigation_hold_watchdog or args.externalnav_bench_profile or args.ekf_xy_marker
++                   or args.gcs_heartbeat_bench or args.diagnostic_params or args.diagnostic_brake_params
++                   or args.export_pixhawk_params):
++        parser.error('FIRST-RUN motion requires its complete profile and excludes bench profiles')
+     if args.isolated_brake_cycle and (
+             not args.brake_hold_only or args.web_arm_boot_id
+             or args.externalnav_tx or args.externalnav_bench_profile or args.nav_bench_tx
+@@ -166,7 +180,8 @@ def parse_args(argv=None):
+             args.stage3_operator_mode == 'B2' and args.stage3_log_approval_file and
+             args.externalnav_observe_only and args.brake_hold_only and not args.ekf_xy_marker):
+         parser.error('Owner heartbeat requires an isolated TX-off B2-LOG Owner')
+-    if args.local_position_interval_us is not None and not (args.brake_hold_only and args.navigation_readback):
++    if args.local_position_interval_us is not None and not ((args.brake_hold_only or motion)
++                                                            and args.navigation_readback):
+         parser.error('LOCAL_POSITION_NED interval requires the HOLD-only navigation readback owner')
+     if args.mission_admission_marker and not args.dynamic_mission_profile:
+         parser.error('Mission admission requires the mission storage profile')
+@@ -195,7 +210,7 @@ def parse_args(argv=None):
+     planar_tx = args.nav_bench_tx or args.nav_mission_tx
+     pwm_enabled = args.observe_brake_pwm or args.brake_pwm_interval_us is not None
+     if pwm_enabled and (not args.web_disarm_socket or args.enable_bench_hold or args.diagnostic_params or args.diagnostic_brake_params or args.export_pixhawk_params or
+-                        args.web_arm_boot_id):
++                        (args.web_arm_boot_id and not motion)):
+         parser.error('PWM observation requires the sole owner in a dedicated diagnostic profile')
+     if args.export_pixhawk_params and any((not args.web_disarm_socket, args.enable_bench_hold,
+                                           args.functional_brake_boot_id, args.web_arm_boot_id,
+@@ -205,7 +220,7 @@ def parse_args(argv=None):
+         parser.error('Functional brakes require the DISARM owner and exclude maintenance HOLD')
+     if args.functional_brake_boot_id and args.brake_pwm_interval_us is not None:
+         parser.error('Functional brakes allow only passive PWM observation')
+-    if args.functional_brake_boot_id and (args.web_arm_boot_id or args.externalnav_tx):
++    if args.functional_brake_boot_id and not motion and (args.web_arm_boot_id or args.externalnav_tx):
+         parser.error('Functional brake bench excludes Web ARM and ExternalNav TX')
+     manual_roll = args.isolated_brake_cycle == 'VESC_ISOLATED_MANUAL_ROLL'
+     if manual_roll and args.externalnav_observe_only:
+@@ -228,7 +243,7 @@ def parse_args(argv=None):
+         parser.error('Bench geometry requires --externalnav-observe-only and forbids TX')
+     if args.ch6_mode_change and not (args.navigation_readback and args.brake_hold_only):
+         parser.error('CH6 mode change requires navigation readback and HOLD-only')
+-    if args.dynamic_mission_profile and not (args.brake_hold_only and args.navigation_readback and
++    if args.dynamic_mission_profile and not ((args.brake_hold_only or motion) and args.navigation_readback and
+                                              not args.externalnav_bench_profile and not args.ch6_mode_change):
+         parser.error('Mission storage requires HOLD-only, navigation readback and surveyed map geometry')
+     if args.navigation_readback and (not args.web_disarm_socket or args.export_pixhawk_params):
+@@ -278,7 +293,8 @@ def main(*, interlock_io=None, native_interlock=None):
+                             ch8_readback=bool(args.isolated_brake_cycle or
+                                               (args.functional_brake_boot_id and not args.brake_hold_only)),
+                             navigation_readback=args.navigation_readback,
+-                            local_position_interval=args.local_position_interval_us)
++                            local_position_interval=args.local_position_interval_us,
++                            keep_readback_while_armed=bool(args.first_run_motion_grant))
+     nav=None
+     if args.externalnav_observe_only or args.externalnav_tx:
+         from stop_latch_test.externalnav import ExternalNav
+@@ -347,7 +363,33 @@ def main(*, interlock_io=None, native_interlock=None):
+             from production_stop.brake_link import BrakeLink
+             try:
+                 if args.functional_brake_boot_id == Path('/proc/sys/kernel/random/boot_id').read_text().strip():
+-                    if args.isolated_brake_cycle:
++                    if args.first_run_motion_grant:
++                        import time
++                        from production_stop.first_run_motion import FirstRunAdmission, MissionBrakeLink, load_grant
++                        if guarded.policy.blocked():
++                            raise RuntimeError('FIRST-RUN motion requires Web DISARM: start without the inhibit marker')
++                        admission_grant = load_grant(args.first_run_motion_grant, args.functional_brake_boot_id,
++                                                     time.time())
++
++                        def mission_gate(now):
++                            if mission is None:
++                                return 'STOP'
++                            if mission.state == 'VERIFIED' and mission.execution_admitted:
++                                return 'ADMITTED'
++                            if mission.state == 'RUNNING' and mission._motion_authorized(now):
++                                return 'RUNNING'
++                            return 'STOP'
++
++                        brake = MissionBrakeLink(
++                            reader, control, production, encoder, lambda: diagnostics.rc,
++                            rc_health=lambda: diagnostics.sys, parameters=lambda: diagnostics.params,
++                            release_inhibited=guarded.policy.blocked, mission_gate=mission_gate,
++                            servo=lambda: diagnostics.servo_pwm,
++                            admission=FirstRunAdmission(
++                                reader, production, admission_grant, wall_clock=time.time,
++                                local_position=lambda: diagnostics.local_position,
++                                pose_samples=lambda: mission.samples if mission is not None else ()))
++                    elif args.isolated_brake_cycle:
+                         from production_stop.bench_brake_link import BenchBrakeLink
+                         if not os.path.isfile(args.inhibit_file) or not guarded.policy.blocked():
+                             raise RuntimeError('Isolated brake cycle requires the active inhibit marker')
+@@ -386,8 +428,10 @@ def main(*, interlock_io=None, native_interlock=None):
+                 Path(__file__).resolve().parents[2] / 'optical' / 'marker_map.json',
+                 reader, nav, diagnostics, encoder, directory=Path(args.web_disarm_db).parent,
+                 safety_ready=lambda: (brake is not None and brake.hold_only and
+-                                      os.path.isfile(args.inhibit_file) and production.core.snapshot().stop_latch),
+-                send_hold=raw_hold_sender, require_live_tx=True, static_upload=not planar_tx,
++                                      (os.path.isfile(args.inhibit_file) or args.first_run_motion_grant)
++                                      and production.core.snapshot().stop_latch),
++                send_hold=raw_hold_sender, require_live_tx=True,
++                static_upload=not (planar_tx or args.first_run_motion_grant),
+                 first_run=bool(args.mission_admission_marker),
+                 traction_readiness=production.traction_readiness, latch_stop=production.latch_for_brake,
+                 brake_command=lambda: brake.phase if brake is not None else None)
+@@ -468,6 +512,31 @@ def main(*, interlock_io=None, native_interlock=None):
+                     mission.owner_lost()
+ 
+             reader.owner_lost = static_owner_lost
++        if args.first_run_motion_grant:
++            from stop_latch_test.externalnav import alignment_record, static_planar_message
++            motion_alignment = alignment_record()
++            if not motion_alignment or brake is None or mission is None:
++                raise RuntimeError('FIRST-RUN motion requires alignment, functional brakes and the mission')
++
++            def motion_writer(pose, now):
++                # One gap revokes TX for this Owner run; the mission then holds and brakes apply.
++                hb = reader.messages.get('HEARTBEAT')
++                if (hb is None or hb[1].custom_mode not in (4, 10) or brake.admission.blocker(now)
++                        or production.storage_fault or bench.disarm_pending()
++                        or (not hb[1].base_mode & 128
++                            and diagnostics.readback_epoch != reader.heartbeat_safety_serial)
++                        or alignment_record() != motion_alignment):
++                    return None
++                return static_planar_message(pose, now, diagnostics.origin, diagnostics.params,
++                                             motion_alignment, mission_session=True, motion=True)
++
++            nav.static_writer = motion_writer
++
++            def motion_owner_lost():
++                nav.static_revoked = True
++                brake.owner_lost()
++                mission.owner_lost()
++            reader.owner_lost = motion_owner_lost
+         if args.ch6_mode_change:
+             from stop_latch_test.ch6_mode_change import ModeChange
+             mode_change = ModeChange(reader, diagnostics, encoder,
+@@ -829,7 +898,8 @@ def main(*, interlock_io=None, native_interlock=None):
+             stop_operations=stop_operations,
+             brake_operations={op: partial(production.web_brake, op) for op in BRAKE_OPERATIONS
+                               if (op in ('BRAKE_APPLY', 'BRAKE_RELEASE') if args.isolated_brake_cycle
+-                                  else not (planar_tx or args.local_ekf_bench_action) or op == 'BRAKE_APPLY')},
++                                  else not (planar_tx or args.local_ekf_bench_action or args.first_run_motion_grant)
++                                  or op == 'BRAKE_APPLY')},
+             mission_operations={op: partial(mission.command, op) for op in MISSION_OPERATIONS}
+             if mission is not None else None,
+             arm_operations={'ARM': arm.request, 'ARM_READY': arm.ready, 'ARM_STATUS': arm.status} if arm else None,
+diff --git a/owner/web_hmi/pixhawk_telemetry.py b/owner/web_hmi/pixhawk_telemetry.py
+index e8c3a8f..a84da14 100644
+--- a/owner/web_hmi/pixhawk_telemetry.py
++++ b/owner/web_hmi/pixhawk_telemetry.py
+@@ -182,6 +182,7 @@ class PixhawkTelemetry:
+         self.owner_lost = None
+         self.heartbeat_serial = 0
+         self.heartbeat_safety_serial = 0
++        self.link_serial = 0  # Changes only when the heartbeat stream is lost, not on ARM.
+ 
+     def ingest(self, msg):
+         kind = msg.get_type()
+@@ -207,8 +208,11 @@ class PixhawkTelemetry:
+                 return
+             if kind == 'HEARTBEAT':
+                 previous = self.messages.get(kind)
+-                if msg.base_mode & 128 or (previous and self.clock() - previous[0] > self.timeout):
++                stale = previous and self.clock() - previous[0] > self.timeout
++                if msg.base_mode & 128 or stale:
+                     self.heartbeat_safety_serial += 1
++                if stale:
++                    self.link_serial += 1
+             self.messages[kind] = (self.clock(), msg)
+             if kind == 'HEARTBEAT':
+                 self.heartbeat_serial += 1
+@@ -457,6 +461,7 @@ class PixhawkTelemetry:
+                         self.state = 'DISCONNECTED'
+                         self.source = None
+                         self.heartbeat_safety_serial += 1
++                        self.link_serial += 1
+                         if self.owner_lost is not None:
+                             self.owner_lost()
+                 finally:
+diff --git a/production_stop/first_run_motion.py b/production_stop/first_run_motion.py
+new file mode 100644
+index 0000000..60ddd33
+--- /dev/null
++++ b/production_stop/first_run_motion.py
+@@ -0,0 +1,258 @@
++"""FIRST-RUN motion: one brake release per Owner run, only while ARMED in HOLD/AUTO.
++
++No hardware interlock is emulated and no InterlockIO field is filled. Admission
++uses only what the vehicle has: a root-owned operator grant for this boot,
++production STOP with GPIO17, ELRS health and CH8/CH3, a fresh Pixhawk heartbeat,
++optical and EKF stationarity, and the commanded SERVO5/6 PWM readback. Physical
++traction cut-off remains the operator E-STOP; brake position stays unconfirmed.
++"""
++import json
++import math
++from pathlib import Path
++import stat
++
++from disarm_control.engine import Rejected, finite
++from .brake_link import BrakeLink
++from .state import ResetConditions
++
++HOLD_MODE, AUTO_MODE = 4, 10
++GRANT_PROFILE = 'FIRST_RUN_MOTION_2M'
++GRANT_CONFIRMATIONS = ('estop_in_hand', 'helper_at_estop', 'area_clear', 'no_payload', 'ch8_deadman_operator')
++GRANT_MAX_S = 1800.0
++STATIONARY_SPEED_MPS = 0.02
++SERVO_FRESH_S = 1.0
++
++
++def load_grant(path, boot_id, wall_now):
++    path = Path(path)
++    info = path.lstat()
++    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
++        raise PermissionError('FIRST-RUN motion grant must be root-owned and not writable by others')
++    grant = json.loads(path.read_text())
++    confirmed = grant.get('operator_confirmed')
++    issued, expires = grant.get('issued_at_unix'), grant.get('expires_at_unix')
++    if (grant.get('profile') != GRANT_PROFILE or grant.get('boot_id') != boot_id
++            or not isinstance(confirmed, dict)
++            or not all(confirmed.get(name) is True for name in GRANT_CONFIRMATIONS)
++            or not finite(issued) or not finite(expires)
++            or not issued <= wall_now < expires <= issued + GRANT_MAX_S):
++        raise ValueError('Invalid FIRST-RUN motion grant')
++    return grant
++
++
++def optical_stationary(samples, now):
++    """Same rule as MissionOwner stop evidence: 0.6 s of one source within 2.5 cm."""
++    samples = list(samples)
++    if not samples or not 0 <= now - samples[-1].acquired_at <= .2:
++        return False
++    last = samples[-1]
++    return (last.acquired_at - samples[0].acquired_at >= .6 and
++            all(math.hypot(p.x_m - last.x_m, p.y_m - last.y_m) <= .025 for p in samples))
++
++
++class FirstRunAdmission:
++    level = 'OPERATOR_SUPERVISED_NO_HARDWARE_INTERLOCK'
++
++    def __init__(self, reader, stop, grant, *, wall_clock, local_position, pose_samples):
++        self.reader, self.stop = reader, stop
++        self.expires_at = grant['expires_at_unix']
++        self.wall_clock = wall_clock
++        self.local_position, self.pose_samples = local_position, pose_samples
++
++    def heartbeat(self, now):
++        sample = self.reader.messages.get('HEARTBEAT')
++        if (self.reader.state != 'READING' or self.reader.source != (1, 1) or sample is None
++                or not 0 <= now - sample[0] < 1.5):
++            return None
++        return sample[1]
++
++    def blocker(self, now):
++        if not self.wall_clock() < self.expires_at:
++            return 'MOTION_GRANT_EXPIRED'
++        if self.stop.storage_fault:
++            return 'STOP_STORAGE_FAULT'
++        reasons = self.stop.core.snapshot().reasons
++        if reasons:
++            return 'STOP_INPUT_' + str(reasons[0])
++        if self.heartbeat(now) is None:
++            return 'HEARTBEAT_STALE'
++        return None
++
++    def stationary(self, now):
++        lp = self.local_position()
++        ekf = (lp is not None and 0 <= now - lp['at'] <= .25 and
++               math.hypot(lp.get('vn_mps', math.nan), lp.get('ve_mps', math.nan)) <= STATIONARY_SPEED_MPS)
++        return ekf and optical_stationary(self.pose_samples(), now)
++
++    def reset_conditions(self):
++        now = self.reader.clock()
++        hb = self.heartbeat(now)
++        brake = self.stop.brake
++        return ResetConditions(
++            observed_at=now,
++            disarmed=hb is not None and not hb.base_mode & 128,
++            stationary=self.stationary(now),
++            hold_confirmed=(hb is not None and hb.custom_mode == HOLD_MODE and brake is not None
++                            and brake.commanded(now) == 'APPLY'),
++            stop_transaction_idle=not self.stop.bench.disarm_pending())
++
++
++class MissionBrakeLink(BrakeLink):
++    """READY (DISARMED, CH8 APPLY) -> ARM in HOLD -> RESET_RELEASE + CH8 RELEASE -> AUTO -> APPLY."""
++    PREMOTION_S = 20.0
++    SETTLE_S = 1.0
++    COMMAND_TIMEOUT_S = 1.5
++
++    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, admission, mission_gate, servo, **kwargs):
++        super().__init__(reader, disarm, stop, encoder, rc_snapshot, hold_only=True, **kwargs)
++        self.admission, self.mission_gate, self.servo = admission, mission_gate, servo
++        self.phase = 'MISSION_WAIT_APPLY'
++        self.armed_at = self.authorized_at = self.released_at = None
++        self.auto_seen = False
++
++    def finish(self, reason):
++        if self.phase != 'MISSION_FINISHED':
++            self.phase, self.fault_reason = 'MISSION_FINISHED', reason
++            self.stop.record_brake_result('MISSION_BRAKE_APPLY', self.request_id, reason)
++
++    def commanded(self, now):
++        row = self.servo()
++        if row is None or not finite(row.get('at')) or not 0 <= now - row['at'] < SERVO_FRESH_S:
++            return 'UNKNOWN'
++        pair = (row.get('servo5_raw_us'), row.get('servo6_raw_us'))
++        return 'APPLY' if pair == (999, 999) else 'RELEASE' if pair == (2000, 2000) else 'BETWEEN'
++
++    def _fresh_send(self, now):
++        return self.last_sent is not None and 0 <= now - self.last_sent < self.LEASE
++
++    def owner_lost(self):
++        self.finish('OWNER_LINK_LOST')
++        super().owner_lost()
++
++    def _fail(self, reason):
++        self.finish(reason)
++        self.stop.latch_for_brake()
++
++    def on_disarm(self, request_id, previous_active):
++        if self.phase in ('MISSION_AUTHORIZED', 'MISSION_RELEASED'):
++            self.finish('DISARM_REQUEST')
++        super().on_disarm(request_id, previous_active)
++
++    def begin_release(self, request_id):
++        # A STOP reset never starts a release in this profile.
++        self.request_id = request_id
++
++    def web_release_blocker(self, now):
++        return 'MISSION_RELEASE_IS_CH8_ONLY'
++
++    def reset_blocker(self, now):
++        if self.phase == 'MISSION_FINISHED':
++            return 'MISSION_BRAKE_CYCLE_USED'
++        try:
++            if self._heartbeat(now).base_mode & 128:
++                return 'BRAKE_DISARMED_REQUIRED'
++        except Rejected:
++            return 'BRAKE_OWNER_LINK_UNAVAILABLE'
++        request, reason = self._operator_request(now)
++        if reason:
++            return reason
++        if request != self.HOLD:
++            return 'BRAKE_CH8_APPLY_REQUIRED_FOR_RESET'
++        if self.last_state != self.HOLD or not self._fresh_send(now):
++            return 'BRAKE_HOLD_LEASE_UNAVAILABLE'
++        return None
++
++    def traction_ready(self):
++        now = self.reader.clock()
++        return (self.phase == 'MISSION_RELEASED' and now - self.released_at >= self.SETTLE_S
++                and self._fresh_send(now) and self.commanded(now) == 'RELEASE')
++
++    def readiness(self, now):
++        """Pre-motion while DISARMED or ARMED in HOLD; AUTO requires commanded RELEASE."""
++        if self.phase == 'MISSION_FINISHED':
++            return dict(ready=False, reason=self.fault_reason or 'MISSION_BRAKE_CYCLE_USED')
++        blocker = self.admission.blocker(now)
++        if blocker:
++            return dict(ready=False, reason=blocker)
++        hb = self.admission.heartbeat(now)
++        if hb.base_mode & 128 and hb.custom_mode == AUTO_MODE:
++            return (dict(ready=True, reason=None) if self.traction_ready()
++                    else dict(ready=False, reason='BRAKE_RELEASE_NOT_COMMANDED'))
++        if self.phase == 'MISSION_WAIT_APPLY':
++            return dict(ready=False, reason='BRAKE_CH8_APPLY_REQUIRED')
++        return dict(ready=True, reason=None, level=self.admission.level)
++
++    def arm_blocker(self, now):
++        if self.phase != 'MISSION_READY':
++            return 'MISSION_BRAKE_NOT_READY'
++        blocker = self.admission.blocker(now)
++        if blocker:
++            return blocker
++        if self.commanded(now) != 'APPLY':
++            return 'BRAKE_APPLY_NOT_COMMANDED'
++        request, reason = self._operator_request(now)
++        if reason or request != self.HOLD:
++            return reason or 'BRAKE_CH8_APPLY_REQUIRED'
++        if not self.admission.stationary(now):
++            return 'NOT_STATIONARY'
++        if self.mission_gate(now) != 'ADMITTED':
++            return 'MISSION_NOT_ADMITTED'
++        return None
++
++    def _state(self, now, hb):
++        if self.phase == 'MISSION_FINISHED':
++            return self.HOLD
++        active = self.phase in ('MISSION_AUTHORIZED', 'MISSION_RELEASED')
++        if self.stop.storage_fault or self.stop.committed_latch or self.stop.core.snapshot().stop_latch:
++            if active or self.armed_at is not None:
++                self.finish('STOP_LATCH')
++            return self.HOLD
++        armed, mode = bool(hb.base_mode & 128), hb.custom_mode
++        request, reason = self._operator_request(now)
++        if self.phase == 'MISSION_WAIT_APPLY':
++            if request == self.HOLD and not armed:
++                self.phase = 'MISSION_READY'
++            return self.HOLD
++        if not active:
++            if not armed:
++                if self.armed_at is not None:
++                    self.finish('DISARMED_BEFORE_RELEASE')
++                return self.HOLD
++            if self.armed_at is None:
++                self.armed_at = now
++            fail = ('RELEASE_WINDOW_EXPIRED' if now - self.armed_at >= self.PREMOTION_S else
++                    'MODE_NOT_HOLD_BEFORE_RELEASE' if mode != HOLD_MODE else
++                    'BRAKE_RELEASE_INHIBITED' if self.release_inhibited() else reason)
++            if fail:
++                self.finish(fail)
++                return self.HOLD
++            if (request == self.RELEASE and self.last_state == self.HOLD and self._fresh_send(now)
++                    and not self.admission.blocker(now) and self.admission.stationary(now)
++                    and self.mission_gate(now) == 'ADMITTED'):
++                self.phase, self.authorized_at = 'MISSION_AUTHORIZED', now
++                return self.RELEASE
++            return self.HOLD
++        gate = self.mission_gate(now)
++        fail = ('DISARMED' if not armed else
++                'MODE_NOT_HOLD_OR_AUTO' if mode not in (HOLD_MODE, AUTO_MODE) else
++                reason or ('CH8_LEFT_RELEASE' if request != self.RELEASE else None) or
++                ('BRAKE_OWNER_LEASE_LOST' if not self._fresh_send(now) else None) or
++                ('BRAKE_RELEASE_INHIBITED' if self.release_inhibited() else None) or
++                self.admission.blocker(now) or
++                ('MISSION_STOPPED' if gate not in ('ADMITTED', 'RUNNING') else None) or
++                ('MISSION_END_HOLD' if mode == HOLD_MODE and self.auto_seen else None) or
++                ('AUTO_NOT_STARTED' if mode == HOLD_MODE and now - self.armed_at >= self.PREMOTION_S else None) or
++                ('RELEASE_NOT_COMMANDED' if self.phase == 'MISSION_AUTHORIZED'
++                 and now - self.authorized_at >= self.COMMAND_TIMEOUT_S else None))
++        if fail:
++            self.finish(fail)
++            return self.HOLD
++        if mode == AUTO_MODE:
++            self.auto_seen = True
++        if self.phase == 'MISSION_AUTHORIZED' and self.commanded(now) == 'RELEASE':
++            self.phase, self.released_at = 'MISSION_RELEASED', now
++        return self.KEEP
++
++    def _release_sent(self):
++        self.stop.record_brake_result('MISSION_RELEASE_REQUEST_SENT', self.request_id,
++                                      'PHYSICAL_POSITION_UNCONFIRMED')
+diff --git a/production_stop/owner_bridge.py b/production_stop/owner_bridge.py
+index 6822d6a..958f23a 100644
+--- a/production_stop/owner_bridge.py
++++ b/production_stop/owner_bridge.py
+@@ -91,6 +91,12 @@ class OwnerProductionStop:
+     def traction_readiness(self):
+         if self.brake is None:
+             return dict(ready=False, reason='BRAKE_CONTROL_UNAVAILABLE')
++        if getattr(self.brake, 'admission', None) is not None:
++            if self.brake.release_inhibited():
++                return dict(ready=False, reason='BRAKE_RELEASE_INHIBITED')
++            if self.storage_fault or self.committed_latch or self.core.snapshot().stop_latch:
++                return dict(ready=False, reason='STOP_LATCH')
++            return self.brake.readiness(self.reader.clock())
+         if self.brake.hold_only:
+             return dict(ready=False, reason='BRAKE_HOLD_ONLY')
+         if self.brake.release_inhibited():
+@@ -117,11 +123,19 @@ class OwnerProductionStop:
+                       movement_allowed=False, test_only=False, drive_control_activated=False,
+                       traction_readiness=self.traction_readiness())
+         reasons = list(state.reasons)
+-        if not native_ok:
+-            reasons.append('NATIVE_ELRS_INTERLOCK_UNVERIFIED')
+-        if not blocked:
+-            reasons.append('PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED')
+-        conditions = self.native.reset_conditions() if blocked else None
++        admission = getattr(self.brake, 'admission', None)
++        if admission is not None:
++            result['traction_admission'] = admission.level
++            blocker = admission.blocker(now)
++            if blocker:
++                reasons.append(blocker)
++            conditions = admission.reset_conditions()
++        else:
++            if not native_ok:
++                reasons.append('NATIVE_ELRS_INTERLOCK_UNVERIFIED')
++            if not blocked:
++                reasons.append('PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED')
++            conditions = self.native.reset_conditions() if blocked else None
+         if type(conditions) is not ResetConditions:
+             reasons.append('TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE')
+         else:
+diff --git a/production_stop/web_arm.py b/production_stop/web_arm.py
+index 4439b0f..290e00f 100644
+--- a/production_stop/web_arm.py
++++ b/production_stop/web_arm.py
+@@ -61,16 +61,22 @@ class WebArm:
+         if self.stop.storage_fault or self.stop.core.snapshot().stop_latch:
+             raise Rejected('STOP_LATCH_ACTIVE_OR_FAULTED')
+         brake = self.stop.brake
+-        if brake is not None and not brake.traction_ready():
+-            raise Rejected('BRAKE_RELEASE_REQUEST_UNAVAILABLE')
+-        native = self.stop.native
+-        if native is None or native.enforces_elrs_stop_latch() is not True:
+-            raise Rejected('INTERLOCK_UNVERIFIED')
+-        # Provider supplies a fresh receipt time for a healthy gate with drive
+-        # inhibited. ARM itself never grants traction permission.
+-        observed_at = native.arm_gate_verified_at()
+-        if not finite(observed_at) or not 0 <= now - observed_at < .5:
+-            raise Rejected('INTERLOCK_EVIDENCE_STALE')
++        if getattr(brake, 'admission', None) is not None:
++            # Supervised FIRST-RUN: ARM with brakes applied; release follows only while ARMED.
++            blocker = brake.arm_blocker(now)
++            if blocker:
++                raise Rejected(blocker)
++        else:
++            if brake is not None and not brake.traction_ready():
++                raise Rejected('BRAKE_RELEASE_REQUEST_UNAVAILABLE')
++            native = self.stop.native
++            if native is None or native.enforces_elrs_stop_latch() is not True:
++                raise Rejected('INTERLOCK_UNVERIFIED')
++            # Provider supplies a fresh receipt time for a healthy gate with drive
++            # inhibited. ARM itself never grants traction permission.
++            observed_at = native.arm_gate_verified_at()
++            if not finite(observed_at) or not 0 <= now - observed_at < .5:
++                raise Rejected('INTERLOCK_EVIDENCE_STALE')
+         _, hb, target, _, age = self.disarm._heartbeat(now)
+         if hb.base_mode & mav.MAV_MODE_FLAG_SAFETY_ARMED or hb.system_status != mav.MAV_STATE_STANDBY or hb.custom_mode != 4 or age >= 1.5:
+             raise Rejected('FRESH_DISARMED_STANDBY_REQUIRED')
