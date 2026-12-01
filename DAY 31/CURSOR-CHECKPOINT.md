@@ -1,34 +1,34 @@
 ﻿# CURSOR | DAY 31 — CHECKPOINT
 
-**Дата:** 2026-12-01 (незалежне А + підготовка WEB HMI)  
-**Робоча директорія:** `C:\Users\user\UGV-Day30\wt`  
+**Дата:** 2026-12-01 (HOLD→MANUAL аналіз)  
+**WD:** `C:\Users\user\UGV-Day30\wt`  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**Tip:** звірити `git rev-parse HEAD` з origin (після pin цього файлу)  
-**Пакет nginx/NM для Codex (install):** `47160a88bf51e7c081a10396cd1f6af03c0cf3a5`  
-**Codex Stage A протокол:** `a301bf3a23d37fd84f1a2ce67448852c501d370d`
+**Tip:** звірити `git rev-parse HEAD` з origin  
+**Codex tip (рев’ю):** `9ef4d65b8d29802ac3537fba7ea87082ef7f97f6`  
+**Nginx пакет (без змін):** `47160a88bf51e7c081a10396cd1f6af03c0cf3a5`
 
 ## Завершено
 
-- Етап А незалежно: **PASS** (`CURSOR-DAY31-STAGE-A-INDEPENDENT.md`)
-- wlan0 down/noop ізоляція: **PASS**, без зміни логіки (`CURSOR-DAY31-WLAN0-DOWN-ISOLATION.md`)
-- Сценарій Sigma HMI після nginx: READY docs
-- Критерії етапу Б: READY docs
-- Пакет `hmi-nginx-bind` READY (19+1 targeted tests)
+- Незалежний аналіз HOLD→MANUAL: `CURSOR-HOLD-MODE-REVIEW.md`
+- STOP latch: незалежний від flight mode
+- ELRS: не обов’язковий для WEB/AUTO; можливий вплив лише через FC MODE_CH
+- Варіанти фіксу A–D без infinite HOLD loop; **код не змінювався** (дефект не підтверджено живо)
+- Сценарій стабільності 30 хв: `CURSOR-DAY31-HOLD-STABILITY-ACCEPTANCE.md`
+- Сукупний етап А для Б: **BLOCKED** до стійкого HOLD
 
-## Незавершено / блокери для наступних кроків
+## Блокери
 
-- DHCP reservation `.60` (оператор), якщо ще не зроблено
-- TLS SAN `.60` тим самим CA (signing host)
-- Codex: install nginx bind (окремий допуск) → прогін Sigma
-- Codex: етап Б після окремого допуску (`39075bad`)
+1. Актуальний MANUAL на FC (Codex 15:59)
+2. Потрібен read-only live `MODE_CH`/`MODE*`/`FS_*` (Codex)
+3. DHCP/TLS/nginx — окремо; пакет READY
 
 ## Наступна дія
 
-Оператор/Codex: DHCP+TLS → install nginx з `47160a8…` → Sigma scenario.  
-Етап Б лише після окремого допуску.
+Codex: підтвердити/спростувати MODE_CH гіпотезу → оператор/допуск на param fix (варіант A) → одноразовий HOLD за потреби → 30 хв stability.  
+Cursor: рев’ю опублікованої причини; nginx не чіпати.
 
 ## Pi
 
-Змін з Cursor немає (read-only).
+Змін з Cursor немає.
 
 КІНЕЦЬ CHECKPOINT

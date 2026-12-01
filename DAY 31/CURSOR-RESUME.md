@@ -1,37 +1,23 @@
 ﻿# CURSOR | DAY 31 — RESUME
 
-## Координати
-
 | Поле | Значення |
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day31-web-manual-service` |
-| Пакет nginx/NM | `47160a88bf51e7c081a10396cd1f6af03c0cf3a5` |
-| Codex А | `a301bf3` — recovery installed; Cursor незалежно **PASS** |
-| Етап Б SHA | `39075bad` (окремий допуск) |
+| Ключовий документ | `CURSOR-HOLD-MODE-REVIEW.md` |
+| Codex | `9ef4d65` — Manual blocker; Stage B BLOCKED |
+| Nginx пакет | `47160a8` (не чіпати) |
 
-Звіряти: `git rev-parse HEAD` == `origin/feature/ugv-day31-web-manual-service`.
+## Стан
 
-## Завершено
-
-- Stage A незалежне PASS (`ready=true`, 11/11, фізичний APPLY L/R)
-- NM down/noop isolation PASS (без дефекту)
-- Документи Sigma HMI + Stage B acceptance
+- Історичний А 15:30 PASS; **актуальний сукупний А BLOCKED** (MANUAL 15:59).
+- Провідна гіпотеза: FC `MODE_CH=8` + усі MODE=Manual + RC/ELRS край (потрібен live param proof).
+- Owner/recovery не пише Manual. STOP latch незалежний. Патч коду не готувати без доказу.
 
 ## Далі
 
-1. DHCP `.60` + TLS SAN `.60`
-2. Codex install nginx (`47160a8…`) → Sigma checklist
-3. Окремий допуск → етап Б WEB MANUAL
-4. В → Г → оптика за допусками
-
-## Файли
-
-1. `CURSOR-CHECKPOINT.md`
-2. `CURSOR-DAY31-STAGE-A-INDEPENDENT.md`
-3. `CURSOR-DAY31-WLAN0-DOWN-ISOLATION.md`
-4. `CURSOR-DAY31-SIGMA-HMI-ACCEPTANCE.md`
-5. `CURSOR-DAY31-STAGE-B-ACCEPTANCE.md`
-6. `patches/hmi-nginx-bind/PACKAGE-FINAL.md`
+1. Codex read-only params mode/FS + телеметрія (не дублювати з Cursor).
+2. Варіант A (params) за допуском → optional one-shot HOLD → 30 хв stability.
+3. Лише потім Б / nginx за окремими допусками.
 
 КІНЕЦЬ RESUME
