@@ -1,0 +1,30 @@
+# WEB MANUAL SERVICE — офлайн-патч DAY 31
+
+**Не встановлювати.** У цьому каталозі немає інсталятора. Файли не копіювати на Pi, не записувати Lua в Pixhawk і не змінювати `UGVB_SERVICE`, доки не буде окремого допуску.
+
+Патч не вмикає новий прапорець процесу Owner. Поточний HOLD-only запуск режим не обере.
+
+## Склад
+
+| Файл | Роль |
+|---|---|
+| `payload/production_stop/control_authority.py` | Одне джерело, перемикання, ефект втрати ELRS, статус незалежності RC від Pi |
+| `payload/production_stop/web_manual_link.py` | Дозвіл планшета без вікна 15 с і без читання ELRS |
+| `payload/production_stop/owner_bridge.py` | Кандидат поверх GO-banner Owner: гілка `WEB_MANUAL`; гілка діагностики з `go_release_blocker` збережена |
+| `payload/pixhawk/ugv_brake.lua` | Кандидат: `UGVB_SERVICE=3`, дріт `UGVWEBMAN1`; профіль 2 без зміни вікна 15 с |
+| `payload/pixhawk/test_web_manual.lua` | Офлайн-сценарій Lua для профілю 3 |
+| `web-manual-service.patch` | Зведення diff. Не застосовувати на живе дерево без допуску |
+
+Перевірка з кореня репозиторію:
+
+```text
+python -m unittest -v "DAY 31/test_day31_offline.py"
+```
+
+Lua 5.3+ з каталогу `payload`, якщо інтерпретатор є локально:
+
+```text
+lua pixhawk/test_web_manual.lua
+```
+
+Після появи Lua тим самим інтерпретатором прогнати `DAY 30/pixhawk/test_ugv_brake.lua` проти кандидатного `ugv_brake.lua`, не підміняючи файл DAY 30.
