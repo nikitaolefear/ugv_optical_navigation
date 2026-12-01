@@ -3,7 +3,8 @@
 **Дата:** 2026-12-01  
 **Робоча директорія:** `C:\Users\user\UGV-Day30\wt`  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**Локальний tip до цього звіту:** `9dc5d63`  
+**Відновлений tip:** `9dc5d63`  
+**Рев’ю `f136b49` збережено комітом:** `ffaf4a4`  
 **Codex recovery tip:** `f136b4945ab0b4a597a4a5f9299ddeae1358ab51`  
 **Патч:** підготовлено, **не встановлено**.  
 **На Raspberry Pi змін немає.**
@@ -84,7 +85,7 @@
 ## 11. Актуальний GitHub branch та commit SHA
 
 - Cursor branch: `feature/ugv-day31-web-manual-service`
-- Cursor tip до цього коміту звіту: буде новий SHA після збереження цього звіту
+- Cursor commit із рев’ю `f136b49`: `ffaf4a4d75f86abefdc21e61cc90cf71357ba6f5`
 - Codex branch: `codex/day31-brakes-integration`
 - Codex tip: `f136b4945ab0b4a597a4a5f9299ddeae1358ab51`
 
