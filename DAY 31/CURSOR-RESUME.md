@@ -1,4 +1,4 @@
-# CURSOR | DAY 31 — RESUME після сну ноутбука
+﻿# CURSOR | DAY 31 — RESUME після сну ноутбука
 
 Не починати DAY 31 з нуля. Не ходити в DAY 27/29/30 working trees.
 
@@ -9,7 +9,7 @@
 | Робоча директорія | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day31-web-manual-service` |
 | Backup branch | `backup/ugv-day31-20261201-cursor-lunch` |
-| Останній tip (оновити після фінального push) | див. `CURSOR-CHECKPOINT.md` |
+| Останній tip (оновити після фінального push) | aa8bb6f4334543d4dc309fa0c943730ce7d21b96 |
 
 ## Безпечна перевірка Git
 
@@ -61,3 +61,4 @@ git log -5 --oneline
 **Наступна дія Cursor після повернення:** незалежний контроль результатів Codex (recovery/nginx), без повторного аудиту пакета bind, якщо SHA пакета не змінився.
 
 КІНЕЦЬ RESUME
+
