@@ -139,3 +139,11 @@ Owner працює, живих змін немає. TLS заблоковано s
 та reservation не підтверджені. Блокери етапу Б чинні.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## 16:36 UTC — знімок USB перед оглядом
+
+Попередній SHA 9c4525df71f626246c82dfc869099eff17bbc143. Owner 11354 active,
+FC MANUAL/DISARMED, FC uptime 3388676 мс, APPLY PWM 999/999, Pi throttled=0x0.
+Збережено USB enumeration і часові мітки reboot та over-current.
+FC rail telemetry недоступна. Далі — офлайн recorder та процедура
+після огляду. У разі розриву SSH live-діагностику не повторювати.
