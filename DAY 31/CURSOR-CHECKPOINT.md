@@ -1,4 +1,4 @@
-# CURSOR | DAY 31 — CHECKPOINT
+﻿# CURSOR | DAY 31 — CHECKPOINT
 
 **Дата і час:** 2026-12-01 (локально, перед обідом оператора)  
 **Робоча директорія:** `C:\Users\user\UGV-Day30\wt`  
@@ -37,3 +37,4 @@
 `DAY 31/patches/hmi-nginx-bind/*` включно з `ugv-hmi-bind-nm-dispatcher.sh`, `PACKAGE-FINAL.md`
 
 КІНЕЦЬ CHECKPOINT
+
