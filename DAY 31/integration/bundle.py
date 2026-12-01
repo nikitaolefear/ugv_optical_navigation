@@ -18,12 +18,12 @@ TARGETS = {
     'owner/production_stop/owner_bridge.py': 'f62201088ef44847fe7afc78e53ef563538bc7993b24711f191192247504aef8',
     'owner/production_stop/control_authority.py': None,
     'owner/production_stop/web_manual_link.py': None,
+    'frontend/auth/web_hmi/telemetry_bridge.py': '28f60e8a1b1aef48a36451b048f0e5c0b73d5f00a391afd1b14e447862d8d785',
     'frontend/auth/web_hmi/static/brakes.js': '656aa2cbc5e84bb9cabb2a13031625c30757fa81b0455248be70cecacbb0da83',
     'frontend/auth/web_hmi/templates/index.html': 'd024e30a6d986e41dc0184e1be9f526a9e5f85383654e39905f3fb202c53c4d3',
 }
 DEPENDENCIES = {
     'frontend/auth/web_hmi/app.py': '7eb621d2ab7d73fac807453de81097e0496c0dcfd4e8d86784a4d7d4e3e0bf2b',
-    'frontend/auth/web_hmi/telemetry_bridge.py': '28f60e8a1b1aef48a36451b048f0e5c0b73d5f00a391afd1b14e447862d8d785',
     'frontend/disarm_control/gateway.py': 'acda624468bc5f3f72362f2e7fa3f818a849e5097a66940842cb080310de13fc',
     'frontend/disarm_control/ipc.py': '3512fd0a81a2952396f60433737c4cdc3eb4d74a9ffa9f039d58106bcfad3e25',
     'owner/disarm_control/ipc.py': 'f012923ac0b892f19f331bc3dc2fb01744c0bd5eec6e9f662420cf7de1f360b9',
@@ -65,6 +65,8 @@ def stage(bundle):
     candidate = bundle / 'candidate'
     subprocess.run(['git', 'apply', str(HERE / 'owner-launch.patch')],
                    cwd=candidate / 'owner', check=True)
+    subprocess.run(['git', 'apply', str(HERE / 'hmi-status.patch')],
+                   cwd=candidate / 'frontend', check=True)
     for filename in ('owner_bridge.py', 'control_authority.py', 'web_manual_link.py'):
         shutil.copyfile(PAYLOAD / 'production_stop' / filename,
                         candidate / 'owner/production_stop' / filename)

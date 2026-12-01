@@ -1,0 +1,75 @@
+--- a/auth/web_hmi/telemetry_bridge.py
++++ b/auth/web_hmi/telemetry_bridge.py
+@@ -79,7 +79,9 @@
+
+     def brakes(self):
+         result = dict(command='UNKNOWN', pwm=None, service_mode='UNKNOWN', permit=None, apply_available=False,
+-                      release_blocker='BRAKE_CONTROL_UNAVAILABLE')
++                      release_blocker='BRAKE_CONTROL_UNAVAILABLE', owner_available=False,
++                      pixhawk_available=None, telemetry_fresh=False, movement_allowed=None,
++                      traction_readiness=None, physical_drive_interlocked=None)
+         opener = build_opener(ProxyHandler({}), NoRedirect())
+
+         def read(route):
+@@ -88,15 +90,34 @@
+
+         started = time.monotonic()
+         try:
++            production = read('production-stop')
++            service = production['web_brake']
++            if not isinstance(service, dict) or not isinstance(service.get('mode'), str):
++                raise ValueError('Invalid brake status')
++            result['owner_available'] = True
++            for key in ('movement_allowed', 'physical_drive_interlocked'):
++                if type(production.get(key)) is bool:
++                    result[key] = production[key]
++            traction = production.get('traction_readiness')
++            if isinstance(traction, dict) and type(traction.get('ready')) is bool:
++                result['traction_readiness'] = {'ready': traction['ready']}
++        except (OSError, ValueError, KeyError, TypeError):
++            result['apply_blocker'] = 'BRAKE_CONTROL_UNAVAILABLE'
++            return result
++        age = None
++        try:
+             pwm = read('owner-diagnostics')['brake_pwm']
+-            service = read('production-stop')['web_brake']
+             age = pwm['servo_age_s']
+             if pwm['servo_state'] == 'FRESH' and number(age) and fresh(age + time.monotonic() - started):
+                 pair = (pwm['servo5_raw_us'], pwm['servo6_raw_us'])
+                 if all(type(value) is int and 800 <= value <= 2200 for value in pair):
+                     result['pwm'] = list(pair)
++                    result['telemetry_fresh'] = True
+                     result['command'] = {(999, 999): 'APPLY', (2000, 2000): 'RELEASE'}.get(pair, 'UNKNOWN')
+
++        except (OSError, ValueError, KeyError, TypeError):
++            pass
++        try:
+             blocker = service['release_blocker']
+             if blocker is None and result['command'] != 'APPLY':
+                 blocker = 'BRAKE_PWM_UNCONFIRMED'
+@@ -118,7 +139,24 @@
+             if enrich_web_brake is not None:
+                 enrich_web_brake(result, now=time.time())
+         except (OSError, ValueError, KeyError, TypeError):
+-            result['apply_blocker'] = 'BRAKE_CONTROL_UNAVAILABLE'
++            result.update(apply_available=False, apply_blocker='BRAKE_CONTROL_UNAVAILABLE',
++                          release_blocker='BRAKE_CONTROL_UNAVAILABLE')
++        try:
++            state = read('state')
++            heartbeat_age = state.get('heartbeat_age_s')
++            if state.get('heartbeat_reason') in ('HEARTBEAT_UNAVAILABLE', 'HEARTBEAT_STALE',
++                                                'NOT_ARDUPILOT_ROVER', 'AUTOPILOT_CHANGED'):
++                result['pixhawk_available'] = False
++            elif number(heartbeat_age) and 0 <= heartbeat_age + time.monotonic() - started <= 1.5:
++                result['pixhawk_available'] = True
++            elif number(heartbeat_age) and heartbeat_age >= 0:
++                result['pixhawk_available'] = False
++        except (OSError, ValueError, TypeError, AttributeError):
++            pass
++        if result['telemetry_fresh'] and not fresh(age + time.monotonic() - started):
++            result.update(telemetry_fresh=False, pwm=None, command='UNKNOWN')
++            if result['release_blocker'] is None:
++                result['release_blocker'] = 'BRAKE_PWM_UNCONFIRMED'
+         return result
+
+     def snapshot(self):
