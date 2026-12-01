@@ -22,10 +22,12 @@ hmi = _load()
 
 class TabletDecisions(unittest.TestCase):
     def test_manual_release_ignores_go_until_a_diagnostic_phase_is_present(self):
-        self.assertIsNone(hmi.release_blocker(
-            {'service_mode': 'WEB_MANUAL', 'release_blocker': None, 'test_phase': None}))
+        fresh = {'service_mode': 'WEB_MANUAL', 'release_blocker': None,
+                 'test_phase': None, 'pwm': [999, 999]}
+        self.assertIsNone(hmi.release_blocker(fresh))
         self.assertEqual(hmi.release_blocker(
-            {'service_mode': 'WEB_MANUAL', 'release_blocker': None, 'test_phase': 'GO_OPEN'}),
+            {'service_mode': 'WEB_MANUAL', 'release_blocker': None, 'test_phase': 'GO_OPEN',
+             'pwm': [999, 999]}),
             'BRAKE_DIAGNOSTIC_ARMED')
         self.assertEqual(hmi.release_blocker(
             {'service_mode': 'WEB_MANUAL', 'release_blocker': 'BRAKE_TEST_GO_CLOSED',
@@ -34,7 +36,8 @@ class TabletDecisions(unittest.TestCase):
 
     def test_diagnostic_web_keeps_the_server_blocker(self):
         self.assertIsNone(hmi.release_blocker(
-            {'service_mode': 'WEB', 'release_blocker': None, 'test_phase': 'GO_OPEN'}))
+            {'service_mode': 'WEB', 'release_blocker': None, 'test_phase': 'GO_OPEN',
+             'pwm': [999, 999]}))
         self.assertEqual(hmi.release_blocker(
             {'service_mode': 'WEB', 'release_blocker': 'BRAKE_TEST_GO_CLOSED',
              'test_phase': 'WAIT_START'}),
@@ -65,8 +68,40 @@ class TabletDecisions(unittest.TestCase):
         self.assertFalse(hmi.reconnect_sends_release())
         self.assertTrue(hmi.session_loss_clears_keep())
         self.assertEqual(hmi.BUTTON_LABELS['apply'], 'ЗАТИСНУТИ · APPLY')
-        self.assertEqual(hmi.link_label(http_ok=False, data=None), 'Зв’язок: немає')
-        self.assertEqual(hmi.link_label(http_ok=True, data={'service_mode': 'WEB_MANUAL'}), 'Зв’язок: є')
+        self.assertEqual(hmi.server_label(http_reached=False), 'Сервер: немає')
+        self.assertEqual(hmi.server_label(http_reached=True), 'Сервер: є')
+        self.assertEqual(hmi.owner_label(http_reached=True, data={
+            'service_mode': 'UNKNOWN', 'release_blocker': 'BRAKE_CONTROL_UNAVAILABLE'}),
+            'Owner: недоступний')
+        self.assertEqual(hmi.owner_label(http_reached=False, data=None), 'Owner: невідомо')
+        self.assertEqual(hmi.owner_label(http_reached=True, data={
+            'service_mode': 'WEB_MANUAL', 'pwm': [999, 999]}), 'Owner: доступний')
+        self.assertEqual(hmi.release_blocker({
+            'service_mode': 'UNKNOWN', 'release_blocker': 'BRAKE_CONTROL_UNAVAILABLE',
+            'pwm': [999, 999]}), 'BRAKE_CONTROL_UNAVAILABLE')
+        self.assertEqual(hmi.release_blocker({
+            'service_mode': 'WEB_MANUAL', 'release_blocker': None, 'pwm': None}),
+            'TELEMETRY_STALE')
+        self.assertEqual(hmi.pixhawk_label(http_reached=True, data={
+            'service_mode': 'WEB_MANUAL', 'release_blocker': 'BENCH_HEARTBEAT_LOST',
+            'pwm': [999, 999]}), 'Pixhawk: недоступний')
+        self.assertEqual(hmi.pixhawk_label(http_reached=True, data={
+            'service_mode': 'WEB_MANUAL', 'pwm': [999, 999]}), 'Pixhawk: не підтверджено')
+        self.assertEqual(hmi.telemetry_label(http_reached=True, data={
+            'service_mode': 'WEB_MANUAL', 'pwm': [999, 999]}), 'Телеметрія: свіжа')
+        self.assertEqual(hmi.telemetry_label(http_reached=True, data={
+            'service_mode': 'WEB_MANUAL', 'pwm': None}), 'Телеметрія: застаріла або відсутня')
+        self.assertEqual(hmi.motion_label({}), 'Програмний дозвіл руху: не підтверджено')
+        self.assertEqual(hmi.motion_label({'movement_allowed': False}),
+                         'Програмний дозвіл руху: заборонено')
+        self.assertEqual(hmi.traction_block_label({'movement_allowed': False}),
+                         'Програмне блокування тяги: активне')
+        self.assertEqual(hmi.isolation_label({'physical_drive_interlocked': False}),
+                         'Фізична ізоляція: не підтверджена')
+        self.assertEqual(hmi.isolation_label({'physical_drive_interlocked': True}),
+                         'Фізична ізоляція: підтверджена')
+        self.assertFalse(hmi.apply_blocked({
+            'service_mode': 'WEB_MANUAL', 'apply_available': True, 'pwm': None}))
         self.assertEqual(hmi.command_label('APPLY'), 'ЗАТИСНУТО')
         self.assertEqual(hmi.command_label('RELEASE'), 'ВІДПУЩЕНО')
         self.assertEqual(hmi.command_label('UNKNOWN'), 'НЕВІДОМО')
@@ -82,11 +117,17 @@ class BrakesScript(unittest.TestCase):
     def test_script_keeps_diagnostic_banner_and_adds_manual_service(self):
         js = JS.read_text(encoding='utf-8')
         self.assertTrue(js.lstrip().startswith("'use strict';"))
-        self.assertIn('day31-hmi-a1035', js)
+        self.assertIn('day31-hmi-status', js)
         self.assertIn('ЗАТИСНУТИ · APPLY', js)
         self.assertIn('ВІДПУСТИТИ · RELEASE', js)
-        self.assertIn("Зв’язок: є", js)
-        self.assertIn("Зв’язок: немає", js)
+        self.assertIn('Сервер: є', js)
+        self.assertIn('Сервер: немає', js)
+        self.assertIn('Owner: недоступний', js)
+        self.assertIn('Телеметрія: свіжа', js)
+        self.assertIn('Фізична ізоляція: не підтверджена', js)
+        self.assertIn('Програмний дозвіл руху: не підтверджено', js)
+        self.assertNotIn('Тяга ізольована', js)
+        self.assertIn('grantEpoch', js)
         self.assertIn('Команда гальм:', js)
         self.assertIn("addEventListener('pagehide'", js)
         self.assertIn("addEventListener('offline'", js)

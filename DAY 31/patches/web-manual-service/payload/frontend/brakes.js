@@ -53,9 +53,10 @@
       '#brake-apply{background:#7f1d1d;color:#fff}',
       '#brake-release{background:#1e3a5f;color:#fff}',
       '#brake-apply:disabled,#brake-release:disabled{opacity:.45}',
-      '#brake-mode-line,#brake-link-line,#brake-command-line,#brake-block-line{margin:.35rem 0;font-size:1.2rem;line-height:1.35}',
-      '#brake-link-line[data-state="down"]{color:#7f1d1d;font-weight:800}',
-      '#brake-link-line[data-state="up"]{color:#0f5132;font-weight:800}'
+      '#brake-mode-line,#brake-server-line,#brake-owner-line,#brake-pixhawk-line,#brake-telemetry-line,',
+      '#brake-command-line,#brake-motion-line,#brake-traction-line,#brake-isolation-line,#brake-block-line{margin:.35rem 0;font-size:1.2rem;line-height:1.35}',
+      '#brake-server-line[data-state="down"],#brake-owner-line[data-state="down"],#brake-pixhawk-line[data-state="down"],#brake-telemetry-line[data-state="down"]{color:#7f1d1d;font-weight:800}',
+      '#brake-server-line[data-state="up"],#brake-owner-line[data-state="up"],#brake-telemetry-line[data-state="up"]{color:#0f5132;font-weight:800}'
     ].join('');
     document.head.appendChild(style);
   }
@@ -69,8 +70,14 @@
     return node;
   }
   const modeLine = line('brake-mode-line', apply);
-  const linkLine = line('brake-link-line', apply);
+  const serverLine = line('brake-server-line', apply);
+  const ownerLine = line('brake-owner-line', apply);
+  const pixhawkLine = line('brake-pixhawk-line', apply);
+  const telemetryLine = line('brake-telemetry-line', apply);
   const commandLine = line('brake-command-line', apply);
+  const motionLine = line('brake-motion-line', apply);
+  const tractionLine = line('brake-traction-line', apply);
+  const isolationLine = line('brake-isolation-line', apply);
   const blockLine = line('brake-block-line', apply);
   if (apply) {
     apply.textContent = 'ЗАТИСНУТИ · APPLY';
@@ -78,9 +85,9 @@
   }
   if (release) {
     release.textContent = 'ВІДПУСТИТИ · RELEASE';
-    release.setAttribute('aria-label', 'Відпустити гальма для ручного переміщення. Тяга лишається ізольованою.');
+    release.setAttribute('aria-label', 'Відпустити гальма для ручного переміщення.');
   }
-  const JS_VER = 'day31-hmi-a1035';
+  const JS_VER = 'day31-hmi-status';
   const modes = { UNKNOWN: 'Невідомо', UNAVAILABLE: 'Недоступний', INACTIVE: 'Неактивний',
                   CH8: 'CH8', WEB_CH8: 'WEB із підтвердженням CH8', WEB: 'WEB без CH8',
                   WEB_MANUAL: 'WEB ручне переміщення' };
@@ -104,6 +111,7 @@
     BRAKE_OWNER_LEASE_LOST: 'Дозвіл Owner сплив.',
     BRAKE_STORAGE_FAULT: 'Журнал Owner недоступний.',
     BRAKE_STATUS_UNAVAILABLE: 'HMI не отримав стан гальм (API/мережа).',
+    TELEMETRY_STALE: 'Телеметрія не свіжа. RELEASE заблоковано.',
     BRAKE_TEST_GO_CLOSED: 'RELEASE до серверного GO заборонено. Очікуйте СТАРТ на банері.',
     BRAKE_TEST_PHASE_INVALID: 'Фаза тесту відсутня, пошкоджена, застаріла або test_id не збігається.',
     BRAKE_DIAGNOSTIC_ARMED: 'Діагностичний цикл GO ще відкритий. Ручний RELEASE заблоковано.',
@@ -122,8 +130,13 @@
   let applying = false;
   let releasing = false;
   let sequence = 0;
+  let grantEpoch = 0;
   let current = null;
+  let serverReached = false;
   let grant = null;
+  const OWNER_DOWN = new Set(['BRAKE_CONTROL_UNAVAILABLE', 'BRAKE_SERVICE_REQUIRED', 'BRAKE_STORAGE_FAULT', 'BENCH_OWNER_LOST']);
+  const PIXHAWK_DOWN = new Set(['BRAKE_OWNER_LINK_UNAVAILABLE', 'BENCH_HEARTBEAT_LOST', 'BRAKE_HEARTBEAT_UNAVAILABLE']);
+  const OWNER_MODES = new Set(['WEB_MANUAL', 'WEB', 'WEB_CH8', 'CH8', 'INACTIVE']);
 
   let lastHttp = '—';
   let lastErr = '—';
@@ -142,13 +155,28 @@
     return `${Math.max(0, seconds).toFixed(1)} с`;
   }
 
+  function telemetryFresh(data) {
+    return Array.isArray(data?.pwm) && data.pwm.length === 2
+      && data.pwm.every((value) => Number.isInteger(value));
+  }
+
+  function ownerAvailable(data) {
+    if (!data || data.owner_available === false) return false;
+    const blocker = data.release_blocker || data.apply_blocker;
+    if (!data.service_mode || data.service_mode === 'UNKNOWN' || data.service_mode === 'UNAVAILABLE'
+        || OWNER_DOWN.has(blocker)) return false;
+    return OWNER_MODES.has(data.service_mode);
+  }
+
   function releaseDisabledReason(data) {
     if (!data) return 'BRAKE_STATUS_UNAVAILABLE';
+    if (!ownerAvailable(data)) return data.release_blocker || data.apply_blocker || 'BRAKE_CONTROL_UNAVAILABLE';
     // Manual reposition must not ride a diagnostic GO banner. Server remains authoritative.
     if (data.service_mode === 'WEB_MANUAL' && data.test_phase) {
       return data.release_blocker || 'BRAKE_DIAGNOSTIC_ARMED';
     }
     if (data.release_blocker != null) return data.release_blocker;
+    if (!telemetryFresh(data)) return 'TELEMETRY_STALE';
     return null;
   }
 
@@ -209,7 +237,7 @@
     const clock = manual
       ? (data?.permit === 'BENCH_RELEASE'
         ? 'Дозвіл тримається, поки ця сторінка видима. Втрата сеансу затискає гальма.'
-        : 'Без вікна 15 с і без банера СТАРТ. Тяга ізольована.')
+        : 'Без вікна 15 с і без банера СТАРТ.')
       : (relLeft ? `RELEASE-вікно: ${relLeft}.`
         : (setupLeft ? `Сервісне вікно: ${setupLeft}.` : ''));
     const releaseLine = relWhy == null
@@ -223,14 +251,39 @@
       ? 'APPLY/STOP доступні незалежно від GO та готовності RELEASE.'
       : `APPLY недоступний: ${reason(appWhy)}`;
     blocker.textContent = [releaseLine, applyLine, clock].filter(Boolean).join(' ');
-    const linked = data != null;
+    const reached = serverReached;
+    const ownerUp = reached && ownerAvailable(data);
     modeLine.textContent = `Режим: ${modes[data?.service_mode] || modes.UNKNOWN}`;
-    linkLine.textContent = linked ? 'Зв’язок: є' : 'Зв’язок: немає';
-    linkLine.dataset.state = linked ? 'up' : 'down';
+    serverLine.textContent = reached ? 'Сервер: є' : 'Сервер: немає';
+    serverLine.dataset.state = reached ? 'up' : 'down';
+    ownerLine.textContent = !reached ? 'Owner: невідомо' : (ownerUp ? 'Owner: доступний' : 'Owner: недоступний');
+    ownerLine.dataset.state = ownerUp ? 'up' : (reached ? 'down' : 'unknown');
+    const pixhawkBlocker = data?.release_blocker || data?.apply_blocker;
+    const pixhawkText = !ownerUp ? 'Pixhawk: не підтверджено'
+      : (data?.pixhawk_available === true ? 'Pixhawk: доступний'
+        : (data?.pixhawk_available === false || PIXHAWK_DOWN.has(pixhawkBlocker)
+          ? 'Pixhawk: недоступний' : 'Pixhawk: не підтверджено'));
+    pixhawkLine.textContent = pixhawkText;
+    pixhawkLine.dataset.state = pixhawkText.endsWith('недоступний') ? 'down' : 'unknown';
+    const fresh = reached && telemetryFresh(data);
+    telemetryLine.textContent = !reached || !data ? 'Телеметрія: немає'
+      : (fresh ? 'Телеметрія: свіжа' : 'Телеметрія: застаріла або відсутня');
+    telemetryLine.dataset.state = fresh ? 'up' : 'down';
     const commandName = data?.command === 'APPLY' ? 'ЗАТИСНУТО'
       : data?.command === 'RELEASE' ? 'ВІДПУЩЕНО' : 'НЕВІДОМО';
     commandLine.textContent = `Команда гальм: ${commandName}`;
-    blockLine.textContent = linked
+    motionLine.textContent = !data || !Object.prototype.hasOwnProperty.call(data, 'movement_allowed')
+      ? 'Програмний дозвіл руху: не підтверджено'
+      : (data.movement_allowed === true
+        ? 'Програмний дозвіл руху: дозволено' : 'Програмний дозвіл руху: заборонено');
+    const readiness = data?.traction_readiness;
+    tractionLine.textContent = readiness && readiness.ready === false ? 'Програмне блокування тяги: активне'
+      : (data && data.movement_allowed === false ? 'Програмне блокування тяги: активне'
+        : (readiness && readiness.ready === true ? 'Програмне блокування тяги: зняте'
+          : 'Програмне блокування тяги: не підтверджено'));
+    isolationLine.textContent = data?.physical_drive_interlocked === true
+      ? 'Фізична ізоляція: підтверджена' : 'Фізична ізоляція: не підтверджена';
+    blockLine.textContent = data
       ? `Блокування: ${releaseLine} ${applyLine}`
       : 'Блокування: немає свіжого стану. RELEASE не надсилається.';
     // APPLY is never gated on release_blocker / GO; server gates stay authoritative.
@@ -252,17 +305,25 @@
     try {
       const reply = await hmiFetch('/api/pixhawk/brakes/status', {signal: abortSignal(1800)});
       lastHttp = String(reply.status);
-      if (!reply.ok) {
-        lastErr = `status ${reply.status}`;
+      serverReached = true;
+      let body = null;
+      try {
+        body = await reply.json();
+      } catch (_) {
+        body = null;
+      }
+      if (!reply.ok || !body || typeof body !== 'object') {
+        lastErr = reply.ok ? 'empty' : `status ${reply.status}`;
         paintDiag();
         render(null);
       } else {
         lastErr = '—';
         lastOkAt = new Date().toLocaleTimeString('uk-UA', {hour12: false});
         paintDiag();
-        render(await reply.json());
+        render(body);
       }
     } catch (err) {
+      serverReached = false;
       lastHttp = lastHttp === '—' ? 'ERR' : lastHttp;
       lastErr = (err && err.name) ? err.name : 'fetch';
       paintDiag();
@@ -288,6 +349,7 @@
   }
 
   function dropGrant() {
+    grantEpoch += 1;
     grant = null;
   }
   document.addEventListener('visibilitychange', () => {
@@ -297,6 +359,7 @@
   window.addEventListener('pagehide', dropGrant);
   window.addEventListener('offline', () => {
     dropGrant();
+    serverReached = false;
     lastHttp = 'ERR';
     lastErr = 'offline';
     paintDiag();
@@ -311,6 +374,7 @@
 
   async function send(action) {
     const order = ++sequence;
+    const epoch = grantEpoch;
     const label = action.toUpperCase();
     status.textContent = `${label} · очікуємо відповідь Owner`;
     let message = 'Приймання запиту не підтверджено.';
@@ -329,7 +393,7 @@
             ? 'Запит прийнято. Дозвіл тримається, поки сторінка видима. APPLY затискає одразу. Перевірте обидва механізми.'
             : 'Запит прийнято. До 15 с для WEB APPLY. Перевірте обидва механізми.';
           // KEEP only after this explicit 202. Reload and a restored link do not send RELEASE.
-          if (order === sequence && !document.hidden) {
+          if (order === sequence && epoch === grantEpoch && !document.hidden) {
             grant = body.request_id;
             void keep(grant);
           }
@@ -346,7 +410,7 @@
 
   // APPLY/STOP: immediate, never blocked by GO or a RELEASE confirm.
   apply?.addEventListener('click', async () => {
-    grant = null;
+    dropGrant();
     applying = true;
     render(current);
     await send('apply');
