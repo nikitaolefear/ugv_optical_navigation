@@ -31,3 +31,13 @@ failed, MainPID=0. Це історичні дані. Фізичні переду
 актуальний стан до будь-яких дій з обладнанням.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## 11:54 UTC — завершено nginx-preflight
+
+Підтверджений попередній checkpoint `fb4d411c59ed8ac30107bce9b29b3d702ad82a54`.
+Пакет Cursor збережено у `patches/hmi-nginx-bind`. [Перевірка і порядок](integration/NGINX-PREFLIGHT.md).
+12 SHA й 8 тестів PASS. NetworkManager керує DHCP, dhcpcd hook несумісний.
+Блокери — reservation, живий SAN .60, погоджена адаптація DHCP та допуск.
+О 11:53–11:54 UTC Owner і nginx failed, HMI auth і gateway active,
+відкритих дескрипторів обох ttyACM не виявлено. FC-знімок лишається історичним.
+Наступна офлайн-дія — фінальна резервна гілка та перевірка remote.

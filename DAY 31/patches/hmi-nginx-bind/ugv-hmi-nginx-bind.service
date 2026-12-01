@@ -1,0 +1,14 @@
+[Unit]
+Description=Render UGV HMI nginx bind from current wlan0 IPv4
+DefaultDependencies=no
+After=network-online.target
+Wants=network-online.target
+Before=nginx.service ugv-hmi-auth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/ugv/render_ugv_hmi_bind.py
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target nginx.service
