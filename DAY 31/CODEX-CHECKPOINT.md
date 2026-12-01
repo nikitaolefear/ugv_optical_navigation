@@ -129,3 +129,13 @@ INITIAL_MODE=0, поточний MANUAL/DISARMED. Джерело over-current н
 STOP latched від OWNER_START о 15:30:24, раніше за reboot FC.
 Owner працює і зберігає блокування. DataFlash MODE недоступний через
 поточний API. Докази в integration/HOLD-MODE-ROOT-CAUSE.md.
+
+## План після діагностики HOLD
+
+Проміжний SHA 506ac0aba8eceef3be8eee88a5cb13e03f0ef759. Підготовлено
+план локалізації USB/живлення, одиничного погодженого HOLD, 30+ хв
+спостереження, read-only експорту DataFlash і Lua в окреме вікно.
+Owner працює, живих змін немає. TLS заблоковано sudo; підписант CA
+та reservation не підтверджені. Блокери етапу Б чинні.
+
+КІНЕЦЬ ЗВІТУ CODEX.
