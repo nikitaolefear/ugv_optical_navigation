@@ -30,7 +30,10 @@ sudo install -D -o root -g root -m 0644 "$pkg/ugv-hmi-nginx-bind.service" /etc/s
 sudo install -D -o root -g root -m 0644 "$pkg/nginx-ugv-hmi-bind.conf" /etc/systemd/system/nginx.service.d/ugv-hmi-bind.conf
 sudo install -D -o root -g root -m 0644 "$pkg/zz-public-origin.conf" /etc/systemd/system/ugv-hmi-auth.service.d/zz-public-origin.conf
 sudo install -D -o root -g root -m 0644 "$pkg/auth-after-bind.conf" /etc/systemd/system/ugv-hmi-auth.service.d/auth-after-bind.conf
-sudo install -D -o root -g root -m 0644 "$pkg/ugv-hmi-bind-dhcpcd.sh" /lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind
+# Pi зараз використовує NetworkManager (не dhcpcd). Основний хук — NM dispatcher.
+sudo install -D -o root -g root -m 0755 "$pkg/ugv-hmi-bind-nm-dispatcher.sh" /etc/NetworkManager/dispatcher.d/99-ugv-hmi-bind
+# Опційно, лише якщо dhcpcd знову увімкнуть:
+# sudo install -D -o root -g root -m 0644 "$pkg/ugv-hmi-bind-dhcpcd.sh" /lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind
 sudo mkdir -p /etc/ugv-hmi
 sudo /usr/local/libexec/ugv/render_ugv_hmi_bind.py
 sudo systemctl daemon-reload
@@ -55,7 +58,7 @@ ss -lntn | grep ':443'
 1. `ugv-hmi-nginx-bind` відпрацьовує після `network-online`.
 2. Пише conf + `public-origin.env`.
 3. `nginx` і `ugv-hmi-auth` стартують лише після успішного bind (`Requires=`).
-4. При зміні DHCP wlan0 хук `99-ugv-hmi-bind` знову рендерить, reload nginx, try-restart auth.
+4. При зміні DHCP wlan0 NM-dispatcher `99-ugv-hmi-bind` знову рендерить, reload nginx, try-restart auth.
 
 Якщо SAN не покриває нову IP — bind падає, nginx/auth **не** піднімаються зі старою брехнею (fail closed).
 
@@ -67,6 +70,7 @@ sudo rm -f /etc/systemd/system/ugv-hmi-nginx-bind.service
 sudo rm -f /etc/systemd/system/nginx.service.d/ugv-hmi-bind.conf
 sudo rm -f /etc/systemd/system/ugv-hmi-auth.service.d/zz-public-origin.conf
 sudo rm -f /etc/systemd/system/ugv-hmi-auth.service.d/auth-after-bind.conf
+sudo rm -f /etc/NetworkManager/dispatcher.d/99-ugv-hmi-bind
 sudo rm -f /lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind
 sudo rm -f /usr/local/libexec/ugv/render_ugv_hmi_bind.py
 sudo cp -a -- "$backup/ugv-hmi.conf" /etc/nginx/conf.d/ugv-hmi.conf

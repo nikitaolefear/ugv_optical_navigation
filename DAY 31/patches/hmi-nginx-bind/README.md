@@ -31,9 +31,10 @@
 - `ugv-hmi-nginx-bind.service` (oneshot, `After=network-online`)
 - `nginx.service.d/ugv-hmi-bind.conf` → `Requires=` + `After=` bind
 - `ugv-hmi-auth.service.d/auth-after-bind.conf` → те саме + `zz-public-origin.conf`
-- dhcpcd hook `/lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind` на зміну wlan0 IP
+- **NetworkManager** dispatcher `/etc/NetworkManager/dispatcher.d/99-ugv-hmi-bind` (фактичний DHCP-клієнт на Pi: NM active, dhcpcd відсутній)
+- Опційний dhcpcd hook лише якщо dhcpcd повернуть
 
-При повторній зміні DHCP: хук перерендерює listen/origin; якщо TLS SAN не покриває нову IP — fail closed (nginx/auth не залишаються на застарілій брехні після невдалого Requires на наступному старті / хук повертає помилку).
+При повторній зміні DHCP: NM-dispatcher перерендерює listen/origin; якщо TLS SAN не покриває нову IP — fail closed. Reboot-шлях тримають systemd `Requires=` на nginx/auth (не залежить від DHCP-клієнта).
 
 ## Файли пакета
 
@@ -41,7 +42,8 @@
 - `ugv-hmi-nginx-bind.service` — oneshot перед nginx/auth
 - `nginx-ugv-hmi-bind.conf` / `auth-after-bind.conf` — lifecycle Requires
 - `zz-public-origin.conf` — auth читає `/etc/ugv-hmi/public-origin.env`
-- `ugv-hmi-bind-dhcpcd.sh` — хук на зміну wlan0
+- `ugv-hmi-bind-nm-dispatcher.sh` — основний хук (NetworkManager)
+- `ugv-hmi-bind-dhcpcd.sh` — запасний хук, якщо dhcpcd знову увімкнуть
 - `TLS-STATUS.md`, `DHCP-RUIJIE.md`
 - `test_render_ugv_hmi_bind.py` — офлайн, включно з повторною зміною DHCP IP
 - `INSTALL-ROLLBACK.md` — порядок Codex
