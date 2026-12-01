@@ -33,3 +33,32 @@ def start_keep(*, action, mode, state, hidden):
 
 def reload_sends_release():
     return False
+
+
+def reconnect_sends_release():
+    return False
+
+
+def session_loss_clears_keep():
+    return True
+
+
+BUTTON_LABELS = {
+    'apply': 'ЗАТИСНУТИ · APPLY',
+    'release': 'ВІДПУСТИТИ · RELEASE',
+}
+
+
+def link_label(*, http_ok, data):
+    if http_ok and isinstance(data, dict):
+        return 'Зв’язок: є'
+    return 'Зв’язок: немає'
+
+
+def command_label(command):
+    return {'APPLY': 'ЗАТИСНУТО', 'RELEASE': 'ВІДПУЩЕНО'}.get(command, 'НЕВІДОМО')
+
+
+# Sigma Tab A1035 Basic, the smallest screen in the A1035 line.
+TABLET_VIEWPORTS = ((1280, 800), (800, 1280))
+MIN_BUTTON_PX = 72

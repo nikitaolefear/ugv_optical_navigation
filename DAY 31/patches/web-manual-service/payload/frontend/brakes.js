@@ -41,7 +41,46 @@
     ].join('');
     document.head.appendChild(style);
   }
-  const JS_VER = 'day31-hmi-web-manual';
+  if (!document.getElementById('brake-manual-style')) {
+    const style = document.createElement('style');
+    style.id = 'brake-manual-style';
+    // Sigma Tab A1035 Basic is 1280×800 CSS px in landscape. Buttons stay full width.
+    style.textContent = [
+      '#brake-panel{box-sizing:border-box;width:100%;max-width:none;padding:0 .75rem 1rem}',
+      '#brake-panel *{box-sizing:border-box}',
+      '#brake-apply,#brake-release{display:block;width:100%;min-height:4.5rem;margin:0 0 .75rem;',
+      'font-size:1.5rem;font-weight:800;letter-spacing:.02em;border-radius:.4rem;border:3px solid #111}',
+      '#brake-apply{background:#7f1d1d;color:#fff}',
+      '#brake-release{background:#1e3a5f;color:#fff}',
+      '#brake-apply:disabled,#brake-release:disabled{opacity:.45}',
+      '#brake-mode-line,#brake-link-line,#brake-command-line,#brake-block-line{margin:.35rem 0;font-size:1.2rem;line-height:1.35}',
+      '#brake-link-line[data-state="down"]{color:#7f1d1d;font-weight:800}',
+      '#brake-link-line[data-state="up"]{color:#0f5132;font-weight:800}'
+    ].join('');
+    document.head.appendChild(style);
+  }
+  function line(id, before) {
+    let node = document.getElementById(id);
+    if (!node) {
+      node = document.createElement('p');
+      node.id = id;
+      panel.insertBefore(node, before || panel.firstChild);
+    }
+    return node;
+  }
+  const modeLine = line('brake-mode-line', apply);
+  const linkLine = line('brake-link-line', apply);
+  const commandLine = line('brake-command-line', apply);
+  const blockLine = line('brake-block-line', apply);
+  if (apply) {
+    apply.textContent = 'ЗАТИСНУТИ · APPLY';
+    apply.setAttribute('aria-label', 'Затиснути механічні гальма');
+  }
+  if (release) {
+    release.textContent = 'ВІДПУСТИТИ · RELEASE';
+    release.setAttribute('aria-label', 'Відпустити гальма для ручного переміщення. Тяга лишається ізольованою.');
+  }
+  const JS_VER = 'day31-hmi-a1035';
   const modes = { UNKNOWN: 'Невідомо', UNAVAILABLE: 'Недоступний', INACTIVE: 'Неактивний',
                   CH8: 'CH8', WEB_CH8: 'WEB із підтвердженням CH8', WEB: 'WEB без CH8',
                   WEB_MANUAL: 'WEB ручне переміщення' };
@@ -184,6 +223,16 @@
       ? 'APPLY/STOP доступні незалежно від GO та готовності RELEASE.'
       : `APPLY недоступний: ${reason(appWhy)}`;
     blocker.textContent = [releaseLine, applyLine, clock].filter(Boolean).join(' ');
+    const linked = data != null;
+    modeLine.textContent = `Режим: ${modes[data?.service_mode] || modes.UNKNOWN}`;
+    linkLine.textContent = linked ? 'Зв’язок: є' : 'Зв’язок: немає';
+    linkLine.dataset.state = linked ? 'up' : 'down';
+    const commandName = data?.command === 'APPLY' ? 'ЗАТИСНУТО'
+      : data?.command === 'RELEASE' ? 'ВІДПУЩЕНО' : 'НЕВІДОМО';
+    commandLine.textContent = `Команда гальм: ${commandName}`;
+    blockLine.textContent = linked
+      ? `Блокування: ${releaseLine} ${applyLine}`
+      : 'Блокування: немає свіжого стану. RELEASE не надсилається.';
     // APPLY is never gated on release_blocker / GO; server gates stay authoritative.
     if (apply) apply.disabled = applying || appWhy != null;
     if (release) release.disabled = applying || releasing || relWhy != null;
@@ -238,8 +287,26 @@
     if (grant === expected) window.setTimeout(() => keep(expected), 85);
   }
 
+  function dropGrant() {
+    grant = null;
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) grant = null;
+    if (document.hidden) dropGrant();
+  });
+  // Close, screen lock and tab discard. A later pageshow or online event must not RELEASE.
+  window.addEventListener('pagehide', dropGrant);
+  window.addEventListener('offline', () => {
+    dropGrant();
+    lastHttp = 'ERR';
+    lastErr = 'offline';
+    paintDiag();
+    render(null);
+  });
+  window.addEventListener('pageshow', () => {
+    // Reload and return from the lock screen only resume the status poll.
+  });
+  window.addEventListener('online', () => {
+    // Wi-Fi return does not send RELEASE. The next poll stays APPLY until a new tap.
   });
 
   async function send(action) {
