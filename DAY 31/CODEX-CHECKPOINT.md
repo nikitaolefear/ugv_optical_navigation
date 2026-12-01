@@ -173,3 +173,17 @@ CA, перевірки nginx/NM без Owner restart та rollback.
 reservation і підписант та окреме погодження.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## 16:53 UTC — фінальне завершення DAY 31
+
+Попередній SHA bbef057e221ec14bd97825ba28164a968eca4468.
+Owner active PID 11354, єдиний власник ttyACM1, ttyACM0 вільний.
+Pixhawk MANUAL/DISARMED, heartbeat 0.757 с, FC uptime 4400656 мс.
+PWM 999/999, STOP latched, inhibit чинний, RELEASE blocked,
+movement=false, TX=false/sent=0. Nginx failed. Оператор залишає USB-живлення
+FC. Дозволи на HOLD і стабілізаційний прогін завершені.
+[Фінальний звіт](CODEX-FINAL-REPORT.md), [DAY 32](CODEX-DAY32-HANDOVER.md).
+Фінальний SHA — коміт цього checkpoint, спільний для основної та фінальної
+backup-гілки. Lunch backup лишається окремим.
+
+КІНЕЦЬ ФІНАЛЬНОГО ЗВІТУ CODEX | DAY 31.
