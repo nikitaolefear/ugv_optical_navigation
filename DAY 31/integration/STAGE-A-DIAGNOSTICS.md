@@ -86,3 +86,20 @@ wlan0-only HTTPS. Відкат на .59 потребує доступності 
 відновлення nginx. Конфігурація nginx не змінювалась.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## Передумови після обіду — 15:24 UTC
+
+Оператор повторно підтвердив ізоляцію C/D, фіксацію, фізичний APPLY лівого
+й правого гальма, доступність STOP та живлення Pi/FC. Дозвіл на recovery
+отримано. 1 грудня 2026 о 15:24:03.669 UTC свіжий HEARTBEAT Pixhawk 1/1
+через if02 підтвердив HOLD (4), DISARMED (base_mode=1). О 15:24:03.668
+SERVO5/6 передали 999/999 як команду. О 15:24:03.699 отримано
+UGVB_APPLY_ONLY=1 та UGVB_SERVICE=0. Канал закрито о 15:24:03.700,
+обидва ttyACM вільні. Надіслано лише два запити читання параметрів.
+
+Pi boot ID 1ac72003-e75a-413b-8dfe-065d6ddb1abd. Owner failed, MainPID=0.
+Inhibit root:root 0444, каталог root:root 0755. SHA базового drop-in
+874de44cfc74d419e9fe0aee6d073d202118a6e9d61e2375213a620d4d3e751a.
+Усі шість SHA recovery збіглися. Read-only перевірка підтвердила, що
+запускача за цільовим шляхом немає. `sudo -n /usr/bin/true` повернув
+`a password is required`. Backup та install не починались.

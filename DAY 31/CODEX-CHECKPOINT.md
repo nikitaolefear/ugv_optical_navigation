@@ -64,3 +64,17 @@ HOLD/DISARMED/APPLY-only. За зміни стану припинити підг
 reservation і рішення для NetworkManager.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## 15:24 UTC — передумови етапу А після обіду
+
+База та обідня backup-гілка: `93b86675e53f8a77ac59c75d7b745ec2895a8bac`.
+Оператор дав дозвіл на recovery після свіжої діагностики.
+HOLD/DISARMED, APPLY_ONLY=1, SERVICE=0, 999/999 підтверджено о 15:24:03
+UTC. Owner failed, inhibit довірений, boot ID і SHA чинного drop-in
+збіглися. Усі шість SHA recovery PASS. Serial звільнено, змін Pi/FC немає.
+Блокер запису — штатний sudo потребує автентифікації. Наступна дія після
+штатного доступу: знову підтвердити актуальні передумови, зберегти і
+звірити backup, встановити лише recovery та перевірити Owner за
+`check_hold_only.py`. Етап Б і nginx поза допуском.
+
+КІНЕЦЬ ЗВІТУ CODEX.
