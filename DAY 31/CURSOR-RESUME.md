@@ -3,20 +3,18 @@
 | Поле | Значення |
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
-| Гілка | `feature/ugv-day31-web-manual-service` |
-| Документ | `CURSOR-HOLD-MODE-REVIEW.md` |
-| Codex | `9c4525d` — reboot→INITIAL_MODE=0; USB over-current кореляція OPEN |
-| Nginx | `47160a8` не чіпати |
-
-## Стан
-
-Механізм MANUAL після А: **FC reboot**, не Owner. STOP був до reboot. Сукупний А / Б **BLOCKED** до стійкого HOLD після фізичної стабілізації USB/ЖК.
+| Документи | `integration/USB-POWER-DIAGNOSTICS.md`, `POST-HARDWARE-RECOVERY.md` |
+| Recorder | `integration/hold_stability_recorder.py` |
+| Secure logs | `Documents\UGV-Day31-secure-20261201\usb-power-pre-inspection\` |
+| Nginx | `47160a8` + `NGINX-TLS-OPERATOR.md` |
 
 ## Далі
 
-1. Локалізація USB/живлення (одна зміна).  
-2. Один HOLD за допуском.  
-3. ≥30 хв stability (`CURSOR-DAY31-HOLD-STABILITY-ACCEPTANCE.md`).  
-4. Потім окремо Б / nginx.
+1. Дочекатися результату фізичного огляду оператора.  
+2. За `POST-HARDWARE-RECOVERY.md` (без авто-HOLD).  
+3. За допуском: один HOLD → recorder ≥30 хв на Windows.  
+4. Окремо TLS/nginx.
+
+При втраті SSH — не повторювати live-операції автоматично.
 
 КІНЕЦЬ RESUME

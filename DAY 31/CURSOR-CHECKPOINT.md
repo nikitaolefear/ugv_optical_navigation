@@ -1,27 +1,26 @@
 ﻿# CURSOR | DAY 31 — CHECKPOINT
 
-**Дата:** 2026-12-01 (HOLD→MANUAL + рев’ю Codex root cause)  
+**Дата:** 2026-12-01 (USB/POWER pre-inspection capture + recovery prep)  
 **WD:** `C:\Users\user\UGV-Day30\wt`  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**Tip:** звірити `git rev-parse HEAD` з origin  
-**Codex:** `9c4525d` — `HOLD-MODE-ROOT-CAUSE.md`  
-**Nginx пакет:** `47160a8` (без змін)
+**Tip:** звірити `git rev-parse HEAD`  
+**Codex tip (база брифів):** `9c4525d` — гілку Codex не змінювали  
+**Nginx пакет:** `47160a8`
 
-## Завершено
+## Завершено зараз
 
-- `CURSOR-HOLD-MODE-REVIEW.md` — шляхи режиму, STOP, ELRS, варіанти фіксу
-- Незалежне рев’ю Codex: механізм **ACCEPT** (FC reboot → `INITIAL_MODE=0` → MANUAL)
-- USB over-current як точна першопричина reboot: **OPEN**
-- Stability acceptance 30 хв готовий
-- Сукупний етап А для Б: **BLOCKED**
-- Код не змінювався
+- Read-only USB/POWER знімок Pi @ 16:37:33Z → Windows secure + MANIFEST
+- `integration/USB-POWER-DIAGNOSTICS.md`
+- `hold_stability_recorder.py` READY (offline tests + 1 smoke sample; довгий тест НЕ запущено)
+- `POST-HARDWARE-RECOVERY.md`, `NGINX-TLS-OPERATOR.md`
+- Owner лишився PID 11354; другий serial не відкривався
 
-## Наступна дія
+## Стан FC
 
-Оператор/Codex: варіант E (USB/кабель/ЖК, одна зміна) → один HOLD → ≥30 хв observe.
+MANUAL/DISARMED; STOP latched; захисти на місці. Апаратний огляд оператора — наступний.
 
 ## Pi
 
-Змін з Cursor немає.
+Лише read-only SSH знімок; служби/режим/params не змінювались. Тимчасові `/tmp` на Pi видалені після scp.
 
 КІНЕЦЬ CHECKPOINT
