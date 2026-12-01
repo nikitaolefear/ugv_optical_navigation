@@ -11,9 +11,11 @@
 - Рев’ю фінальної збірки `5f5c2f4`: `CURSOR-DAY31-REVIEW-5f5c2f4.md`
 - Рев’ю recovery `db6496d`: `CURSOR-DAY31-REVIEW-db6496d.md`
 - Рев’ю recovery `f136b49`: `CURSOR-DAY31-REVIEW-f136b49.md`
+- Рев’ю фінальної збірки `39075bad`: `CURSOR-DAY31-REVIEW-39075bad.md`
 - Патч і HMI: `patches/web-manual-service/`
 - Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`
 - Картка оператора: `OPERATOR-ACCEPTANCE-CHECKLIST.md`
 - Етапи А–Г встановлення: `INSTALL-ACCEPTANCE-GATES.md`
+- Codex preflight А/Б: `integration/PRACTICAL-START.md` (у гілці Codex / зібраному bundle)
 - Встановлення і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`
 - Запис довгого RELEASE: `web_manual_record.py`
