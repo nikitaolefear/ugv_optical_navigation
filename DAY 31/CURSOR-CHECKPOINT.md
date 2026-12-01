@@ -1,26 +1,26 @@
-﻿# CURSOR | DAY 31 — CHECKPOINT
+﻿# CURSOR | DAY 31 — CHECKPOINT (фінал дня)
 
-**Дата:** 2026-12-01 (USB/POWER pre-inspection capture + recovery prep)  
+**Дата:** 2026-12-01 EOD  
 **WD:** `C:\Users\user\UGV-Day30\wt`  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**Tip:** звірити `git rev-parse HEAD`  
-**Codex tip (база брифів):** `9c4525d` — гілку Codex не змінювали  
-**Nginx пакет:** `47160a8`
+**Backup:** `backup/ugv-day31-20261201-cursor`  
+**Tip:** звірити `git rev-parse HEAD` з origin feature і backup  
+**Продовження:** 2026-12-02 · `CURSOR-DAY32-HANDOVER.md`
 
-## Завершено зараз
+## Стан
 
-- Read-only USB/POWER знімок Pi @ 16:37:33Z → Windows secure + MANIFEST
-- `integration/USB-POWER-DIAGNOSTICS.md`
-- `hold_stability_recorder.py` READY (offline tests + 1 smoke sample; довгий тест НЕ запущено)
-- `POST-HARDWARE-RECOVERY.md`, `NGINX-TLS-OPERATOR.md`
-- Owner лишився PID 11354; другий serial не відкривався
+- DAY 31 Cursor: фінальний звіт і handover готові.  
+- Nginx/NM пакет: `47160a8` READY (install BLOCKED).  
+- Етап А: історичний 15:30 PASS; **сукупний BLOCKED** (FC reboot → MANUAL; USB over-current джерело OPEN).  
+- Recorder READY; довгий тест не запускався.  
+- Відкрито без PASS: INITIAL_MODE=4; інвалідація RELEASE/lease; no auto traction/mission.
 
-## Стан FC
+## Secure
 
-MANUAL/DISARMED; STOP latched; захисти на місці. Апаратний огляд оператора — наступний.
+`C:\Users\user\Documents\UGV-Day31-secure-20261201\`
 
 ## Pi
 
-Лише read-only SSH знімок; служби/режим/params не змінювались. Тимчасові `/tmp` на Pi видалені після scp.
+Без змін у фінальному блоці (read-only day end).
 
 КІНЕЦЬ CHECKPOINT
