@@ -147,3 +147,11 @@ FC MANUAL/DISARMED, FC uptime 3388676 мс, APPLY PWM 999/999, Pi throttled=0x0.
 Збережено USB enumeration і часові мітки reboot та over-current.
 FC rail telemetry недоступна. Далі — офлайн recorder та процедура
 після огляду. У разі розриву SSH live-діагностику не повторювати.
+
+## Recorder офлайн
+
+Попередній доказовий SHA 255141f4163fb7559fef92f5dad292d1bc69d37d.
+Додано integration/record_hold_stability.py та 4 офлайн-тести PASS.
+Результат пишеться на комп'ютері спостерігача. На Pi лише короткі
+read-only probes через SSH, запису на Pi і serial немає. Повний тест
+не запускали. Наступна дія — процедури після огляду та TLS.
