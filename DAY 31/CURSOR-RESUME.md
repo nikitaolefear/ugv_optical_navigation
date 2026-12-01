@@ -4,20 +4,19 @@
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day31-web-manual-service` |
-| Ключовий документ | `CURSOR-HOLD-MODE-REVIEW.md` |
-| Codex | `9ef4d65` — Manual blocker; Stage B BLOCKED |
-| Nginx пакет | `47160a8` (не чіпати) |
+| Документ | `CURSOR-HOLD-MODE-REVIEW.md` |
+| Codex | `9c4525d` — reboot→INITIAL_MODE=0; USB over-current кореляція OPEN |
+| Nginx | `47160a8` не чіпати |
 
 ## Стан
 
-- Історичний А 15:30 PASS; **актуальний сукупний А BLOCKED** (MANUAL 15:59).
-- Провідна гіпотеза: FC `MODE_CH=8` + усі MODE=Manual + RC/ELRS край (потрібен live param proof).
-- Owner/recovery не пише Manual. STOP latch незалежний. Патч коду не готувати без доказу.
+Механізм MANUAL після А: **FC reboot**, не Owner. STOP був до reboot. Сукупний А / Б **BLOCKED** до стійкого HOLD після фізичної стабілізації USB/ЖК.
 
 ## Далі
 
-1. Codex read-only params mode/FS + телеметрія (не дублювати з Cursor).
-2. Варіант A (params) за допуском → optional one-shot HOLD → 30 хв stability.
-3. Лише потім Б / nginx за окремими допусками.
+1. Локалізація USB/живлення (одна зміна).  
+2. Один HOLD за допуском.  
+3. ≥30 хв stability (`CURSOR-DAY31-HOLD-STABILITY-ACCEPTANCE.md`).  
+4. Потім окремо Б / nginx.
 
 КІНЕЦЬ RESUME
