@@ -80,3 +80,40 @@ PID Owner до і після, зберегти його стабільним.
    лише за валідного backup-конфігу і наявної адреси. Owner не чіпати.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## Підготовка операції TLS · без live-змін
+
+1. Після окремого допуску й штатного sudo прочитати **публічний** живий
+   сертифікат: `openssl x509 -in /etc/ugv-hmi/tls/server.crt -noout
+   -ext subjectAltName -issuer -dates -fingerprint -sha256`. Звірити
+   з чинним публічним UGV Local CA, перевірити IP і DHCP reservation .60.
+2. Якщо потрібен новий leaf, у погодженій захищеній теці поза
+   Git, із обмеженими правами, створити ключ сервера та CSR. Передати
+   підписанту лише CSR. Чинний CA підписує в захищеному середовищі з
+   явно заданим IP SAN .60 і повертає підписаний сертифікат. CA private
+   key лишається у підписанта.
+
+   ```sh
+   umask 077
+   openssl req -new -newkey rsa:2048 -noenc -keyout server.key -out server.csr \
+     -subj '/CN=192.168.110.60' -addext 'subjectAltName=IP:192.168.110.60'
+   openssl req -in server.csr -noout -verify
+   openssl verify -purpose sslserver -verify_ip 192.168.110.60 -CAfile ugv-ca.crt server.crt
+   openssl x509 -in server.crt -noout -checkip 192.168.110.60
+   ```
+
+   Додатково звірити строк дії, fingerprint і SHA256 лише публічних
+   ключів із leaf та серверного ключа (`openssl pkey -pubout` в
+   конвеєрі до SHA256). Пакет і Git не містять приватних ключів.
+3. У погоджене вікно зберегти одну rollback-копію цільових файлів,
+   прав і стану unit. Звірити SHA пакетів. Поставити leaf і ключ із
+   обмеженими правами, потім renderer і NM dispatcher за інструкцією
+   Cursor `47160a8`. Перевірити HTTPS лише на wlan0, CA-довіру
+   планшета, nginx -t і незмінний PID Owner. При невідповідності
+   повернути TLS/origin/nginx/dispatcher і стан unit з backup,
+   відновити лише валідний listener. Owner не перезапускати.
+
+CSR, TLS і nginx не змінювались. Підписант, живий SAN і reservation
+залишаються непідтвердженими до окремого допуску.
+
+КІНЕЦЬ ЗВІТУ CODEX.
