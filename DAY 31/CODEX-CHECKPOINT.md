@@ -120,3 +120,12 @@ Owner не зупиняли. Поточний Owner не має read-only Lua AP
 Немає нових приватних або великих файлів чи rollback-копій на Pi.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## 16:05 UTC — причина повернення MANUAL
+
+USB over-current 15:40:10, USB disconnect, Pixhawk6C-BL і повторна
+поява application FC 15:40:17. FC boot counter узгоджується з reboot;
+INITIAL_MODE=0, поточний MANUAL/DISARMED. Джерело over-current невідоме.
+STOP latched від OWNER_START о 15:30:24, раніше за reboot FC.
+Owner працює і зберігає блокування. DataFlash MODE недоступний через
+поточний API. Докази в integration/HOLD-MODE-ROOT-CAUSE.md.
