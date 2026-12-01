@@ -1,54 +1,55 @@
 # CURSOR | DAY 31
 
 **Дата:** 2026-12-01  
-**Тема:** незалежний контроль практичного етапу А  
+**Тема:** відновлення доступності WEB HMI (nginx bind)  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**Codex tip:** `c2a81f7` (документація поверх `39075bad`)  
-**Деталі бази:** `CURSOR-DAY31-STAGE-A-BASELINE.md`  
-**Pi:** без змін з боку Cursor (лише read-only).
+**Пакет:** `DAY 31/patches/hmi-nginx-bind/`  
+**Pi:** без змін з боку Cursor (лише read-only діагностика).
 
-## Коротко
+## 1. Обране рішення та обґрунтування
 
-- Інтегрований код між `39075bad` і `c2a81f7` **незмінний** (лише docs).  
-- HMI `https://192.168.110.60/` **зараз недоступний**: nginx failed на bind `192.168.110.59:443`.  
-- Owner **failed** на застарілому boot id — очікувана база для recovery А.  
-- Незалежне приймання Owner-етапу А — READY за критеріями `check_hold_only`.  
-- Незалежне HMI-приймання на опублікованій URL — BLOCKED до виправлення nginx.
+**DHCP reservation** на роутері для MAC `wlan0` у `192.168.110.0/24` **плюс** рендерер, який прив’язує HTTPS лише до поточної IPv4 **wlan0** і синхронно оновлює `UGV_HMI_PUBLIC_ORIGIN`.
 
-## 1. Чи залишився інтегрований код незмінним
+Відхилено: голу заміну `.59`→`.60`; `listen` на всіх інтерфейсах; канонічний доступ лише через `raspberrypi.local` без стабільного IP.  
+Збережено: HTTPS, auth/RBAC/API protection, loopback Gunicorn, відсутність HMI на WireGuard `10.0.0.3`.
 
-Так. Diff `39075bad..c2a81f7`: лише `PRACTICAL-START.md` + перенесені acceptance docs. Recovery, bundle, patches, PREFLIGHT sums — SAME.
+## 2. Змінені файли (підготовка в репозиторії)
 
-## 2. Поточний стан HMI
+- `DAY 31/patches/hmi-nginx-bind/render_ugv_hmi_bind.py`
+- `DAY 31/patches/hmi-nginx-bind/test_render_ugv_hmi_bind.py`
+- `DAY 31/patches/hmi-nginx-bind/ugv-hmi-nginx-bind.service`
+- `DAY 31/patches/hmi-nginx-bind/zz-public-origin.conf`
+- `DAY 31/patches/hmi-nginx-bind/ugv-hmi-bind-dhcpcd.sh`
+- `DAY 31/patches/hmi-nginx-bind/INSTALL-ROLLBACK.md`
+- `DAY 31/patches/hmi-nginx-bind/README.md`
+- `DAY 31/patches/hmi-nginx-bind/IP59-DEPENDENCY-SCAN.md`
+- `DAY 31/patches/hmi-nginx-bind/SHA256SUMS`
+- `DAY 31/HMI-POST-RESTORE-ACCEPTANCE.md`
 
-| Елемент | Стан |
+Живі файли на Pi **не** змінювались.
+
+## 3. Результати тестів
+
+`python -m unittest test_render_ugv_hmi_bind.py` — **7 OK**, зокрема сценарій повторної зміни DHCP `.59`→`.60`, відмову wg0/`10.0.0.3`, fail closed без SAN.
+
+## 4. Мережеві обмеження після виправлення
+
+443 лише на wlan0 LAN IP; backend `127.0.0.1:8083`; без `0.0.0.0`/wg0; Owner не експонується.
+
+## 5. Встановлення та відкат
+
+Див. `patches/hmi-nginx-bind/INSTALL-ROLLBACK.md`. Codex only. Перед стартом — TLS SAN для поточної IP.
+
+## 6. READY/BLOCKED
+
+| Предмет | Статус |
 |---|---|
-| URL `https://192.168.110.60/` | Недоступний (443 closed) |
-| nginx | failed: bind `192.168.110.59:443` |
-| ugv-hmi-auth | active `127.0.0.1:8083` (без зовнішнього HTTPS) |
-| Owner `ugv-hmi` | failed, boot id mismatch |
-| Відображення Owner-down на планшеті | Не знято — фронт відсутній |
+| Підготовка пакета / офлайн-тести | **READY** |
+| Встановлення на Pi | **BLOCKED** до Codex + TLS SAN + DHCP reservation |
+| Повне HMI-приймання | Після install і Owner А: `HMI-POST-RESTORE-ACCEPTANCE.md` |
 
-Команд керування не надсилалось.
+## 7. GitHub
 
-## 3. Готовність незалежного приймання етапу А
-
-READY для оцінки відновлення Owner за `check_hold_only` / cmdline / inhibit після виконання Codex.  
-BLOCKED для порівняння планшетного HMI до ремонту nginx на актуальну IP.
-
-## 4. Критичні блокери
-
-1. nginx → стара IP `.59` (блокер HMI URL).  
-2. Owner down на старому UUID (усуває етап А).  
-
-## 5. GitHub SHA
-
-Cursor tip після збереження цього пакета — наступний коміт на `feature/ugv-day31-web-manual-service`.  
-Перевірений Codex: `c2a81f7fa9a179ee7e74330d8c3eecf43acb3eec`.  
-Схвалений код: `39075badf294bf0a9a232ee3a36bbdd5eb5ae228`.
-
-## 6. Pi
-
-Без install/restart/параметрів Pixhawk/RELEASE/ARM/тяги/serial. Codex лишається виконавцем етапу А.
+Гілка `feature/ugv-day31-web-manual-service` (tip — коміт зі збереженням цього пакета).
 
 КІНЕЦЬ ЗВІТУ CURSOR
