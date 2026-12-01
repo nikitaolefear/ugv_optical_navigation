@@ -58,3 +58,31 @@ DISARMED, APPLY-only і відсутність сторонніх власник
 параметрів. Recovery потребує іншого допуску після підтвердження HOLD.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## Результат дозволеного переходу — PASS
+
+Оператор повторно підтвердив усі шість фізичних умов і дозволив один
+перехід MANUAL → HOLD. Використано виключний USB if02 (/dev/ttyACM1),
+джерело MAVLink 1/1. Owner був failed, MainPID=0. Обидва інтерфейси були
+вільні перед відкриттям, а if00 лишався вільним під час сеансу.
+
+| Подія | 1 грудня 2026, UTC | Результат |
+| --- | --- | --- |
+| Попередній HEARTBEAT і PWM | 11:42:29.556 | MANUAL (0), DISARMED (base_mode=65), 999/999 |
+| Попередній PARAM_VALUE | 11:42:29.602 | UGVB_APPLY_ONLY=1, UGVB_SERVICE=0 |
+| Штатний SET_MODE HOLD | 11:42:29.622 | Один виклик, без повтору |
+| Повторний PARAM_VALUE після heartbeat HOLD | 11:42:29.703 | UGVB_APPLY_ONLY=1, UGVB_SERVICE=0 |
+| Заключний HEARTBEAT і PWM | 11:42:30.504 | HOLD (4), DISARMED (base_mode=1), 999/999 |
+| Закриття каналу | 11:42:30.505 | Обидва serial-інтерфейси вільні |
+
+Режим HOLD підтверджено зворотним heartbeat. 999/999 — телеметрія команди
+APPLY. Пакет recovery READY до окремого дозволу оператора. Перед його
+запуском повторно перевірити актуальні передумови, backup і SHA. Owner
+не запускався. Параметри FC, ARM, RELEASE і тяга залишилися поза операцією.
+
+Ознайомлено з [встановленням і відкатом nginx Cursor](https://github.com/nikitaolefear/ugv_optical_navigation/blob/6aeb0a2113346ff70952c046f950ba025744bbb4/DAY%2031/patches/hmi-nginx-bind/INSTALL-ROLLBACK.md).
+Окреме вікно потребує перевірки резервування DHCP, IP SAN, backup і
+wlan0-only HTTPS. Відкат на .59 потребує доступності цієї адреси для
+відновлення nginx. Конфігурація nginx не змінювалась.
+
+КІНЕЦЬ ЗВІТУ CODEX.
