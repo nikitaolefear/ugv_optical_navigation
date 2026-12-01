@@ -7,6 +7,7 @@
 - Архітектура: `ARCHITECTURE.md`
 - Спільний контракт з Codex: `SHARED-MODE-CONTRACT.md`
 - Звіт: `CURSOR-DAY31-REPORT.md`
+- Рев’ю збірки `a9427b9`: `CURSOR-DAY31-REVIEW-a9427b9.md`
 - Патч і HMI: `patches/web-manual-service/`
 - Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`
 - Встановлення і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`
