@@ -9,7 +9,9 @@
 | Робоча директорія | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day31-web-manual-service` |
 | Backup branch | `backup/ugv-day31-20261201-cursor-lunch` |
-| Останній tip | `ed47e4ab1c6b6650db318fc61e8164ceb79212f5` | `ed47e4ab1c6b6650db318fc61e8164ceb79212f5`
+| Останній tip | `git rev-parse HEAD` — має дорівнювати `origin/feature/ugv-day31-web-manual-service` і `origin/backup/ugv-day31-20261201-cursor-lunch` |
+
+Lunch packaging tip перед цим resume-fix: `e8cf836b1f761e5f2abc20f3a31f4e9ff265d532` (або новіший tip після цього коміту — завжди звіряти remote).
 
 ## Безпечна перевірка Git
 
@@ -20,10 +22,11 @@ git status -sb
 git fetch origin
 git rev-parse HEAD
 git rev-parse origin/feature/ugv-day31-web-manual-service
+git rev-parse origin/backup/ugv-day31-20261201-cursor-lunch
 git log -5 --oneline
 ```
 
-Очікування: гілка `feature/ugv-day31-web-manual-service`, без розбіжності з origin (або лише ваші нові коміти).  
+Очікування: гілка `feature/ugv-day31-web-manual-service`, sync з origin.  
 **Не** робити `reset --hard`, `clean`, force checkout. Untracked у `DAY 30/_tmp*` не чіпати.
 
 ## Завершено (Cursor)
@@ -33,7 +36,7 @@ git log -5 --oneline
 - Приймальні gates / operator checklist / after-lunch card
 - Stage A HMI baseline (nginx down на `.59`)
 - Пакет `hmi-nginx-bind` (NM dispatcher, Requires, TLS/DHCP docs) — підготовка READY
-- Checkpoint / цей RESUME / backup branch
+- Checkpoint / RESUME / backup branch
 
 ## Залишилось (після обіду)
 
@@ -57,9 +60,7 @@ git log -5 --oneline
 
 ## З якого завдання продовжити
 
-**Наступна конкретна дія оператора:** DHCP reservation на Ruijie (`DHCP-RUIJIE.md`), паралельно забезпечити Codex CA key для TLS.  
-**Наступна дія Cursor після повернення:** незалежний контроль результатів Codex (recovery/nginx), без повторного аудиту пакета bind, якщо SHA пакета не змінився.
+**Оператор:** DHCP reservation на Ruijie (`DHCP-RUIJIE.md`), паралельно CA key для TLS.  
+**Cursor після повернення:** незалежний контроль результатів Codex; не повторювати аудит bind, якщо пакет не змінився.
 
 КІНЕЦЬ RESUME
-
-
