@@ -26,11 +26,12 @@ sudo sha256sum /etc/ugv-hmi/tls/server.crt | tee "$backup/live-server.crt.sha256
 sudo openssl x509 -in /etc/ugv-hmi/tls/server.crt -noout -ext subjectAltName | tee "$backup/live-san.txt"
 sudo sha256sum -c "$pkg/SHA256SUMS"
 sudo install -D -o root -g root -m 0755 "$pkg/render_ugv_hmi_bind.py" /usr/local/libexec/ugv/render_ugv_hmi_bind.py
+sudo install -D -o root -g root -m 0755 "$pkg/nm_bind_event.py" /usr/local/libexec/ugv/nm_bind_event.py
 sudo install -D -o root -g root -m 0644 "$pkg/ugv-hmi-nginx-bind.service" /etc/systemd/system/ugv-hmi-nginx-bind.service
 sudo install -D -o root -g root -m 0644 "$pkg/nginx-ugv-hmi-bind.conf" /etc/systemd/system/nginx.service.d/ugv-hmi-bind.conf
 sudo install -D -o root -g root -m 0644 "$pkg/zz-public-origin.conf" /etc/systemd/system/ugv-hmi-auth.service.d/zz-public-origin.conf
 sudo install -D -o root -g root -m 0644 "$pkg/auth-after-bind.conf" /etc/systemd/system/ugv-hmi-auth.service.d/auth-after-bind.conf
-# Pi зараз використовує NetworkManager (не dhcpcd). Основний хук — NM dispatcher.
+# Pi використовує NetworkManager (не dhcpcd). Основний хук — NM dispatcher + flock.
 sudo install -D -o root -g root -m 0755 "$pkg/ugv-hmi-bind-nm-dispatcher.sh" /etc/NetworkManager/dispatcher.d/99-ugv-hmi-bind
 # Опційно, лише якщо dhcpcd знову увімкнуть:
 # sudo install -D -o root -g root -m 0644 "$pkg/ugv-hmi-bind-dhcpcd.sh" /lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind
@@ -73,6 +74,8 @@ sudo rm -f /etc/systemd/system/ugv-hmi-auth.service.d/auth-after-bind.conf
 sudo rm -f /etc/NetworkManager/dispatcher.d/99-ugv-hmi-bind
 sudo rm -f /lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind
 sudo rm -f /usr/local/libexec/ugv/render_ugv_hmi_bind.py
+sudo rm -f /usr/local/libexec/ugv/nm_bind_event.py
+sudo rm -f /run/ugv-hmi-bind.lock
 sudo cp -a -- "$backup/ugv-hmi.conf" /etc/nginx/conf.d/ugv-hmi.conf
 sudo systemctl daemon-reload
 sudo systemctl restart ugv-hmi-auth.service
