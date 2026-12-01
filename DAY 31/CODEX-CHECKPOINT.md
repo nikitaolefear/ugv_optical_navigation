@@ -78,3 +78,18 @@ UTC. Owner failed, inhibit довірений, boot ID і SHA чинного dro
 `check_hold_only.py`. Етап Б і nginx поза допуском.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## 15:30 UTC — етап А, технічний PASS
+
+Попередній SHA 0200ad5b99cd03e7eed20fc328c69905a06f0c3f.
+Встановлено тільки HOLD-only launcher і drop-in. Owner active, PID 11354,
+одноосібно володіє ttyACM1, ttyACM0 вільний. Verifier ready=true.
+Свіжий Owner heartbeat HOLD/DISARMED, STOP latched, RELEASE заблоковано,
+movement_allowed=false, ExternalNav TX off/sent=0, inhibit чинний.
+FC APPLY_ONLY=1 і SERVICE=0 отримано виключним readback перед запуском.
+Backup /var/backups/ugv-hold-only.g9WVYk перевірено за SHA.
+[Повний протокол](integration/STAGE-A-DIAGNOSTICS.md).
+Залишкова контрольна точка — підтвердження оператором фізичного APPLY
+лівого та правого після технічного PASS. Етап Б і nginx поза дозволом.
+
+КІНЕЦЬ ЗВІТУ CODEX.

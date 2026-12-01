@@ -103,3 +103,49 @@ Inhibit root:root 0444, каталог root:root 0755. SHA базового drop
 Усі шість SHA recovery збіглися. Read-only перевірка підтвердила, що
 запускача за цільовим шляхом немає. `sudo -n /usr/bin/true` повернув
 `a password is required`. Backup та install не починались.
+
+## Recovery встановлено · 15:30 UTC
+
+Після штатної автентифікації sudo повторний виключний знімок до запуску
+Owner, закритий о 15:30:23.254 UTC, підтвердив HOLD (4), DISARMED
+(base_mode=1), APPLY_ONLY=1, SERVICE=0, PWM 999/999 і вільні ttyACM.
+Звірено boot ID, inhibit, базовий drop-in та всі SHA256 recovery.
+Backup /var/backups/ugv-hold-only.g9WVYk містить оригінальний drop-in
+зі SHA256 874de44cfc74d419e9fe0aee6d073d202118a6e9d61e2375213a620d4d3e751a.
+Запускача за цільовим шляхом раніше не було. Встановлено два схвалені
+файли, звірено байти, запущено лише Owner. Відкат не знадобився.
+
+Перші дві проби в інтервалі запуску отримали connection refused та
+timeout. Після готовності Owner verifier повернув:
+
+```json
+{
+  "ready": true,
+  "checks": {
+    "heartbeat_fresh": true,
+    "hold_disarmed": true,
+    "fc_apply_only": true,
+    "pwm_apply_command": true,
+    "release_blocked": true,
+    "movement_blocked": true,
+    "externalnav_tx_off": true,
+    "no_active_release": true,
+    "owner_active": true,
+    "fixed_current_boot_profile": true,
+    "inhibit_present": true
+  },
+  "operator_apply_only_readback": 1
+}
+```
+
+Owner active, PID 11354 — єдиний власник ttyACM1. ttyACM0 вільний.
+15:30:47.746 UTC Owner: heartbeat age 0.580 с, HOLD/DISARMED, свіжий
+командний PWM 999/999, STOP latched, RESET недоступний,
+BRAKE_SERVICE_REQUIRED, movement_allowed=false, tx_enabled=false, sent=0.
+Базовий Owner не публікує ці два параметри. Verifier використав APPLY_ONLY=1
+з виключного readback безпосередньо перед запуском; SERVICE=0 з того ж
+знімка. Параметри й режим не змінювали. Технічний PASS, повний PASS очікує
+окремого фізичного підтвердження APPLY кожного гальма після встановлення.
+Етап Б та nginx не розпочато.
+
+КІНЕЦЬ ЗВІТУ CODEX.
