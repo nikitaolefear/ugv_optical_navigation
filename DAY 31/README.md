@@ -8,3 +8,6 @@
 - Спільний контракт з Codex: `SHARED-MODE-CONTRACT.md`
 - Звіт: `CURSOR-DAY31-REPORT.md`
 - Патч і HMI: `patches/web-manual-service/`
+- Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`
+- Встановлення і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`
+- Запис довгого RELEASE: `web_manual_record.py`
