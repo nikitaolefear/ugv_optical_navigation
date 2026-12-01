@@ -149,3 +149,21 @@ BRAKE_SERVICE_REQUIRED, movement_allowed=false, tx_enabled=false, sent=0.
 Етап Б та nginx не розпочато.
 
 КІНЕЦЬ ЗВІТУ CODEX.
+
+## Фізичне підтвердження та повторна перевірка · 15:59 UTC
+
+Після встановлення оператор окремо підтвердив фізичний APPLY лівого
+та правого механізмів. Технічний PASS о 15:30 UTC збережений як
+історичний результат. APPLY-only=1 та SERVICE=0 — передстартовий
+readback, а не публікація Owner після запуску.
+
+О 15:59:15.667 UTC Owner active PID 11354, heartbeat age 0.356 с,
+DISARMED, але custom_mode=0 (MANUAL). STOP latched, RESET недоступний,
+brake_release=HOLD, WEB INACTIVE, BRAKE_SERVICE_REQUIRED,
+movement_allowed=false, tx_enabled=false, sent=0. Inhibit root:root 0444.
+Фізичний критерій пройдено, актуальний сукупний PASS етапу А заблоковано
+через режим FC. Причину зміни режиму не встановлено. Owner не зупиняли,
+другий serial не відкривали, режим FC не змінювали. Перед Б потрібні
+свіжий HOLD/DISARMED і погоджений розгляд зміни режиму.
+
+КІНЕЦЬ ЗВІТУ CODEX.
