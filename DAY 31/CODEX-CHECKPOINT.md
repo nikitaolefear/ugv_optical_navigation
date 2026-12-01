@@ -101,3 +101,11 @@ Backup /var/backups/ugv-hold-only.g9WVYk перевірено за SHA.
 заблоковано. Свіжий heartbeat показує MANUAL (0), тому актуальний
 сукупний PASS етапу А і встановлення Б заблоковано. Наступна дія —
 погодити з оператором повернення та перевірку стійкого HOLD.
+
+## Nginx/NM — фінальний пакет збережено
+
+Пакет Cursor 47160a8 на tip 1c0687c, 17 SHA / 19 тестів PASS.
+NetworkManager dispatcher включено. Перезапуск Owner не потрібний.
+Живий TLS SAN не прочитано через відсутність sudo-автентифікації.
+DHCP reservation та доступ до чинного CA не підтверджені. Nginx BLOCKED.
+Порядок і rollback описано в integration/NGINX-PREFLIGHT.md.

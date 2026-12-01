@@ -104,6 +104,13 @@ class LifecycleUnits(unittest.TestCase):
         hook = (self.ROOT / 'ugv-hmi-bind-dhcpcd.sh').read_text(encoding='utf-8')
         self.assertIn('render_ugv_hmi_bind.py', hook)
         self.assertIn('wlan0', hook)
+        nm = (self.ROOT / 'ugv-hmi-bind-nm-dispatcher.sh').read_text(encoding='utf-8')
+        self.assertIn('nm_bind_event.py', nm)
+        self.assertIn('flock', nm)
+        self.assertIn('wlan0', nm)
+        event = (self.ROOT / 'nm_bind_event.py').read_text(encoding='utf-8')
+        self.assertIn('dhcp4-change', event)
+        self.assertIn('wg0', event)
 
 
 if __name__ == '__main__':
