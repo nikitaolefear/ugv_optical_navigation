@@ -71,7 +71,7 @@ def stage(bundle):
     old = 'brakes.js?v=day30-hmi-go-banner'
     if source.count(old) != 1:
         raise ValueError('Unexpected brake script version')
-    template.write_text(source.replace(old, 'brakes.js?v=day31-web-manual'))
+    template.write_text(source.replace(old, 'brakes.js?v=day31-hmi-a1035'))
     fc = candidate / 'pixhawk'
     fc.mkdir()
     for src, name in ((PAYLOAD / 'pixhawk/ugv_brake.lua', 'ugv_brake.lua'),
@@ -85,6 +85,11 @@ def stage(bundle):
     shutil.copyfile(DAY.parent / 'DAY 30/pixhawk/ugv_brake.lua', reference / 'ugv_brake.lua')
     shutil.copyfile(HERE / 'README.md', bundle / 'README.md')
     shutil.copyfile(Path(__file__), bundle / 'bundle.py')
+    acceptance = bundle / 'acceptance'
+    acceptance.mkdir()
+    for name in ('WEB-MANUAL-ACCEPTANCE.md', 'web_manual_record.py'):
+        shutil.copyfile(DAY / name, acceptance / name)
+    shutil.copyfile(PAYLOAD / 'frontend/tablet-a1035.html', acceptance / 'tablet-a1035.html')
     candidates = {name: digest(candidate / name) for name in TARGETS}
     (bundle / 'manifest.json').write_text(
         json.dumps({'original': TARGETS, 'candidate': candidates}, indent=2) + '\n')

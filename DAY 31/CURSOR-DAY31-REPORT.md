@@ -37,7 +37,7 @@ Codex веде RC/ELRS і оптичну навігацію. Ця гілка ї�
 
 ## HMI
 
-`payload/frontend/brakes.js` (`day31-hmi-web-manual`):
+`payload/frontend/brakes.js` (`day31-hmi-a1035`):
 
 - Режим `WEB_MANUAL` показується як ручне переміщення. Діагностичний банер GO для режиму `WEB` залишений.
 - RELEASE з планшета не просить CH8 і не оголошує вікно 15 с. `KEEP` стартує лише після явного 202.
@@ -69,10 +69,27 @@ Codex веде RC/ELRS і оптичну навігацію. Ця гілка ї�
 - `DAY 31/test_day31_offline.py`
 - `DAY 31/test_hmi_web_manual.py`
 - `DAY 31/test_web_manual_codex.py`
+- `DAY 31/test_web_manual_record.py`
+- `DAY 31/web_manual_record.py`
+- `DAY 31/WEB-MANUAL-ACCEPTANCE.md`
+- `DAY 31/INTEGRATED-INSTALL-ROLLBACK.md`
+- `DAY 31/patches/web-manual-service/payload/frontend/tablet-a1035.html`
 - `DAY 31/SHARED-MODE-CONTRACT.md`
 - `DAY 31/ARCHITECTURE.md`
 - `DAY 31/CURSOR-DAY31-REPORT.md`
 - `DAY 31/README.md`
+
+## Етап 2
+
+Спільні інтеграційні файли не редагувались. Codex збирає `f4f6960` зі своїм `5d7839e`. Цільове рев’ю сумісності — після появи цього пакета.
+
+Планшет Sigma Tab A1035 перевірено у браузері на вікнах Basic 1280×800, портрет 800×1280 і Max/Ultra 1920×1200. Фізичний планшет не використовувався. Кнопки на всю ширину: на 1280×800 це 1240×72 пікселі. «ЗАТИСНУТИ · APPLY» бордова, «ВІДПУСТИТИ · RELEASE» темно-синя. Окремими рядками видно режим, зв’язок, команду гальм і причину блокування. Відкритий діагностичний цикл лишає RELEASE неактивним, APPLY — доступним.
+
+У тому ж браузері: один натиск RELEASE дав один запит RELEASE; закриття сторінки, блокування екрана і втрата мережі зупинили KEEP; після `online` і повторного показу сторінки нового RELEASE не було. Перезавантаження і порожнє сховище сеансу повернули команду «ЗАТИСНУТО». Натиск APPLY надіслав лише `/api/pixhawk/brakes/apply`.
+
+Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`. Запис довшого за 15 с RELEASE і зразка після APPLY: `web_manual_record.py`. Встановлення, перевірка і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`. Усі три лише підготовлені. На Pi нічого не копіювалось.
+
+Офлайн-набір після етапу 2: **25 OK** (`test_day31_offline.py`, `test_hmi_web_manual.py`, `test_web_manual_codex.py`, `test_web_manual_record.py`).
 
 ## Не робилось
 
