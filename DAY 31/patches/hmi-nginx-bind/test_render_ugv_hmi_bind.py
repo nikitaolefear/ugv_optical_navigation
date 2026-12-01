@@ -90,5 +90,21 @@ class WlanBind(unittest.TestCase):
             ])
 
 
+class LifecycleUnits(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parent
+
+    def test_nginx_and_auth_require_bind_unit(self):
+        nginx = (self.ROOT / 'nginx-ugv-hmi-bind.conf').read_text(encoding='utf-8')
+        auth = (self.ROOT / 'auth-after-bind.conf').read_text(encoding='utf-8')
+        unit = (self.ROOT / 'ugv-hmi-nginx-bind.service').read_text(encoding='utf-8')
+        self.assertIn('Requires=ugv-hmi-nginx-bind.service', nginx)
+        self.assertIn('After=ugv-hmi-nginx-bind.service', nginx)
+        self.assertIn('Requires=ugv-hmi-nginx-bind.service', auth)
+        self.assertIn('WantedBy=multi-user.target nginx.service', unit)
+        hook = (self.ROOT / 'ugv-hmi-bind-dhcpcd.sh').read_text(encoding='utf-8')
+        self.assertIn('render_ugv_hmi_bind.py', hook)
+        self.assertIn('wlan0', hook)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

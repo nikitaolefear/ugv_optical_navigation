@@ -1,6 +1,6 @@
 #!/bin/sh
 # dhcpcd hook: refresh HMI HTTPS bind when wlan0 IPv4 changes.
-# Install as /usr/lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind (executable bit optional; sourced).
+# Install as /lib/dhcpcd/dhcpcd-hooks/99-ugv-hmi-bind (sourced by dhcpcd).
 
 if [ "${interface}" != "wlan0" ]; then
     return 0

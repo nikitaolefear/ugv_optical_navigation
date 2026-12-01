@@ -14,6 +14,8 @@
 - Рев’ю фінальної збірки `39075bad`: `CURSOR-DAY31-REVIEW-39075bad.md`
 - База етапу А / HMI preflight: `CURSOR-DAY31-STAGE-A-BASELINE.md`
 - Nginx/HMI bind після зміни DHCP IP: `patches/hmi-nginx-bind/`
+- TLS статус / перевипуск: `patches/hmi-nginx-bind/TLS-STATUS.md`
+- DHCP Ruijie reservation: `patches/hmi-nginx-bind/DHCP-RUIJIE.md`
 - Приймання HMI після restore: `HMI-POST-RESTORE-ACCEPTANCE.md`
 - Патч і HMI: `patches/web-manual-service/`
 - Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`

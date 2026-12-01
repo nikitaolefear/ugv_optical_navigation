@@ -1,55 +1,51 @@
 # CURSOR | DAY 31
 
 **Дата:** 2026-12-01  
-**Тема:** відновлення доступності WEB HMI (nginx bind)  
-**Гілка:** `feature/ugv-day31-web-manual-service`  
+**Тема:** завершення підготовки WEB-інфраструктури (TLS / DHCP / reboot)  
 **Пакет:** `DAY 31/patches/hmi-nginx-bind/`  
-**Pi:** без змін з боку Cursor (лише read-only діагностика).
+**Pi:** read-only з боку Cursor.
 
-## 1. Обране рішення та обґрунтування
+## Результати TLS
 
-**DHCP reservation** на роутері для MAC `wlan0` у `192.168.110.0/24` **плюс** рендерер, який прив’язує HTTPS лише до поточної IPv4 **wlan0** і синхронно оновлює `UGV_HMI_PUBLIC_ORIGIN`.
+Свідок `/home/ugvs2/server.crt` (живий tls root-only — підтвердити SHA при install):
 
-Відхилено: голу заміну `.59`→`.60`; `listen` на всіх інтерфейсах; канонічний доступ лише через `raspberrypi.local` без стабільного IP.  
-Збережено: HTTPS, auth/RBAC/API protection, loopback Gunicorn, відсутність HMI на WireGuard `10.0.0.3`.
+- SAN `192.168.110.60` — **немає**
+- SAN `raspberrypi.local` — **немає**
+- Лише `IP:192.168.110.59`
+- Дія: 2026-11-13 → 2027-11-13 (строк ще ОКний)
+- **Перевипуск потрібен** під `.60` тим самим UGV Local CA (планшет зберігає довіру до `/home/ugvs2/ugv-ca.crt`)
+- Процедура: `TLS-STATUS.md` (без вимкнення verify, без ключів у GitHub)
 
-## 2. Змінені файли (підготовка в репозиторії)
+## DHCP reservation (Ruijie)
 
-- `DAY 31/patches/hmi-nginx-bind/render_ugv_hmi_bind.py`
-- `DAY 31/patches/hmi-nginx-bind/test_render_ugv_hmi_bind.py`
-- `DAY 31/patches/hmi-nginx-bind/ugv-hmi-nginx-bind.service`
-- `DAY 31/patches/hmi-nginx-bind/zz-public-origin.conf`
-- `DAY 31/patches/hmi-nginx-bind/ugv-hmi-bind-dhcpcd.sh`
-- `DAY 31/patches/hmi-nginx-bind/INSTALL-ROLLBACK.md`
-- `DAY 31/patches/hmi-nginx-bind/README.md`
-- `DAY 31/patches/hmi-nginx-bind/IP59-DEPENDENCY-SCAN.md`
-- `DAY 31/patches/hmi-nginx-bind/SHA256SUMS`
-- `DAY 31/HMI-POST-RESTORE-ACCEPTANCE.md`
+Коротка інструкція: `DHCP-RUIJIE.md` — MAC `2C:CF:67:AD:5D:F2` → `192.168.110.60` на `192.168.110.1`. Cursor роутер не чіпає.
 
-Живі файли на Pi **не** змінювались.
+## Запуск після reboot
 
-## 3. Результати тестів
+Виявлено недолік попередньої підготовки: лише `Before=` на oneshot **без** `Requires=` у nginx/auth не гарантує штатний ланцюг.  
+Мінімальне офлайн-виправлення додано:
 
-`python -m unittest test_render_ugv_hmi_bind.py` — **7 OK**, зокрема сценарій повторної зміни DHCP `.59`→`.60`, відмову wg0/`10.0.0.3`, fail closed без SAN.
+- `nginx.service.d` → Requires/After bind
+- `ugv-hmi-auth.service.d` → Requires/After bind
+- WantedBy включає `nginx.service`
+- dhcpcd hook у `/lib/dhcpcd/dhcpcd-hooks/`
 
-## 4. Мережеві обмеження після виправлення
+Повторна зміна DHCP: хук перерендерює; без SAN на нову IP — fail closed.
 
-443 лише на wlan0 LAN IP; backend `127.0.0.1:8083`; без `0.0.0.0`/wg0; Owner не експонується.
+Офлайн-тести: **8 OK**.
 
-## 5. Встановлення та відкат
+## READY/BLOCKED щодо nginx
 
-Див. `patches/hmi-nginx-bind/INSTALL-ROLLBACK.md`. Codex only. Перед стартом — TLS SAN для поточної IP.
-
-## 6. READY/BLOCKED
-
-| Предмет | Статус |
+| Елемент | Статус |
 |---|---|
-| Підготовка пакета / офлайн-тести | **READY** |
-| Встановлення на Pi | **BLOCKED** до Codex + TLS SAN + DHCP reservation |
-| Повне HMI-приймання | Після install і Owner А: `HMI-POST-RESTORE-ACCEPTANCE.md` |
+| Пакет bind + lifecycle + docs/tests | **READY** |
+| Встановлення на Pi | **BLOCKED** до: (1) DHCP reservation `.60`, (2) TLS SAN `.60`, (3) допуску Codex |
 
-## 7. GitHub
+## Дії оператора
 
-Гілка `feature/ugv-day31-web-manual-service` (tip — коміт зі збереженням цього пакета).
+1. Ruijie: reservation MAC→`.60` (`DHCP-RUIJIE.md`).  
+2. Забезпечити доступ Codex до CA private key для перевипуску server cert (`TLS-STATUS.md`).  
+3. Не змінювати nginx самостійно; install — лише Codex.  
+4. Після install: bookmark `https://192.168.110.60/`, CA на Sigma без змін якщо CA той самий.
 
 КІНЕЦЬ ЗВІТУ CURSOR

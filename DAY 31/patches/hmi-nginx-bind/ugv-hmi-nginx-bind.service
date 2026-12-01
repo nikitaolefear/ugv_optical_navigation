@@ -11,4 +11,4 @@ ExecStart=/usr/local/libexec/ugv/render_ugv_hmi_bind.py
 RemainAfterExit=yes
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=multi-user.target nginx.service
