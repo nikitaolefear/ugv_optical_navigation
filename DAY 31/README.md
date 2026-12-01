@@ -12,6 +12,7 @@
 - Рев’ю recovery `db6496d`: `CURSOR-DAY31-REVIEW-db6496d.md`
 - Рев’ю recovery `f136b49`: `CURSOR-DAY31-REVIEW-f136b49.md`
 - Рев’ю фінальної збірки `39075bad`: `CURSOR-DAY31-REVIEW-39075bad.md`
+- База етапу А / HMI preflight: `CURSOR-DAY31-STAGE-A-BASELINE.md`
 - Патч і HMI: `patches/web-manual-service/`
 - Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`
 - Картка оператора: `OPERATOR-ACCEPTANCE-CHECKLIST.md`

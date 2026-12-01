@@ -1,72 +1,54 @@
 # CURSOR | DAY 31
 
 **Дата:** 2026-12-01  
-**Робоча директорія:** `C:\Users\user\UGV-Day30\wt`  
-**Гілка Cursor:** `feature/ugv-day31-web-manual-service`  
-**База перед цим звітом:** `c970d93`  
-**Codex фінальна збірка:** `39075badf294bf0a9a232ee3a36bbdd5eb5ae228`  
-**На Raspberry Pi змін немає.**
+**Тема:** незалежний контроль практичного етапу А  
+**Гілка:** `feature/ugv-day31-web-manual-service`  
+**Codex tip:** `c2a81f7` (документація поверх `39075bad`)  
+**Деталі бази:** `CURSOR-DAY31-STAGE-A-BASELINE.md`  
+**Pi:** без змін з боку Cursor (лише read-only).
 
-## 1. Висновок READY/BLOCKED щодо SHA `39075bad`
+## Коротко
 
-**READY** для етапу Б після успішного етапу А та окремого допуску оператора.
+- Інтегрований код між `39075bad` і `c2a81f7` **незмінний** (лише docs).  
+- HMI `https://192.168.110.60/` **зараз недоступний**: nginx failed на bind `192.168.110.59:443`.  
+- Owner **failed** на застарілому boot id — очікувана база для recovery А.  
+- Незалежне приймання Owner-етапу А — READY за критеріями `check_hold_only`.  
+- Незалежне HMI-приймання на опублікованій URL — BLOCKED до виправлення nginx.
 
-Деталі: `CURSOR-DAY31-REVIEW-39075bad.md`.
+## 1. Чи залишився інтегрований код незмінним
 
-## 2. Результати цільових тестів
+Так. Diff `39075bad..c2a81f7`: лише `PRACTICAL-START.md` + перенесені acceptance docs. Recovery, bundle, patches, PREFLIGHT sums — SAME.
 
-Локально на витягу `39075bad`:
+## 2. Поточний стан HMI
 
-- `test_hmi_bridge.py` — **4 OK**
-- `test_hmi_web_manual.py` — **5 OK**
-- `brakes.js` SHA256 = запис PREFLIGHT candidate
-- Recovery файли байт-ідентичні схваленому `f136b49`
-
-Повний Codex-набір 28 тестів на цій машині не повторювався (немає `pymavlink` / Pi Owner). Незмінений recovery повторно не аудитився.
-
-## 3. Чи усунено обидва дефекти HMI
-
-Так.
-
-- Доступність сервера / Owner / Pixhawk і свіжість телеметрії розділені (`hmi-status.patch` + `brakes.js`).
-- Немає «Тяга ізольована»; фізична ізоляція лише за `physical_drive_interlocked === true`.
-
-## 4. Чи збережено захисні механізми
-
-Так: RELEASE-гейті, lease 350 мс, APPLY/STOP → HOLD, без авто-RELEASE, HOLD-only recovery + `require_recovery`, перший старт APPLY-only / без профілю 3, профіль 2 з 15 с, блокування незалежного RC і тяги в контракті WEB MANUAL.
-
-## 5. Чи узгоджені приймальні документи
-
-Так, без суперечностей:
-
-| Документ | Роль |
+| Елемент | Стан |
 |---|---|
-| Codex `integration/PRACTICAL-START.md` | Операції А і Б |
-| `INSTALL-ACCEPTANCE-GATES.md` | Критерії А→Б→В→Г |
-| `OPERATOR-ACCEPTANCE-CHECKLIST.md` | Фізичний етап В без термінала |
+| URL `https://192.168.110.60/` | Недоступний (443 closed) |
+| nginx | failed: bind `192.168.110.59:443` |
+| ugv-hmi-auth | active `127.0.0.1:8083` (без зовнішнього HTTPS) |
+| Owner `ugv-hmi` | failed, boot id mismatch |
+| Відображення Owner-down на планшеті | Не знято — фронт відсутній |
 
-Послідовність збережена. Документи лише доповнені перехресними посиланнями та SHA `39075bad`.
+Команд керування не надсилалось.
 
-## 6. Залишкові критичні блокери
+## 3. Готовність незалежного приймання етапу А
 
-Критичних блоckerів у коді `39075bad` для старту **етапу А** немає.
+READY для оцінки відновлення Owner за `check_hold_only` / cmdline / inhibit після виконання Codex.  
+BLOCKED для порівняння планшетного HMI до ремонту nginx на актуальну IP.
 
-До етапу Б лишаються лише процедурні:
+## 4. Критичні блокери
 
-1. PASS етапу А (`check_hold_only.py` → `ready=true`) на Pi — виконує Codex.  
-2. Окремий допуск оператора на встановлення збірки.  
-3. Фізична ізоляція C/D і фіксація — факт оператора, не HMI.  
-4. Етапи В/Г і RELEASE — поза цим READY.
+1. nginx → стара IP `.59` (блокер HMI URL).  
+2. Owner down на старому UUID (усуває етап А).  
 
-Некритичний ризик: історична непостійність правого гальма — ловиться карткою етапу В.
+## 5. GitHub SHA
 
-## 7. GitHub branch та commit SHA
+Cursor tip після збереження цього пакета — наступний коміт на `feature/ugv-day31-web-manual-service`.  
+Перевірений Codex: `c2a81f7fa9a179ee7e74330d8c3eecf43acb3eec`.  
+Схвалений код: `39075badf294bf0a9a232ee3a36bbdd5eb5ae228`.
 
-- Cursor: `feature/ugv-day31-web-manual-service` (tip після збереження цього звіту — наступний коміт)  
-- Рев’ю стосується Codex: `codex/day31-brakes-integration` @ `39075badf294bf0a9a232ee3a36bbdd5eb5ae228`
+## 6. Pi
 
-## 8. Підтвердження відсутності змін на Pi
-
-Підтверджено. Read-only. Без install, restart, Pixhawk params, RELEASE, ARM, тяги, змін оптики. Гілку Codex не змінювали. Codex — єдиний виконавець встановлення.
+Без install/restart/параметрів Pixhawk/RELEASE/ARM/тяги/serial. Codex лишається виконавцем етапу А.
 
 КІНЕЦЬ ЗВІТУ CURSOR
