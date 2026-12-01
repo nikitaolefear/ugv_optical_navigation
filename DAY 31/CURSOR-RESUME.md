@@ -9,7 +9,7 @@
 | Робоча директорія | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day31-web-manual-service` |
 | Backup branch | `backup/ugv-day31-20261201-cursor-lunch` |
-| Останній tip (оновити після фінального push) | aa8bb6f4334543d4dc309fa0c943730ce7d21b96 |
+| Останній tip | `ed47e4ab1c6b6650db318fc61e8164ceb79212f5` | `ed47e4ab1c6b6650db318fc61e8164ceb79212f5`
 
 ## Безпечна перевірка Git
 
@@ -61,4 +61,5 @@ git log -5 --oneline
 **Наступна дія Cursor після повернення:** незалежний контроль результатів Codex (recovery/nginx), без повторного аудиту пакета bind, якщо SHA пакета не змінився.
 
 КІНЕЦЬ RESUME
+
 

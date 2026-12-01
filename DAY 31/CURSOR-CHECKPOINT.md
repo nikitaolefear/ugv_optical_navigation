@@ -1,38 +1,42 @@
 ﻿# CURSOR | DAY 31 — CHECKPOINT
 
-**Дата і час:** 2026-12-01 (блок 2)  
+**Дата і час:** 2026-12-01 (фінал резервування перед обідом)  
 **Робоча директорія:** `C:\Users\user\UGV-Day30\wt`  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**Попередній tip:** `4a2e2c7`  
-**SHA цього блоку:** закріпити після push
+**Backup branch:** `backup/ugv-day31-20261201-cursor-lunch`  
+**SHA:** `ed47e4ab1c6b6650db318fc61e8164ceb79212f5`
 
-## Завершені
+## Завершені завдання
 
-- Блок 1: `hmi-nginx-bind` final + NM dispatcher
-- Блок 2: `OPERATOR-AFTER-LUNCH-CARD.md`
+- WEB MANUAL / HMI / рев’ю Codex `39075bad`
+- Приймальні документи + after-lunch card
+- Stage A baseline
+- `hmi-nginx-bind` final (NM dispatcher + Requires)
+- `CURSOR-RESUME.md` + локальний secure mirror
+- Backup branch pushed
 
 ## Незавершені
 
-- `CURSOR-RESUME.md`
-- Backup branch + local MANIFEST
-- Pi install / фізика
+- DHCP reservation `.60` (оператор)
+- TLS SAN `.60` (Codex/CA)
+- Install nginx / recovery / WEB MANUAL / фізика / оптика 2 м
 
 ## Тести
 
-nginx package OK
+`test_render_ugv_hmi_bind.py` OK
 
 ## Блокери
 
-DHCP `.60`, TLS SAN `.60`, Codex install
+DHCP `.60`, TLS SAN `.60`, допуски Codex/оператора
 
-## Наступна дія
+## Наступна конкретна дія
 
-Блок 3–4: RESUME + backup + push
+Оператор: Ruijie reservation (`DHCP-RUIJIE.md`). Після повернення: `CURSOR-RESUME.md`.
 
-## Матеріали
+## Збережені матеріали
 
-`OPERATOR-AFTER-LUNCH-CARD.md`
+GitHub DAY 31, backup branch,  
+`C:\Users\user\Documents\UGV-Day31-secure-20261201\` (без секретів)
 
 КІНЕЦЬ CHECKPOINT
-
 
