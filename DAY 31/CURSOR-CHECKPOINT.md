@@ -1,40 +1,36 @@
 ﻿# CURSOR | DAY 31 — CHECKPOINT
 
-**Дата і час:** 2026-12-01 (локально, перед обідом оператора)  
+**Дата і час:** 2026-12-01 (блок 2)  
 **Робоча директорія:** `C:\Users\user\UGV-Day30\wt`  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**SHA (буде оновлено після push цього блоку):** див. tip після commit нижче / remote
+**Попередній tip:** `4a2e2c7`  
+**SHA цього блоку:** закріпити після push
 
-## Завершені завдання (блок 1 — nginx final)
+## Завершені
 
-- Фінальна перевірка `hmi-nginx-bind`
-- Виявлено: DHCP через **NetworkManager**, не dhcpcd
-- Додано NM dispatcher; dhcpcd hook лишився опційним
-- Підтверджено systemd Requires, wlan0-only, TLS fail-closed, PUBLIC_ORIGIN, backup/rollback, DHCP/TLS docs
+- Блок 1: `hmi-nginx-bind` final + NM dispatcher
+- Блок 2: `OPERATOR-AFTER-LUNCH-CARD.md`
 
 ## Незавершені
 
-- Картка оператора після обіду (блок 2)
-- CURSOR-RESUME.md + повний backup branch (блоки 3–4)
-- Install на Pi / recovery / фізика (Codex + оператор)
+- `CURSOR-RESUME.md`
+- Backup branch + local MANIFEST
+- Pi install / фізика
 
 ## Тести
 
-`test_render_ugv_hmi_bind.py` — OK (lifecycle + NM)
+nginx package OK
 
 ## Блокери
 
-1. DHCP reservation `.60` (оператор / Ruijie)  
-2. TLS SAN `.60` (перевипуск тим самим CA)  
-3. Codex install
+DHCP `.60`, TLS SAN `.60`, Codex install
 
 ## Наступна дія
 
-Блок 2: `OPERATOR-AFTER-LUNCH-CARD.md` → commit/push → оновити цей checkpoint.
+Блок 3–4: RESUME + backup + push
 
-## Збережені матеріали (блок 1)
+## Матеріали
 
-`DAY 31/patches/hmi-nginx-bind/*` включно з `ugv-hmi-bind-nm-dispatcher.sh`, `PACKAGE-FINAL.md`
+`OPERATOR-AFTER-LUNCH-CARD.md`
 
 КІНЕЦЬ CHECKPOINT
-

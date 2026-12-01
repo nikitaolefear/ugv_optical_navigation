@@ -20,6 +20,8 @@
 - Патч і HMI: `patches/web-manual-service/`
 - Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`
 - Картка оператора: `OPERATOR-ACCEPTANCE-CHECKLIST.md`
+- Послідовність після обіду: `OPERATOR-AFTER-LUNCH-CARD.md`
+- Checkpoint: `CURSOR-CHECKPOINT.md`
 - Етапи А–Г встановлення: `INSTALL-ACCEPTANCE-GATES.md`
 - Codex preflight А/Б: `integration/PRACTICAL-START.md` (у гілці Codex / зібраному bundle)
 - Встановлення і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`
