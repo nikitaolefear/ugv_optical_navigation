@@ -106,6 +106,55 @@ class NmApply(unittest.TestCase):
         self.assertIn('wg0', script)
         self.assertIn('/run/ugv-hmi-bind.lock', script)
 
+    def test_wlan0_down_keeps_isolation_no_wg0_widen(self):
+        """Residual: down/noop must not expand HMI beyond last wlan0 listen."""
+        applied = self._apply('192.168.110.60')
+        self.assertEqual(applied['result'], 'apply')
+        conf_before = self.nginx.read_text(encoding='utf-8')
+        origin_before = self.origin.read_text(encoding='utf-8')
+
+        down = nm.decide('wlan0', 'down')
+        down_out = nm.apply_decision(
+            down, nginx_conf=self.nginx, origin_env=self.origin,
+            cert_text='IP Address:192.168.110.60\n', skip_nginx_test=True,
+            reload_cmd=lambda: self.reloads.append('reload'),
+        )
+        self.assertEqual(down['result'], 'noop')
+        self.assertEqual(down_out['wrote'], False)
+        self.assertEqual(down_out['services'], 'skipped')
+        self.assertEqual(self.nginx.read_text(encoding='utf-8'), conf_before)
+        self.assertEqual(self.origin.read_text(encoding='utf-8'), origin_before)
+        self.assertIn('listen 192.168.110.60:443 ssl;', conf_before)
+        self.assertNotIn('0.0.0.0', conf_before)
+        self.assertNotIn('10.0.0.', conf_before)
+        self.assertNotIn('listen 10.', conf_before)
+        self.assertEqual(self.reloads, ['reload'])  # only the initial apply
+
+        wg = nm.decide('wg0', 'up', ip_output='3: wg0 inet 10.0.0.3/24\n')
+        wg_out = nm.apply_decision(
+            wg, nginx_conf=self.nginx, origin_env=self.origin,
+            cert_text='IP Address:10.0.0.3\n', skip_nginx_test=True,
+            reload_cmd=lambda: self.reloads.append('reload'),
+        )
+        self.assertEqual(wg['result'], 'ignore')
+        self.assertEqual(wg_out['wrote'], False)
+        self.assertEqual(self.nginx.read_text(encoding='utf-8'), conf_before)
+        self.assertEqual(self.reloads, ['reload'])
+
+        # Fail-closed SAN still blocks apply when the target IP is not covered.
+        decision = nm.decide('wlan0', 'dhcp4-change',
+                             ip_output='2: wlan0 inet 192.168.110.62/24\n')
+        refused = nm.apply_decision(
+            decision, nginx_conf=self.nginx, origin_env=self.origin,
+            cert_text='IP Address:192.168.110.60\n', skip_nginx_test=True,
+            reload_cmd=lambda: self.reloads.append('reload'),
+        )
+        self.assertEqual(refused['result'], 'fail-closed')
+        self.assertFalse(refused['restart'])
+        self.assertEqual(self.nginx.read_text(encoding='utf-8'), conf_before)
+        self.assertEqual(self.origin.read_text(encoding='utf-8'), origin_before)
+        self.assertEqual(self.reloads, ['reload'])
+
 
 class RollbackDocs(unittest.TestCase):
     def test_install_rollback_mentions_nm_dispatcher_and_lock(self):
