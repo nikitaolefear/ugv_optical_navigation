@@ -1,6 +1,10 @@
 # CURSOR | DAY 31 — спільний контракт WEB / RC / AUTO
 
-Codex веде RC/ELRS і оптичну навігацію. Ця гілка веде WEB MANUAL, HMI планшета, APPLY/RELEASE і захисти WEB. RC-реалізацію ця гілка не додає.
+Codex веде RC/ELRS і оптичну навігацію. Перший пакет: `codex/day31-rc-externalnav` @ `1f9625434dfaaee988e982a6208693503df951a8`. Ця гілка його файли не редагує. RC-адаптер Codex підключається окремо.
+
+Для арбітра Codex джерело планшета називається `WEB`. Внутрішній режим лишається `WEB_MANUAL`. Тяга в цій команді завжди 0. Відсутній STOP вважається STOP. Серво 5/6 пише лише `ugv_brake.lua` (функції 94/95). `web_manual_command.lua` і `rc_arbiter.lua` PWM не пишуть.
+
+Вікно 15 с лишається в діагностичному профілі `UGVB_SERVICE=2`. Ручне переміщення його не повторює: для арбітра свіжість команди — lease 350 мс.
 
 Патч не встановлено. Доступ до Raspberry Pi — лише після спільного узгодження черги.
 
@@ -34,6 +38,7 @@ Codex веде RC/ELRS і оптичну навігацію. Ця гілка в�
 - `payload/production_stop/owner_bridge.py` — гілка `WEB_MANUAL`; гейт GO для діагностики залишений
 - `payload/pixhawk/ugv_brake.lua` — додано профіль 3, профіль 2 з вікном 15 с збережено
 - `payload/frontend/brakes.js` — кнопки APPLY/RELEASE для `WEB_MANUAL`
+- `payload/pixhawk/web_manual_command.lua` — вхід арбітра Codex, без запису серво
 - `hmi_web_manual.py`
 
 ## Файли Codex, які ця гілка не чіпає

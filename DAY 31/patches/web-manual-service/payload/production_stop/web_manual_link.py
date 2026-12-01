@@ -191,3 +191,23 @@ class WebManualBrakeLink(BrakeLink):
 
     def traction_ready(self):
         return False
+
+    def arbiter_state(self, now, *, stop=False, boundary=False):
+        """Command for the Codex arbiter. This object does not write servo PWM.
+
+        The arbiter source name is WEB. WEB_MANUAL stays the internal mode.
+        Traction is always zero. ELRS validity is not an input.
+        """
+        if stop or boundary or self.diagnostic_armed():
+            return dict(stop=True, fresh=False, brake='APPLY', reset=False, traction=0)
+        command_fresh = (self.phase in ('BENCH_READY', 'BENCH_RELEASE')
+                         and self.last_sent is not None and _finite(now)
+                         and 0 <= now - self.last_sent < self.LEASE)
+        keep_ok = (command_fresh and self.phase == 'BENCH_RELEASE'
+                   and self.permit_id is not None and self.web_keep_at is not None
+                   and 0 <= now - self.web_keep_at < self.LEASE)
+        return dict(stop=False, fresh=command_fresh,
+                    brake='RELEASE' if keep_ok else 'APPLY',
+                    reset=command_fresh and not keep_ok and self.phase == 'BENCH_READY'
+                    and self.permit_id is None,
+                    traction=0)

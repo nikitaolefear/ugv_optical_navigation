@@ -12,6 +12,7 @@
 | `payload/production_stop/web_manual_link.py` | Дозвіл планшета без вікна 15 с і без читання ELRS |
 | `payload/production_stop/owner_bridge.py` | Кандидат поверх GO-banner Owner: гілка `WEB_MANUAL`; гілка діагностики з `go_release_blocker` збережена |
 | `payload/pixhawk/ugv_brake.lua` | Кандидат: `UGVB_SERVICE=3`, дріт `UGVWEBMAN1`; профіль 2 без зміни вікна 15 с |
+| `payload/pixhawk/web_manual_command.lua` | Команда для арбітра Codex: джерело `WEB`, тяга 0, без запису серво |
 | `payload/pixhawk/test_web_manual.lua` | Офлайн-сценарій Lua для профілю 3 |
 | `payload/frontend/brakes.js` | Кнопки APPLY/RELEASE для `WEB_MANUAL`; діагностичний банер GO збережено |
 | `hmi_web_manual.py` | Рішення планшета: KEEP лише після явного 202, GO не відкриває ручний RELEASE |

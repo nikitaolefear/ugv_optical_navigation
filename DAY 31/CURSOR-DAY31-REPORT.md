@@ -3,7 +3,8 @@
 **Дата:** 2026-12-01  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
 **База:** DAY 30 closeout на `feature/ugv-day30-web-ready-fix`  
-**Патч:** підготовлено, **не встановлено**.
+**Патч:** підготовлено, **не встановлено**.  
+**Готовність WEB MANUAL SERVICE:** офлайн-кандидат готовий до узгодження інтеграції з арбітром Codex `1f96254`. До фізичного керування, встановлення і RELEASE не готовий.
 
 ## Розподіл
 
@@ -48,9 +49,30 @@ Codex веде RC/ELRS і оптичну навігацію. Ця гілка ї�
 
 Локально, без Pi і без Pixhawk:
 
-- Python: **19 OK** (`test_day31_offline.py` і `test_hmi_web_manual.py`), включно з `node --check` для `brakes.js`
+- Python і Lua проти арбітра Codex `1f96254`: команда WEB відпускає гальма лише після APPLY з `reset`, тяга лишається 0, втрата свіжості і STOP повертають APPLY, повторний RELEASE без нового APPLY не відпускає. Тести Codex `test_rc_input.lua` і `test_rc_arbiter.lua` на цьому коміті теж проходять без змін їхніх файлів.
+- Python: **21 OK** (`test_day31_offline.py`, `test_hmi_web_manual.py`, `test_web_manual_codex.py`), включно з `node --check` для `brakes.js`
 - Lua 5.4.8 `pixhawk/test_web_manual.lua` — **OK** (20 с `KEEP` без стелі 15 с, втрата ELRS не APPLY, CH8 не читається, відновлений `KEEP` не відпускає, APPLY і ARM відпускання знімають)
 - Той самий кандидат `ugv_brake.lua` проти `DAY 30/pixhawk/test_ugv_brake.lua` — **OK**, включно з прямим WEB і вікном 15 с
+
+## Змінені файли цієї гілки
+
+Живі `DAY 30/pixhawk/ugv_brake.lua`, `brake_link.py`, `bench_brake_link.py`, `owner_bridge.py` не змінювались. Кандидат:
+
+- `DAY 31/patches/web-manual-service/payload/production_stop/web_manual_link.py`
+- `DAY 31/patches/web-manual-service/payload/production_stop/control_authority.py`
+- `DAY 31/patches/web-manual-service/payload/production_stop/owner_bridge.py`
+- `DAY 31/patches/web-manual-service/payload/pixhawk/ugv_brake.lua`
+- `DAY 31/patches/web-manual-service/payload/pixhawk/web_manual_command.lua`
+- `DAY 31/patches/web-manual-service/payload/pixhawk/test_web_manual.lua`
+- `DAY 31/patches/web-manual-service/payload/frontend/brakes.js`
+- `DAY 31/patches/web-manual-service/hmi_web_manual.py`
+- `DAY 31/test_day31_offline.py`
+- `DAY 31/test_hmi_web_manual.py`
+- `DAY 31/test_web_manual_codex.py`
+- `DAY 31/SHARED-MODE-CONTRACT.md`
+- `DAY 31/ARCHITECTURE.md`
+- `DAY 31/CURSOR-DAY31-REPORT.md`
+- `DAY 31/README.md`
 
 ## Не робилось
 
