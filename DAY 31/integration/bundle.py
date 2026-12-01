@@ -30,6 +30,10 @@ DEPENDENCIES = {
     'owner/production_stop/brake_link.py': '19dc0a538a50dccbf2c6b00dfc36f967fcb983efa0e41d0ae51c42636af2a1ae',
     'owner/production_stop/bench_brake_link.py': '1b84d71e4766c57aa8ca95534930199001e7db1674ff0ab5f199ebe8047600af',
 }
+RECOVERY_FILES = {
+    'start_hold_only.py': Path('/usr/local/libexec/ugv/start_hold_only.py'),
+    'zzzz-day30-4e59f5a.conf': Path('/etc/systemd/system/ugv-hmi.service.d/zzzz-day30-4e59f5a.conf'),
+}
 UNITS = ('ugv-hmi-auth.service', 'ugv-command-gateway.service', 'ugv-hmi.service')
 
 
@@ -71,7 +75,8 @@ def stage(bundle):
     old = 'brakes.js?v=day30-hmi-go-banner'
     if source.count(old) != 1:
         raise ValueError('Unexpected brake script version')
-    template.write_text(source.replace(old, 'brakes.js?v=day31-hmi-a1035'))
+    brakes_hash = digest(candidate / 'frontend/auth/web_hmi/static/brakes.js')
+    template.write_text(source.replace(old, f'brakes.js?v=day31-{brakes_hash[:12]}'))
     fc = candidate / 'pixhawk'
     fc.mkdir()
     for src, name in ((PAYLOAD / 'pixhawk/ugv_brake.lua', 'ugv_brake.lua'),
@@ -85,6 +90,8 @@ def stage(bundle):
     shutil.copyfile(DAY.parent / 'DAY 30/pixhawk/ugv_brake.lua', reference / 'ugv_brake.lua')
     shutil.copyfile(HERE / 'README.md', bundle / 'README.md')
     shutil.copyfile(Path(__file__), bundle / 'bundle.py')
+    shutil.copytree(DAY / 'hold-only-recovery', bundle / 'recovery',
+                    ignore=shutil.ignore_patterns('__pycache__'))
     acceptance = bundle / 'acceptance'
     acceptance.mkdir()
     for name in ('WEB-MANUAL-ACCEPTANCE.md', 'web_manual_record.py'):
@@ -129,9 +136,17 @@ def replace(source, target):
         temporary.unlink(missing_ok=True)
 
 
+def require_recovery(bundle):
+    for name, installed in RECOVERY_FILES.items():
+        expected = digest(bundle / 'recovery' / name)
+        if expected is None or digest(installed) != expected:
+            raise RuntimeError(f'Current HOLD-only recovery required: {installed}')
+
+
 def apply(bundle, action):
     require_window()
     subprocess.run(['sha256sum', '-c', '--strict', 'SHA256SUMS'], cwd=bundle, check=True)
+    require_recovery(bundle)
     manifest = json.loads((bundle / 'manifest.json').read_text())
     if manifest['original'] != TARGETS or set(manifest['candidate']) != set(TARGETS):
         raise ValueError('Invalid manifest targets')
@@ -150,6 +165,7 @@ def apply(bundle, action):
             require_window()
             replace(bundle / after / name, live(name))
             changed.append(name)
+        require_recovery(bundle)
         if any(digest(live(name)) != expected for name, expected in manifest[after].items()):
             raise RuntimeError('Installed file hash mismatch')
     except BaseException:

@@ -22,6 +22,19 @@ def test_round_trip():
         with patch.object(bundle, 'ROOTS', roots), patch.object(bundle, 'require_window'):
             package = root / 'bundle'
             bundle.stage(package)
+            with patch.object(bundle, 'RECOVERY_FILES', {'start_hold_only.py': root / 'missing-launcher'}):
+                try:
+                    bundle.apply(package, 'install')
+                except RuntimeError as exc:
+                    assert 'Current HOLD-only recovery required' in str(exc)
+                else:
+                    raise AssertionError('Installation must require the recovery profile')
+            recovery = {name: root / name for name in bundle.RECOVERY_FILES}
+            for name, installed in recovery.items():
+                shutil.copy2(package / 'recovery' / name, installed)
+            recovery_patch = patch.object(bundle, 'RECOVERY_FILES', recovery)
+            recovery_patch.start()
+            recovery_hashes = {path: bundle.digest(path) for path in recovery.values()}
 
             def check_install():
                 for name in bundle.TARGETS:
@@ -45,6 +58,8 @@ def test_round_trip():
             bundle.apply(package, 'install')
             check_install()
             bundle.apply(package, 'rollback')
+            assert all(bundle.digest(path) == sha for path, sha in recovery_hashes.items())
+            recovery_patch.stop()
             assert all(bundle.digest(bundle.live(name)) == sha for name, sha in bundle.TARGETS.items())
 
 

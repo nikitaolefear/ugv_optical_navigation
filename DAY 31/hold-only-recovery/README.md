@@ -55,6 +55,11 @@ CODEX | DAY 31
    ```
 
 4. Перевірити `systemctl status ugv-hmi.service` та журнал поточного boot.
+   Запустити `sudo python3 -B check_hold_only.py` з теки пакета. Якщо
+   штатний профіль не публікує `UGVB_APPLY_ONLY`, отримати свіже значення
+   з Pixhawk погодженим read-only шляхом і лише після підтвердження 1
+   додати `--operator-apply-only-readback 1`. Значення, яке вже є в
+   діагностиці, має пріоритет. Зберегти результат перевірки з `ready=true`.
    Через наявні read-only статуси перевірити актуальний heartbeat Pixhawk,
    HOLD/DISARMED, inhibit, блокування RELEASE, команду APPLY для обох гальм,
    ExternalNav observe-only та `tx_enabled=false`. Якщо Pixhawk
@@ -86,7 +91,7 @@ WEB MANUAL, ARM, місійним або ExternalNav TX він не прийма
 функціональних профілів і далі потребує їхнього штатного boot-bound
 процесу.
 
-Офлайн пройшли шість тестів із реальним парсером та BrakeLink чинної
+Офлайн пройшли сім тестів із реальним парсером та BrakeLink чинної
 бази. Покрито зміну boot ID і повторний старт, відсутній або
 некоректний boot ID, відсутній або недовірений inhibit, відхилення
 додаткових параметрів і відновлення heartbeat без RELEASE. Відмову
