@@ -13,12 +13,14 @@
 | `payload/production_stop/owner_bridge.py` | Кандидат поверх GO-banner Owner: гілка `WEB_MANUAL`; гілка діагностики з `go_release_blocker` збережена |
 | `payload/pixhawk/ugv_brake.lua` | Кандидат: `UGVB_SERVICE=3`, дріт `UGVWEBMAN1`; профіль 2 без зміни вікна 15 с |
 | `payload/pixhawk/test_web_manual.lua` | Офлайн-сценарій Lua для профілю 3 |
-| `web-manual-service.patch` | Зведення diff. Не застосовувати на живе дерево без допуску |
+| `payload/frontend/brakes.js` | Кнопки APPLY/RELEASE для `WEB_MANUAL`; діагностичний банер GO збережено |
+| `hmi_web_manual.py` | Рішення планшета: KEEP лише після явного 202, GO не відкриває ручний RELEASE |
+| `web-manual-service.patch` | Перший зріз diff. Повний кандидат — каталог `payload/` плюс `hmi_web_manual.py` |
 
 Перевірка з кореня репозиторію:
 
 ```text
-python -m unittest -v "DAY 31/test_day31_offline.py"
+python -m unittest -v "DAY 31/test_day31_offline.py" "DAY 31/test_hmi_web_manual.py"
 ```
 
 Lua 5.3+ з каталогу `payload`, якщо інтерпретатор є локально:
