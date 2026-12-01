@@ -1,0 +1,6 @@
+f62201088ef44847fe7afc78e53ef563538bc7993b24711f191192247504aef8  /var/lib/ugv-day30-4e59f5a/payload/production_stop/owner_bridge.py
+4fd4041d017f4d48122ddaecf8ea0430809e39fff787fc3586718fff7fb614aa  /var/lib/ugv-day30-4e59f5a/payload/production_stop/brake_test_phase.py
+656aa2cbc5e84bb9cabb2a13031625c30757fa81b0455248be70cecacbb0da83  /opt/ugv-disarm/package/auth/web_hmi/static/brakes.js
+28f60e8a1b1aef48a36451b048f0e5c0b73d5f00a391afd1b14e447862d8d785  /opt/ugv-disarm/package/auth/web_hmi/telemetry_bridge.py
+4fd4041d017f4d48122ddaecf8ea0430809e39fff787fc3586718fff7fb614aa  /opt/ugv-disarm/package/auth/web_hmi/brake_test_phase.py
+b853e9e8a67f56b5275679ba1250f61ecb5a33466c7cce960701871fb978596c  /home/ugvs2/day30-web-ready-fix/web_no_elrs_physical_cycle.py

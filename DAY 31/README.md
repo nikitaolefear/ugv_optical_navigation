@@ -1,5 +1,9 @@
 # CODEX | DAY 31
 
+Спільний пакет WEB MANUAL SERVICE етапу 3 — [встановлення, тести та відкат](integration/README.md).
+Інтегровано Cursor `f4f6960` і Codex `5d7839e`. [Звіт Cursor](CURSOR-DAY31-REPORT.md).
+Нижче наведено контракт і підготовчі матеріали етапів 1–2.
+
 ## Інтеграційний кандидат
 
 База гілки Codex — `deb68b098120743f0fc4acbc11b295fc2d53a20c`. Контракт звірено

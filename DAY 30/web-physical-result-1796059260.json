@@ -1,0 +1,110 @@
+{
+  "go_kyiv": "19:21:00",
+  "go_epoch": 1796059260,
+  "preflight": "OK",
+  "start_announced": false,
+  "bench_ready_at_go": false,
+  "hmi_release_observed": true,
+  "hmi_release_kyiv": "19:20:53.199",
+  "hmi_release_epoch": 1796059253.1992674,
+  "hmi_apply_observed": true,
+  "hmi_apply_kyiv": "19:21:04.215",
+  "owner_bench_release_observed": true,
+  "servo5_6_observed_unique": [
+    [
+      999,
+      999
+    ],
+    [
+      2000,
+      2000
+    ]
+  ],
+  "saw_pwm_2000": true,
+  "first_2000_kyiv": "19:20:53.619",
+  "first_2000_rel_s": -6.381,
+  "first_2000_phase": "BENCH_RELEASE",
+  "reclamp_999_kyiv": null,
+  "abort_reason": "Unexpected PWM RELEASE before GO",
+  "result": "INCONCLUSIVE",
+  "detail": "PWM RELEASE [2000, 2000] at 19:20:53.619 (GO-6.381s) before СТАРТ; phase=BENCH_RELEASE rel_blk=BRAKE_RELEASE_ALREADY_REQUESTED. HMI release audit count=1. Recorder raised Unexpected PWM RELEASE before GO; restore ran.",
+  "configured_release_window_s": 15,
+  "configured_lease_s": 0.35,
+  "post_record_s": 10,
+  "samples": 9,
+  "cycle_out": "SCHEDULED_NO_ELRS\nЗАВЕРШЕНО — restore HOLD-only\nHOLD-only and Pixhawk APPLY-only restored\nTraceback (most recent call last):\n  File \"/home/ugvs2/day30-web-ready-fix/web_no_elrs_physical_cycle.py\", line 226, in <module>\n    cycle_no_elrs(int(sys.argv[2]))\n    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"/home/ugvs2/day30-web-ready-fix/web_no_elrs_physical_cycle.py\", line 168, in cycle_no_elrs\n    require(now >= start and announced, 'Unexpected PWM RELEASE before GO')\n    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/day30-web-direct-diagnostic-record.py\", line 37, in require\n    raise RuntimeError(message)\nRuntimeError: Unexpected PWM RELEASE before GO",
+  "physical_left": "TELEMETRY_SEE_PWM_PENDING_OPERATOR_NOTE",
+  "physical_right": "TELEMETRY_SEE_PWM_PENDING_OPERATOR_NOTE",
+  "restored_hold_apply_only": true,
+  "postflight": {
+    "inhibit": true,
+    "servo5": 999,
+    "servo6": 999,
+    "brake_command": "APPLY",
+    "brake_release": "HOLD",
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "movement_allowed": false,
+    "web_brake": {
+      "apply_available": true,
+      "apply_blocker": null,
+      "mode": "INACTIVE",
+      "release_blocker": "BRAKE_SERVICE_REQUIRED",
+      "release_remaining_s": null,
+      "setup_remaining_s": null
+    },
+    "status_file": "ЗАВЕРШЕНО — restore HOLD-only\n"
+  },
+  "preflight_snapshot": {
+    "inhibit": true,
+    "servo5": 999,
+    "servo6": 999,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "web_brake": {
+      "apply_available": true,
+      "apply_blocker": null,
+      "mode": "INACTIVE",
+      "release_blocker": "BRAKE_SERVICE_REQUIRED",
+      "release_remaining_s": null,
+      "setup_remaining_s": null
+    }
+  },
+  "code_changed": false,
+  "auto_repeat": false,
+  "arm_attempted": false,
+  "traction_connected": false,
+  "log": "/home/ugvs2/day30-web-physical-1921/ugv-day30-web-no-elrs-pwm-1796059260.jsonl",
+  "installed_hashes": {
+    "lua": "b28b96418fbd8fd42ea688d2047123a1053da149b60b5f7e11144cb60c2787bf",
+    "hmi_brakes_js": "4a1349d696ef9e24adaa8a16ebaa0f4bf766a1bb623473991b89d9a601f69562",
+    "recorder": "185932847b11e7960675033de356a1139ca1746ab2b9e3520b1012f7d50ea295"
+  },
+  "audit_near_go": [
+    {
+      "id": 247,
+      "kyiv": "19:20:53.199",
+      "epoch": 1796059253.1992674,
+      "actor": "mykyta",
+      "role": "superadmin",
+      "action": "pixhawk.brake.release",
+      "result": "REQUESTED",
+      "detail": "662fd0b9-231f-4fec-8cb6-7a8d2119e8cc"
+    },
+    {
+      "id": 248,
+      "kyiv": "19:21:04.215",
+      "epoch": 1796059264.2152176,
+      "actor": "mykyta",
+      "role": "superadmin",
+      "action": "pixhawk.brake.apply",
+      "result": "REQUESTED",
+      "detail": "e1f26f31-9a0a-46d1-927f-5bd0ac711fdf"
+    }
+  ],
+  "note_operator_1912": "Operator clarified RELEASE was not pressed at 19:12; prior HMI diagnosis cancelled."
+}

@@ -1,0 +1,24 @@
+{
+  "when_utc": "2026-11-30T16:01:07Z",
+  "commit": "8cfc46e",
+  "installed": {
+    "owner": "4865598d88237a9e87626c1a095728080386a203fa232cc8e12bd1bfa0f3ad61",
+    "hmi": "8102db968f8b99861425f998eae2fb8501b80788f548ebe7ca5c34f87ceeb015",
+    "lua": "17b854ab0f3dafadf64936306f1e6d628b3241ad102c9eab45e24ae4d31cb250"
+  },
+  "expected": {
+    "owner": "4865598d88237a9e87626c1a095728080386a203fa232cc8e12bd1bfa0f3ad61",
+    "hmi": "8102db968f8b99861425f998eae2fb8501b80788f548ebe7ca5c34f87ceeb015",
+    "lua": "17b854ab0f3dafadf64936306f1e6d628b3241ad102c9eab45e24ae4d31cb250"
+  },
+  "ready_probe": "PASS",
+  "physical_release": "NOT_PERFORMED",
+  "lease_s": 0.35,
+  "web_release_s": 15.0,
+  "ch8_release_s": 3.0,
+  "backups": [
+    "/var/lib/ugv-day30-4e59f5a/web-release-15s-backup-20261130T155526Z",
+    "/var/lib/ugv-day30-4e59f5a/web-release-15s-lua-20261130T155858Z"
+  ],
+  "prepared_for_physical": true
+}

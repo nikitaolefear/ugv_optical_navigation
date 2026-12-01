@@ -1,0 +1,17 @@
+{
+  "when_utc": "2026-11-30T16:20:58Z",
+  "commit": "9996bfa",
+  "installed": {
+    "lua": "b28b96418fbd8fd42ea688d2047123a1053da149b60b5f7e11144cb60c2787bf",
+    "hmi": "0937566bec8b39bb6cb69f7fb8dbb86dce825cc8e69e39b60367076e0e265051",
+    "rec": "b7c90efdb43b2ae6630c21d490630d433388044985574ae873b40fc84bfc1d1d"
+  },
+  "ready_probe": "PASS",
+  "physical_release": "NOT_PERFORMED",
+  "hmi_web_confirm": false,
+  "recorder": {
+    "RELEASE_WINDOW_S": 15.0,
+    "POST_RECORD_S": 10.0
+  },
+  "backup": "/var/lib/ugv-day30-4e59f5a/web-fail-1805-fix-backup-20261130T161823Z"
+}

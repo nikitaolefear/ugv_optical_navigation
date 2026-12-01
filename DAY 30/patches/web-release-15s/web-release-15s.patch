@@ -1,0 +1,64 @@
+diff --git a/baseline/production_stop/bench_brake_link.py b/payload/production_stop/bench_brake_link.py
+index 22e9c71..0ebd706 100644
+--- a/baseline/production_stop/bench_brake_link.py
++++ b/payload/production_stop/bench_brake_link.py
+@@ -8,7 +8,14 @@ class BenchBrakeLink(BrakeLink):
+     isolated_service = True
+     wire_name = b'UGVBENCH01'
+     setup_s = 30.0
+-    release_s = 3.0
++    # CH8 / WEB_CH8 keep 3 s. Isolated WEB (UGVB_SERVICE=2) uses 15 s absolute window.
++    # LEASE stays .350 via BrakeLink; KEEP must not extend the absolute deadline.
++    _release_s_ch8 = 3.0
++    _release_s_web = 15.0
++
++    @property
++    def release_s(self):
++        return self._release_s_web if self.web_direct else self._release_s_ch8
+ 
+     def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, web_confirm=False, web_direct=False,
+                  rc_interval_blocker=lambda: None, **kwargs):
+diff --git a/baseline/pixhawk/ugv_brake.lua b/payload/pixhawk/ugv_brake.lua
+index 7971794..cf7a723 100644
+--- a/baseline/pixhawk/ugv_brake.lua
++++ b/payload/pixhawk/ugv_brake.lua
+@@ -2,6 +2,8 @@
+ -- brake profile. Script outputs 94/95 must belong exclusively to 5/6.
+ local HOLD, KEEP, RESET_RELEASE = 0, 1, 2
+ local period, lease = 50, 350
++-- Absolute WEB-direct RELEASE window (ms). Lease stays 350; CH8 service has no web_started.
++local web_window = 15000
+ local KEY = 87
+ assert(param:add_table(KEY, "UGVB_", 10), "UGV brake parameter table")
+ local names = {"LINK", "CH_APPLY", "CH_RELEASE", "L_APPLY", "L_RELEASE", "R_APPLY", "R_RELEASE", "STEP"}
+@@ -104,7 +106,7 @@ local function functional_update(link, report_hold, fallback, profile)
+         end
+         local now = millis()
+         if last_permit and ((now - last_permit):toint() >= lease
+-                or (web_started and (now - web_started):toint() >= 3000 - period)) then
++                or (web_started and (now - web_started):toint() >= web_window - period)) then
+             last_permit, last_apply_hold, authorized = nil, nil, false
+         end
+         local rc_valid = rc:has_valid_input()
+diff --git a/baseline/frontend/brakes.js b/payload/frontend/brakes.js
+index abde26b..dd3d850 100644
+--- a/baseline/frontend/brakes.js
++++ b/payload/frontend/brakes.js
+@@ -111,7 +111,7 @@
+       const result = await reply.json();
+       if (result.request_id === body.request_id && reply.status === 202 && result.state === 'REQUESTED') {
+         if (action === 'release' && result.mode === 'WEB') {
+-          message = 'Запит прийнято. Перевірте обидва механізми.';
++          message = 'Запит прийнято. До 15 с для WEB APPLY. Перевірте обидва механізми.';
+           if (order === sequence && !document.hidden) {
+             grant = body.request_id;
+             void keep(grant);
+@@ -138,7 +138,7 @@
+   release?.addEventListener('click', async () => {
+     if (current?.release_blocker !== null) return;
+     const prompt = current.service_mode === 'WEB'
+-      ? 'Запитати WEB RELEASE обох гальм? CH8 не перемикайте.'
++      ? 'Запитати WEB RELEASE обох гальм? Вікно 15 с. CH8 не перемикайте.'
+       : 'Запитати RELEASE? Для відпускання потрібне перемикання CH8.';
+     if (!window.confirm(prompt)) return;
+     releasing = true;

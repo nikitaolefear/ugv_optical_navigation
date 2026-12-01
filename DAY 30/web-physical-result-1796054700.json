@@ -1,0 +1,28 @@
+{
+  "go_kyiv": "18:05:00",
+  "go_epoch": 1796054700,
+  "preflight": "OK",
+  "bench_ready_at_go": true,
+  "web_release_kyiv": "18:05:05.928",
+  "web_release_epoch": 1796054705.9280877,
+  "web_apply_kyiv": null,
+  "web_apply_epoch": null,
+  "servo5_6_observed_unique": [
+    [
+      999,
+      999
+    ]
+  ],
+  "clamp_reason": null,
+  "result": "INCONCLUSIVE",
+  "detail": "Owner phase entered BENCH_RELEASE after GO but SERVO5/6 stayed 999/999; no 2000/2000 and no APPLY within recorder window start+12s",
+  "observation_window_s_from_go": 12,
+  "configured_release_window_s": 15,
+  "stage": 1,
+  "apply_source": null,
+  "physical_left": "PENDING_OPERATOR_CONFIRMATION",
+  "physical_right": "PENDING_OPERATOR_CONFIRMATION",
+  "restored_hold_apply_only": true,
+  "log": "/run/ugv-day30-web-no-elrs-pwm-1796054700.jsonl",
+  "samples": 35
+}

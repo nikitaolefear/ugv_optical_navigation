@@ -47,7 +47,7 @@ class BenchCycleTests(unittest.TestCase):
     def write(self, fd, raw):
         self.assertIsNone(fd)
         packet, = mav.MAVLink(None).parse_buffer(raw)
-        self.assertEqual(packet.name, 'UGVBENCH01')
+        self.assertEqual(packet.name, self.link.wire_name.decode())
         self.packets.append(packet.value)
         return len(raw)
 
@@ -95,6 +95,64 @@ class BenchCycleTests(unittest.TestCase):
         self.tick()
         self.assertEqual(self.link.phase, 'BENCH_FINISHED')
         self.assertEqual(self.packets, [0])
+
+    def start_direct_web(self):
+        self.link.web_direct = True
+        self.link.wire_name = b'UGVWEBBR01'
+        original = self.link.parameters
+        self.link.parameters = lambda: dict(original(), UGVB_SERVICE={'value': 2})
+        self.pwm = 0  # No usable CH8 input.
+        self.tick()
+        self.assertEqual(self.link.phase, 'BENCH_READY')
+        self.assertEqual(self.packets, [0])
+        self.assertIsNone(self.link.web_release_blocker(self.now))
+        return '2460c5a8-e58c-4ca3-b824-894b68ac5c00'
+
+    def test_direct_web_apply_and_session_grant(self):
+        request = self.start_direct_web()
+        self.assertFalse(self.link.keep_web_release(request, 11, self.now))
+        self.link.accept_web_release(request, 11)
+        self.assertFalse(self.link.keep_web_release(request, 12, self.now))
+        self.assertFalse(self.link.keep_web_release('another-grant', 11, self.now))
+        self.tick()
+        self.assertEqual(self.packets, [0, 2])
+        self.assertTrue(self.link.keep_web_release(request, 11, self.now))
+        self.tick()
+        self.assertEqual(self.packets[-1], 1)
+        self.link.cancel_service('BENCH_STOP')
+        self.tick()
+        self.assertEqual(self.packets[-1], 0)
+        self.assertFalse(self.link.keep_web_release(request, 11, self.now))
+        self.assertEqual(self.link.web_release_blocker(self.now), 'BRAKE_RELEASE_ALREADY_REQUESTED')
+
+    def test_direct_web_grant_expires_without_session_and_does_not_recover(self):
+        request = self.start_direct_web()
+        self.link.accept_web_release(request, 11)
+        for _ in range(4):
+            self.tick(.10)
+        self.assertEqual(self.link.fault_reason, 'BENCH_WEB_LEASE_LOST')
+        self.assertFalse(self.link.keep_web_release(request, 11, self.now))
+        self.tick()
+        self.assertEqual(self.packets[-1], 0)
+        self.assertEqual(self.packets.count(2), 1)
+
+    def test_direct_web_keep_does_not_extend_absolute_window(self):
+        request = self.start_direct_web()
+        self.link.accept_web_release(request, 11)
+        while self.now + .101 < self.link.release_deadline:
+            self.tick(.10)
+            self.assertTrue(self.link.keep_web_release(request, 11, self.now))
+        self.tick(.15)
+        self.assertEqual(self.link.fault_reason, 'BENCH_WINDOW_EXPIRED')
+        self.assertEqual(self.packets[-1], 0)
+
+    def test_direct_web_loss_of_rc_at_apply_keeps_gate_closed(self):
+        request = self.start_direct_web()
+        self.link.accept_web_release(request, 11)
+        self.rc_ok = False
+        self.tick()
+        self.assertEqual(self.packets, [0, 0])
+        self.assertEqual(self.link.phase, 'BENCH_FINISHED')
 
     def test_requires_manual_apply_before_release(self):
         self.pwm = 2000

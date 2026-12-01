@@ -219,3 +219,51 @@ service_release()
 rc_valid = false; service_rx(1); tick(); read(999, 999)
 rc_valid = true; service_rx(1); tick(); read(999, 999)
 print("Pixhawk isolated service arbitration: OK")
+
+-- WEB has its own wire profile and never reads CH8.
+config.UGVB_SERVICE = 2
+rc.get_pwm = function(_, channel)
+    assert(channel == 3, "WEB consulted CH8")
+    return throttle
+end
+local function web_rx(state)
+    rx(state, 0, 0, 255, "UGVWEBBR01")
+end
+local function web_start()
+    rc_valid, throttle, armed = true, 1500, false
+    config.UGVB_SERVICE = 2
+    update = dofile("pixhawk/ugv_brake.lua")
+    web_rx(0); tick(); read(999, 999)
+end
+local function web_release()
+    web_start()
+    web_rx(2); settle(); read(2000, 2000)
+end
+web_start()
+service_rx(2); rx(2); tick(); read(999, 999)
+web_rx(0); web_rx(2); tick(); read(999, 999) -- STOP wins in the same batch.
+web_release()
+web_rx(0); tick(); read(999, 999)
+web_rx(0); tick(); web_rx(2); tick(); read(999, 999) -- One grant per Lua run.
+web_release()
+tick(149); read(2000, 2000)
+tick(1); read(999, 999) -- Owner lease.
+web_rx(1); tick(); read(999, 999)
+web_release()
+rc_valid = false; web_rx(1); tick(); read(2000, 2000) -- WEB direct ignores RC/ELRS loss.
+throttle = 1550; web_rx(1); tick(); read(2000, 2000) -- CH3 gate is CH8-service only.
+armed = true; web_rx(1); tick(); read(999, 999) -- Armed still clamps WEB.
+armed = false; web_rx(1); tick(); read(999, 999) -- Prior grant consumed; no auto re-RELEASE.
+web_release()
+config.UGVB_SERVICE = 1; service_rx(2); tick(); read(999, 999)
+config.UGVB_SERVICE = 2; web_rx(1); tick(); read(999, 999)
+web_release()
+rc_valid = false; web_rx(1); tick(); read(2000, 2000)
+web_rx(0); tick(); read(999, 999) -- STOP/APPLY still immediate without RC.
+web_release()
+-- settle() after RESET advances 200 ms; window is web_window - period = 14950 ms.
+for _ = 1, 147 do
+    web_rx(1); tick(100); read(2000, 2000)
+end
+web_rx(1); tick(50); read(999, 999) -- Absolute 15 s WEB window, even with KEEP.
+print("Pixhawk direct WEB arbitration: OK")

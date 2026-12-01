@@ -1,0 +1,33 @@
+{
+  "inhibit": true,
+  "servo5": 999,
+  "servo6": 999,
+  "brake_command": "APPLY",
+  "servo_state": "FRESH",
+  "stop_latch": true,
+  "movement_allowed": false,
+  "armed": {
+    "state": "FRESH",
+    "value": "DISARMED"
+  },
+  "flight_mode": {
+    "state": "FRESH",
+    "value": {
+      "autopilot": 3,
+      "base_mode": 1,
+      "custom_mode": 4,
+      "vehicle_type": 10
+    }
+  },
+  "web_brake": {
+    "mode": "INACTIVE",
+    "release_blocker": "BRAKE_SERVICE_REQUIRED",
+    "apply_available": true,
+    "apply_blocker": null,
+    "test_phase": null,
+    "test_id": null,
+    "go_remaining_s": null,
+    "record_remaining_s": null
+  }
+}
+HOLD_OK

@@ -1,0 +1,60 @@
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -127,7 +127,7 @@
+     parser.add_argument('--functional-brake-boot-id', help='Bench-approved functional brake lease for this boot')
+     parser.add_argument('--brake-hold-only', action='store_true',
+                         help='Bench GPIO17 verification with HOLD as the only brake message')
+-    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM', 'VESC_ISOLATED_WEB_ONLY'),
++    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM', 'VESC_ISOLATED_WEB_ONLY', 'VESC_ISOLATED_WEB_MANUAL'),
+                         help='One explicitly approved stationary brake service cycle')
+     pwm = parser.add_mutually_exclusive_group()
+     pwm.add_argument('--observe-brake-pwm', action='store_true')
+@@ -350,18 +350,27 @@
+                         if not os.path.isfile(args.inhibit_file) or not guarded.policy.blocked():
+                             raise RuntimeError('Isolated brake cycle requires the active inhibit marker')
+                         web_only = args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_ONLY'
+-                        brake = BenchBrakeLink(
+-                            reader, control, production, encoder,
+-                            (lambda: None) if web_only else diagnostics.service_rc,
+-                            rc_health=lambda: diagnostics.sys,
+-                            parameters=lambda: diagnostics.params,
+-                            web_confirm=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_CONFIRM',
+-                            web_direct=web_only,
+-                            rc_interval_blocker=(
+-                                (lambda: None) if web_only else
+-                                (lambda: None if diagnostics.brake_rc_state == 'VERIFIED'
+-                                 else 'BRAKE_RC_INTERVAL_' + diagnostics.brake_rc_state)),
+-                            inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
++                        if args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_MANUAL':
++                            from production_stop.brake_test_phase import read_armed
++                            from production_stop.web_manual_link import WebManualBrakeLink
++                            brake = WebManualBrakeLink(
++                                reader, control, production, encoder,
++                                parameters=lambda: diagnostics.params,
++                                diagnostic_armed=lambda: read_armed() is not None,
++                                inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
++                        else:
++                            brake = BenchBrakeLink(
++                                reader, control, production, encoder,
++                                (lambda: None) if web_only else diagnostics.service_rc,
++                                rc_health=lambda: diagnostics.sys,
++                                parameters=lambda: diagnostics.params,
++                                web_confirm=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_CONFIRM',
++                                web_direct=web_only,
++                                rc_interval_blocker=(
++                                    (lambda: None) if web_only else
++                                    (lambda: None if diagnostics.brake_rc_state == 'VERIFIED'
++                                     else 'BRAKE_RC_INTERVAL_' + diagnostics.brake_rc_state)),
++                                inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
+
+                         def gpio_observer(contact, observed_at):
+                             with reader.lock:
+@@ -375,7 +384,7 @@
+                                           release_inhibited=guarded.policy.blocked)
+                     production.brake = brake
+                     reader.owner_lost = brake.owner_lost
+-                elif args.brake_hold_only:
++                elif args.brake_hold_only or args.isolated_brake_cycle:
+                     raise RuntimeError('Brake HOLD-only requires the current Pi boot id')
+             except OSError:
+                 if args.brake_hold_only:

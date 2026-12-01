@@ -1,0 +1,258 @@
+diff --git a/production_stop/bench_brake_link.py b/production_stop/bench_brake_link.py
+index 8fe8e37..d63a7fb 100644
+--- a/production_stop/bench_brake_link.py
++++ b/production_stop/bench_brake_link.py
+@@ -10,7 +10,8 @@ class BenchBrakeLink(BrakeLink):
+     setup_s = 30.0
+     release_s = 3.0
+ 
+-    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, web_confirm=False, web_direct=False, **kwargs):
++    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, web_confirm=False, web_direct=False,
++                 rc_interval_blocker=lambda: None, **kwargs):
+         super().__init__(reader, disarm, stop, encoder, rc_snapshot,
+                          hold_only=True, **kwargs)
+         self.inhibited = inhibited
+@@ -18,6 +19,7 @@ class BenchBrakeLink(BrakeLink):
+             raise ValueError('Brake command sources must be exclusive')
+         self.web_confirm = web_confirm
+         self.web_direct = web_direct
++        self.rc_interval_blocker = rc_interval_blocker
+         if web_direct:
+             self.wire_name = b'UGVWEBBR01'
+         self.web_actor_id = None
+@@ -28,10 +30,13 @@ class BenchBrakeLink(BrakeLink):
+         self.release_deadline = None
+         self.front_at = None
+         self.phase = 'BENCH_WAIT_APPLY'
++        # Visible while WAIT_APPLY; never weakens gates ? only names the unmet condition.
++        self.wait_reason = 'BENCH_WAITING_FIRST_HEARTBEAT'
+ 
+     def cancel_service(self, reason):
+         if self.phase != 'BENCH_FINISHED':
+             self.phase, self.fault_reason = 'BENCH_FINISHED', reason
++            self.wait_reason = None
+ 
+     def observe_front(self, contact, observed_at):
+         # The owner calls this under the reader lock before any journal I/O.
+@@ -50,6 +55,8 @@ class BenchBrakeLink(BrakeLink):
+             now = self.reader.clock()
+             if not finite(now) or now >= self.setup_deadline:
+                 self.cancel_service('BENCH_WINDOW_EXPIRED')
++            else:
++                self.wait_reason = 'BRAKE_HEARTBEAT_UNAVAILABLE'
+         else:
+             self.cancel_service('BENCH_OWNER_LOST')
+         super().owner_lost()
+@@ -60,6 +67,8 @@ class BenchBrakeLink(BrakeLink):
+         except Rejected:
+             if self.phase != 'BENCH_WAIT_APPLY':
+                 self.cancel_service('BENCH_HEARTBEAT_LOST')
++            elif self.wait_reason is None:
++                self.wait_reason = 'BRAKE_HEARTBEAT_UNAVAILABLE'
+             raise
+ 
+     def _fail(self, reason):
+@@ -78,9 +87,18 @@ class BenchBrakeLink(BrakeLink):
+         if self.front_at is None or not 0 <= now - self.front_at < .5:
+             return None, 'BENCH_GPIO_UNAVAILABLE'
+         params = self.parameters()
+-        if any(params.get(name, {}).get('value') != expected for name, expected in (
+-                ('UGVB_SERVICE', 2 if self.web_direct else 1), ('UGVB_CH_APPLY', 999), ('UGVB_CH_RELEASE', 2000))):
+-            return None, 'BRAKE_RC_PROFILE_UNVERIFIED'
++        expected_service = 2 if self.web_direct else 1
++        service = params.get('UGVB_SERVICE', {}).get('value')
++        if service is None:
++            return None, 'BRAKE_UGVB_SERVICE_UNREAD'
++        if service != expected_service:
++            return None, 'BRAKE_UGVB_SERVICE_MISMATCH'
++        for name, expected in (('UGVB_CH_APPLY', 999), ('UGVB_CH_RELEASE', 2000)):
++            if params.get(name, {}).get('value') != expected:
++                return None, 'BRAKE_RC_PROFILE_UNVERIFIED'
++        interval = self.rc_interval_blocker()
++        if interval:
++            return None, interval
+         return self._operator_request(now, web_direct=self.web_direct)
+ 
+     def _fresh_hold(self, now):
+@@ -135,6 +153,11 @@ class BenchBrakeLink(BrakeLink):
+             if request == self.HOLD:
+                 self.phase = 'BENCH_READY'
+                 self.ready_epoch = self.reader.heartbeat_safety_serial
++                self.wait_reason = None
++            else:
++                # CH8 profiles still need APPLY; WEB_ONLY returns HOLD without CH8.
++                self.wait_reason = reason or ('BRAKE_CH8_APPLY_REQUIRED'
++                                              if not self.web_direct else 'BENCH_READY_CONDITION_UNMET')
+             return self.HOLD
+         if (self.ready_epoch != self.reader.heartbeat_safety_serial or self.last_sent is None
+                 or not 0 <= now - self.last_sent < self.LEASE):
+diff --git a/production_stop/owner_bridge.py b/production_stop/owner_bridge.py
+index fa9dbf7..9c075c3 100644
+--- a/production_stop/owner_bridge.py
++++ b/production_stop/owner_bridge.py
+@@ -209,6 +209,8 @@ class OwnerProductionStop:
+         status = dict(mode=mode, release_blocker=blocker, apply_available=brake is not None)
+         if brake is not None and brake.isolated_service:
+             status['permit'] = brake.phase
++            status['ready_blocker'] = (brake.wait_reason
++                                       if brake.phase == 'BENCH_WAIT_APPLY' else None)
+         return status
+ 
+     def web_brake(self, operation, actor_id, actor, request_id):
+diff --git a/owner/stop_latch_test/diagnostics.py b/owner/stop_latch_test/diagnostics.py
+index ea478be..406bd2a 100644
+--- a/owner/stop_latch_test/diagnostics.py
++++ b/owner/stop_latch_test/diagnostics.py
+@@ -63,10 +63,14 @@ HOME_SENDS = {
+ HOME_STATES = tuple(HOME_SENDS) + ('PROBING_HOME', 'WAIT_HOME_ACK', 'WAIT_HOME_POSITION', 'WAIT_HOME_ORIGIN')
+ LOCAL_EKF_PENDING = ('PROBING_ORIGIN', 'WAIT_ID49', 'SRC2_ORIGIN_CONFIRMED', 'WAIT_SRC2_ACK') + HOME_STATES
+ LOCAL_POSITION_INTERVALS = (100000, 0)
++BRAKE_RC_INTERVAL_US = 100000
++# Fetch service/RC profile before the longer CH8/MODE list so BENCH_READY can clear sooner.
++BRAKE_SERVICE_FIRST = ('UGVB_SERVICE', 'UGVB_CH_APPLY', 'UGVB_CH_RELEASE', 'UGVB_APPLY_ONLY',
++                       'RC3_TRIM', 'RC3_DZ', 'RC_OPTIONS', 'RC8_OPTION', 'RCMAP_THROTTLE')
+ 
+ 
+ class Diagnostics:
+-    def __init__(self,reader,encoder,query=False,write=os.write,*,brake_query=False,export_params=False, pwm_observe=False, pwm_interval=None, manual_readback=False, ch8_readback=False, navigation_readback=False, local_position_interval=None):
++    def __init__(self,reader,encoder,query=False,write=os.write,*,brake_query=False,export_params=False, pwm_observe=False, pwm_interval=None, manual_readback=False, ch8_readback=False, navigation_readback=False, local_position_interval=None, brake_rc_readback=False):
+         if local_position_interval is not None and (local_position_interval not in LOCAL_POSITION_INTERVALS
+                                                     or not navigation_readback):
+             raise ValueError('LOCAL_POSITION_NED interval requires navigation readback')
+@@ -77,7 +81,9 @@ class Diagnostics:
+                                              (BRAKE_PARAMS if brake_query else ())))
+         self.manual_readback = manual_readback
+         self.navigation_readback = navigation_readback
+-        self.track_readback_epoch = manual_readback or ch8_readback or navigation_readback
++        self.track_readback_epoch = manual_readback or ch8_readback or navigation_readback or brake_rc_readback
++        self.brake_rc_state = 'GET' if brake_rc_readback else 'DISABLED'
++        self.brake_rc_deadline = None
+         self.readback_epoch = reader.heartbeat_safety_serial if self.track_readback_epoch else None
+         self.firmware = self.origin = self.home = None
+         self.local_position = None
+@@ -93,7 +99,7 @@ class Diagnostics:
+         if manual_readback:
+             self.requested += MANUAL_READBACK
+         if ch8_readback:
+-            self.requested = tuple(dict.fromkeys(CH8_READBACK + self.requested))
++            self.requested = tuple(dict.fromkeys(BRAKE_SERVICE_FIRST + CH8_READBACK + self.requested))
+         if navigation_readback:
+             self.requested = tuple(dict.fromkeys(NAVIGATION_READBACK + self.requested))
+         self.queue = deque(self.requested)
+@@ -292,10 +298,61 @@ class Diagnostics:
+                     'parameters': [self.export_rows[i] for i in sorted(self.export_rows)]
+                     if self.export_state == 'COMPLETE' else []}
+ 
++    def service_rc(self):
++        if (self.brake_rc_state == 'VERIFIED'
++                and self.readback_epoch == self.reader.heartbeat_safety_serial):
++            return self.rc
++        return None
++
++    def _observe_brake_rc_interval(self, kind, msg):
++        state = self.brake_rc_state
++        if kind == 'MESSAGE_INTERVAL' and msg.message_id == mav.MAVLINK_MSG_ID_RC_CHANNELS:
++            if state in ('GET_SENT', 'VERIFY_SENT'):
++                if msg.interval_us == BRAKE_RC_INTERVAL_US:
++                    self.brake_rc_state = 'VERIFIED'
++                else:
++                    self.brake_rc_state = 'SET' if state == 'GET_SENT' else 'MISMATCH'
++        elif (state == 'SET_SENT' and kind == 'COMMAND_ACK' and
++              msg.command == mav.MAV_CMD_SET_MESSAGE_INTERVAL and
++              (msg.target_system, msg.target_component) in ((0, 0), (255, 190))):
++            self.brake_rc_state = 'VERIFY' if msg.result == mav.MAV_RESULT_ACCEPTED else 'REJECTED'
++
++    def _tick_brake_rc_interval(self, fd, command_pending):
++        state = self.brake_rc_state
++        now = self.reader.clock()
++        if state in ('GET_SENT', 'SET_SENT', 'VERIFY_SENT'):
++            if now >= self.brake_rc_deadline:
++                self.brake_rc_state = 'TIMEOUT'
++            return
++        if state not in ('GET', 'SET', 'VERIFY') or command_pending:
++            return
++        heartbeat = self.reader.messages.get('HEARTBEAT')
++        if (self.reader.state != 'READING' or self.reader.source != (1, 1)
++                or heartbeat is None or not 0 <= now - heartbeat[0] < 1
++                or heartbeat[1].base_mode & 128 or heartbeat[1].custom_mode != 4):
++            return
++        setting = state == 'SET'
++        command = mav.MAV_CMD_SET_MESSAGE_INTERVAL if setting else mav.MAV_CMD_GET_MESSAGE_INTERVAL
++        message = mav.MAVLink_command_long_message(
++            1, 1, command, 0, mav.MAVLINK_MSG_ID_RC_CHANNELS,
++            BRAKE_RC_INTERVAL_US if setting else 0, 0, 0, 0, 0, 0,
++        )
++        try:
++            packet = message.pack(self.encoder)
++            if self.write(fd, packet) != len(packet):
++                raise OSError('Partial RC interval request')
++            self.encoder.seq = (self.encoder.seq + 1) % 256
++            self.brake_rc_state, self.brake_rc_deadline = state + '_SENT', now + 2
++        except OSError:
++            self.brake_rc_state = 'IO_ERROR'
++
+     def _refresh_readback_epoch(self):
+         if not self.track_readback_epoch or self.readback_epoch == self.reader.heartbeat_safety_serial:
+             return
+         self.readback_epoch = self.reader.heartbeat_safety_serial
++        if self.brake_rc_state != 'DISABLED':
++            self.brake_rc_state = 'GET'
++            self.brake_rc_deadline = None
+         self.firmware = self.origin = self.home = self.rc = self.sys = self.servo_pwm = self.last_query = None
+         self.local_position = None
+         self.lpn_samples.clear()
+@@ -314,6 +371,8 @@ class Diagnostics:
+             if k in ('RC_CHANNELS_OVERRIDE','MANUAL_CONTROL'):
+                 self.overrides.append(dict(type=k,source=[msg.get_srcSystem(),msg.get_srcComponent()],at=now))
+             if (msg.get_srcSystem(),msg.get_srcComponent())!=(1,1):return
++            if self.brake_rc_state != 'DISABLED':
++                self._observe_brake_rc_interval(k, msg)
+             if self.navigation_readback and self.reader.source == (1, 1):
+                 self._observe_local_ekf(k, msg, now)
+             self._observe_pwm(k, msg, now)
+@@ -463,6 +522,7 @@ class Diagnostics:
+             self._refresh_readback_epoch()
+             if self._tick_local_ekf(fd, command_pending):
+                 return
++            self._tick_brake_rc_interval(fd, command_pending)
+             self._tick_pwm(fd, command_pending)
+             if self.pwm_request_state != 'SENT' or self.lpn_request_state != 'WAITING':
+                 self._tick_local_position(fd, command_pending)
+@@ -595,6 +655,8 @@ class Diagnostics:
+                                                            if self.local_home_before else None)
+                 if self.lpn_interval is not None:
+                     result['local_position_rate'] = self._local_position_rate(now)
++            if self.brake_rc_state != 'DISABLED':
++                result['brake_rc_interval'] = self.brake_rc_state
+             if self.pwm_observe:
+                 result['brake_pwm'] = self._pwm_snapshot(aged)
+             return result
+diff --git a/owner/stop_latch_test/hold_runner.py b/owner/stop_latch_test/hold_runner.py
+index 8c5dcf4..848fc43 100644
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -274,7 +274,8 @@ def main(*, interlock_io=None, native_interlock=None):
+                             ch8_readback=bool(args.isolated_brake_cycle or
+                                               (args.functional_brake_boot_id and not args.brake_hold_only)),
+                             navigation_readback=args.navigation_readback,
+-                            local_position_interval=args.local_position_interval_us)
++                            local_position_interval=args.local_position_interval_us,
++                            brake_rc_readback=bool(args.isolated_brake_cycle))
+     nav=None
+     if args.externalnav_observe_only or args.externalnav_tx:
+         from stop_latch_test.externalnav import ExternalNav
+@@ -348,11 +349,13 @@ def main(*, interlock_io=None, native_interlock=None):
+                         if not os.path.isfile(args.inhibit_file) or not guarded.policy.blocked():
+                             raise RuntimeError('Isolated brake cycle requires the active inhibit marker')
+                         brake = BenchBrakeLink(
+-                            reader, control, production, encoder, lambda: diagnostics.rc,
++                            reader, control, production, encoder, diagnostics.service_rc,
+                             rc_health=lambda: diagnostics.sys,
+                             parameters=lambda: diagnostics.params,
+                             web_confirm=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_CONFIRM',
+                             web_direct=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_ONLY',
++                            rc_interval_blocker=(lambda: None if diagnostics.brake_rc_state == 'VERIFIED'
++                                                 else 'BRAKE_RC_INTERVAL_' + diagnostics.brake_rc_state),
+                             inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
+ 
+                         def gpio_observer(contact, observed_at):

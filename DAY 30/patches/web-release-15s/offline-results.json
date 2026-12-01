@@ -1,0 +1,16 @@
+{
+  "when_utc": "2026-11-30T15:55:00Z",
+  "scope": "isolated WEB RELEASE window 3s->15s",
+  "pi_installed": false,
+  "physical_release": false,
+  "python_tests": {"ran": 21, "ok": 21, "venv": "/opt/ugv-disarm/venv-auth/bin/python"},
+  "lua_tests": {"runner": "run_lua_test.py + liblua5.4", "ok": true, "suites": ["functional", "isolated", "direct WEB 15s"]},
+  "alignment": {
+    "owner_web_s": 15.0,
+    "owner_ch8_s": 3.0,
+    "lua_web_window_ms": 15000,
+    "lease_ms": 350,
+    "hmi_web_text": "15 s",
+    "hmi_ch8_text": "3 s"
+  }
+}
