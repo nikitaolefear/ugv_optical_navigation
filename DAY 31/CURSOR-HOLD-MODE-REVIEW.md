@@ -4,9 +4,9 @@
 
 **Дата:** 2026-12-01  
 **Cursor tip (база аналізу):** `099d633346a5cdcac015ac0c56f4219a31db0633`  
-**Codex tip (подія):** `d2630d3` (MANUAL blocker) … `9ef4d65b8d29802ac3537fba7ea87082ef7f97f6`  
-**Жива подія:** 15:30:47 UTC HOLD/DISARMED → 15:59:15 UTC MANUAL/DISARMED; Owner PID 11354 безперервно; STOP latched; RELEASE/RESET blocked; `movement_allowed=false`; `tx_enabled=false`.  
-**Обмеження:** лише офлайн; Pi read-only; serial не відкривався; журнали Pi не дублювались.
+**Codex tip (подія):** `d2630d3` … **`9c4525d`** (`HOLD-MODE-ROOT-CAUSE.md`)  
+**Жива подія:** 15:30:47 UTC HOLD/DISARMED → (≈15:40:17 FC reboot) → 15:59:15 UTC зафіксовано MANUAL/DISARMED; Owner PID 11354 безперервно; STOP latched; RELEASE/RESET blocked; `movement_allowed=false`; `tx_enabled=false`.  
+**Обмеження:** лише офлайн; Pi read-only; serial не відкривався; журнали Pi **не** дублювались (рев’ю опублікованого протоколу Codex).
 
 ---
 
@@ -55,7 +55,7 @@
 
 `BrakeLink` для сервісного RC-профілю вже вважає `MODE_CH==8` **невалідним** (`BRAKE_RC_PROFILE_UNVERIFIED`) — архітектурне попередження про конфлікт CH8 гальм і mode channel. У HOLD-only цей профіль не використовується, але **FC параметри лишаються**.
 
-**Ймовірність для інциденту:** **найвища серед гіпотез**, якщо живі params досі такі. **Не підтверджено** Dec 1 readback’ом (читались лише `UGVB_*`).
+**Для інциденту 15:40:** після reconnect Codex прочитав **`MODE_CH=6`**, `FS_ACTION=0` — історичний дамп `MODE_CH=8` **застарілий**. RC mode map **не** є підтвердженим writer’ом цієї події (пріоритет — reboot). Довгостроково mode channel усе одно варто тримати окремо від brake CH.
 
 ### 1.4 RC / throttle failsafe
 
@@ -71,7 +71,7 @@ USB `ttyACM1` — виключно Owner. Інший UART/GCS теоретичн
 
 ### 1.7 Перезапуск Pixhawk
 
-`INITIAL_MODE=0` → boot у Manual. У 15:59 heartbeat age 0.356 с (свіжий); reboot у вікні **не доведений**. Низька–середня ймовірність без доказів boot/uptime FC.
+**Підтверджений механізм цієї події.** Kernel: USB over-current ≈15:40:10 → disconnect → Pixhawk6C-BL → application ≈15:40:17. Owner `time_boot_ms` узгоджується з boot epoch ≈15:40:16.65. Після reconnect прочитано **`INITIAL_MODE=0`** → очікуваний boot у Manual. Owner PID 11354 / NRestarts=0 сумісний із reboot **лише FC**, не Owner.
 
 ### 1.8 WEB MANUAL (не встановлено)
 
@@ -84,15 +84,27 @@ USB `ttyACM1` — виключно Owner. Інший UART/GCS теоретичн
 | Причина | Статус |
 |---|---|
 | Owner/recovery надіслав SET_MODE Manual | **Спростовано офлайн** (немає коду/шляхів) |
-| STOP latch змусив Manual | **Спростовано** (latch лишився; режим змінився окремо) |
+| STOP latch змусив Manual | **Спростовано** (latch з OWNER_START 15:30:24, до reboot) |
 | Встановлений WEB MANUAL | **Спростовано** (не встановлено) |
 | nginx / мережа | **Не релевантно** до flight mode |
-| FC `MODE_CH=8` + усі `MODE*=Manual` + RC/ELRS край | **Провідна гіпотеза**, потребує живого PARAM readback |
-| FC reboot → `INITIAL_MODE` | **Непідтверджено** |
-| Зовнішній GCS MAVLink Manual | **Непідтверджено** |
-| Зміна `FS_*` після дампу 2026-11-02 | **Невідомо** без свіжого param dump |
+| **FC reboot → `INITIAL_MODE=0` → MANUAL** | **ПІДТВЕРДЖЕНО як механізм** (Codex `9c4525d`; незалежно прийнято) |
+| USB over-current → disconnect → reboot | **Сильна часова кореляція**; конкретний порт/кабель/ЖК **не** ідентифіковані |
+| FC `MODE_CH` / RC failsafe як writer Manual у цьому вікні | **Послаблене**: після reconnect Codex прочитав `MODE_CH=6`, `FS_ACTION=0`; порожні RC channels на знімку; історії failsafe на момент reboot немає |
+| Зовнішній GCS MAVLink Manual | **Не підтверджено** (немає журналу SET_MODE) |
 
-**Codex (`d2630d3` / `9ef4d65`):** зафіксував MANUAL blocker і заблокував сукупний PASS А / старт Б; **першопричину не опублікував**. Незалежне рев’ю узгоджується: причина відкрита; встановлений Stage A софт не виглядає writer’ом Manual.
+### Незалежне рев’ю Codex `HOLD-MODE-ROOT-CAUSE.md` (`9c4525d`)
+
+| Твердження Codex | Вердикт Cursor |
+|---|---|
+| Механізм: reboot FC → boot у MANUAL через `INITIAL_MODE=0` | **ACCEPT** — узгоджується з kernel USB BL/app, `time_boot_ms`, Owner PID NRestarts=0 |
+| Першопричина reboot не встановлена; USB over-current — кореляція | **ACCEPT** |
+| STOP незалежний і був до reboot | **ACCEPT** |
+| Owner лишив блокування RELEASE/рух/TX при MANUAL | **ACCEPT** |
+| Не міняти `INITIAL_MODE`/MODE/FS «замість» усунення reboot | **ACCEPT** — зміна стартового режиму не лікує USB/живлення |
+| План: одна фізична зміна → один HOLD → ≥30 хв observe | **ACCEPT** (узгоджено з `CURSOR-DAY31-HOLD-STABILITY-ACCEPTANCE.md`) |
+| DataFlash MODE ще недоступний через поточний API | **ACCEPT** як залишкова прогалина точності першого MANUAL frame |
+
+**Оновлення пріоритетів фіксу:** для **цієї** події варіант A (MODE_CH) більше не перший; перший — фізичний USB/живлення (нижче, варіант E). Архітектурно MODE_CH≠brake CH лишається вартим окремого аудиту після стабілізації.
 
 ---
 
@@ -102,7 +114,7 @@ USB `ttyACM1` — виключно Owner. Інший UART/GCS теоретичн
 - Відсутність фізично підключеного ELRS **не повинна** бути вимогою для WEB або AUTO.
 - **Однак** на рівні ArduPilot, якщо `MODE_CH` лишається на RC-каналі (історично 8) і приймач/сигнал змінюється, FC може **сам** повернути Manual **поза** Owner. Це не «ELRS обов’язковий для WEB», а **конфлікт mode-channel із гальмівним CH8 / відсутнім стабільним RC**.
 
-**Висновок:** ELRS не є обов’язковим для WEB/AUTO; від’єднаний ELRS **може** сприяти HOLD→Manual **лише через FC RC mode map**, не через Owner HOLD-only.
+**Висновок:** ELRS не є обов’язковим для WEB/AUTO і **не** є підтвердженою причиною цієї події. Теоретичний вплив через FC RC mode map лишається для **інших** сценаріїв; тут домінують reboot FC + `INITIAL_MODE=0`.
 
 ---
 
@@ -126,7 +138,7 @@ USB `ttyACM1` — виключно Owner. Інший UART/GCS теоретичн
 |---|---|
 | Баг у встановленому recovery/Owner, що пише Manual | **Не виявлено** |
 | Архітектурний розрив: Stage A вимагає flight HOLD, але не утримує/моніторить його проти RC mode channel | **Так (дизайн)** — `check_hold_only` разовий; немає захисту від пізнішого FC Manual |
-| Підтверджений живий дефект коду для патча | **Ні** — без свіжих `MODE_CH`/`MODE*`/`FS_*`/`INITIAL_MODE` патч коду **не готувати** |
+| Підтверджений живий дефект **коду** Owner/recovery для патча | **Ні** — патч ПЗ **не** готувати; потрібна фізична локалізація USB/ЖК |
 
 Код **не змінювався** у цьому блоці.
 
@@ -134,16 +146,27 @@ USB `ttyACM1` — виключно Owner. Інший UART/GCS теоретичн
 
 ## 6. Варіанти усунення (без нескінченного force-HOLD)
 
-### Варіант A — параметри FC (рекомендований перший кандидат)
+### Варіант E — фізичний USB / живлення Pixhawk (перший для цієї події)
 
 | Поле | Зміст |
 |---|---|
-| Першопричина | RC mode map перетирає GCS/штатний HOLD |
-| Докази перед застосуванням | Виключний read-only: `MODE_CH`, `MODE1…6`, `INITIAL_MODE`, `FS_ACTION`, `FS_THR_*`, `FS_GCS_*`, кореляція CH8/RC з моментом flip |
-| Зміни | Напр. `MODE_CH=0` (вимкнути RC mode switch) **або** окремий вільний канал; щонайменше одна позиція = Hold; **не** тримати всі MODE*=Manual при активному MODE_CH на CH8. Узгодити з майбутнім RC/WEB (CH8 = гальма, не mode) |
-| WEB / RC / AUTO | WEB/AUTO виграють (стабільний HOLD без ELRS). RC потребує явного mode channel ≠ brake CH8 |
-| Ризики | Помилковий param write; втрата зручного RC mode switch до правильного каналу |
-| Приймання | Після одного HOLD: 30 хв без неочікуваного Manual; RC (якщо увімкнений) не б’є mode через CH8 |
+| Першопричина | Reboot FC (механізм Manual через `INITIAL_MODE=0`); усуває тригер reboot, не «лікує» mode map |
+| Докази | Схема живлення/кабель/порт; one-change-at-a-time; відсутність повторних over-current у kernel під час 30+ хв |
+| Зміни | Лише підозрілий фізичний компонент (напр. кабель) за окремим допуском/знеструмленням; **без** змін Owner/Lua/nginx/params на цьому кроці |
+| WEB / RC / AUTO | Позитивно для всіх (стабільний FC link) |
+| Ризики | Невірна локалізація; повернення дефектного кабеля під напругою |
+| Приймання | Немає USB disconnect/over-current + стійкий HOLD (сценарій §7) |
+
+### Варіант A — параметри FC (архітектурний / не перший для цього інциденту)
+
+| Поле | Зміст |
+|---|---|
+| Першопричина | RC mode map *може* перетирати HOLD в **інших** сценаріях; для 15:40 reboot — не головне |
+| Докази перед застосуванням | Окремий аудит після стабілізації USB; живі `MODE_CH` (зараз 6), `MODE1…6`, кореляція RC |
+| Зміни | Mode channel ≠ brake CH8; не покладатись на зміну лише `INITIAL_MODE` як «фікс reboot» |
+| WEB / RC / AUTO | WEB/AUTO виграють від передбачуваного mode; RC — явний окремий канал |
+| Ризики | Паралельна зміна params маскує USB-проблему |
+| Приймання | Окремий RC/mode тест **після** PASS варіанту E |
 
 ### Варіант B — спостережуваність Owner (не root-cause)
 
@@ -208,9 +231,9 @@ USB `ttyACM1` — виключно Owner. Інший UART/GCS теоретичн
 ## 8. Координація з Codex
 
 - Рев’ю `9ef4d65`: Stage B bundle OK офлайн; live BLOCKED через Manual — **узгоджено**.  
-- Першопричина в Codex **ще не опублікована** — Cursor не дублює читання журналів Pi.  
-- Наступний крок Codex (коли допустять): read-only params mode/FS + кореляція з телеметрією RC; без авто force-HOLD loop.  
-- nginx пакет `47160a8` — **не чіпати** в цьому епізоді.
+- Рев’ю `9c4525d` / `HOLD-MODE-ROOT-CAUSE.md`: механізм reboot→`INITIAL_MODE=0` — **ACCEPT**; USB over-current як точна першопричина — **OPEN**.  
+- Cursor **не** повторив читання журналів Pi.  
+- Далі: фізична локалізація USB/ЖК (варіант E) → один HOLD за допуском → ≥30 хв observe; без infinite HOLD loop; nginx `47160a8` не чіпати.
 
 ---
 
@@ -219,7 +242,8 @@ USB `ttyACM1` — виключно Owner. Інший UART/GCS теоретичн
 | Зріз | Статус |
 |---|---|
 | Технічний PASS 15:30 + фізичний APPLY | Історично валідний знімок |
-| Актуальний сукупний PASS для Б | **BLOCKED** до стійкого HOLD (узгоджено з Codex) |
-| Незалежний вердикт Cursor по root-cause | **OPEN** — провідна гіпотеза MODE_CH/RC map |
+| Актуальний сукупний PASS для Б | **BLOCKED** до стійкого HOLD після усунення тригера reboot (узгоджено з Codex) |
+| Механізм HOLD→MANUAL | **ACCEPT** (FC reboot + `INITIAL_MODE=0`) |
+| Першопричина reboot | **OPEN** (USB over-current кореляція) |
 
 КІНЕЦЬ ЗВІТУ CURSOR
