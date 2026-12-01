@@ -22,6 +22,7 @@
 - Картка оператора: `OPERATOR-ACCEPTANCE-CHECKLIST.md`
 - Послідовність після обіду: `OPERATOR-AFTER-LUNCH-CARD.md`
 - Checkpoint: `CURSOR-CHECKPOINT.md`
+- Resume після сну: `CURSOR-RESUME.md`
 - Етапи А–Г встановлення: `INSTALL-ACCEPTANCE-GATES.md`
 - Codex preflight А/Б: `integration/PRACTICAL-START.md` (у гілці Codex / зібраному bundle)
 - Встановлення і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`
