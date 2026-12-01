@@ -109,3 +109,14 @@ NetworkManager dispatcher включено. Перезапуск Owner не по
 Живий TLS SAN не прочитано через відсутність sudo-автентифікації.
 DHCP reservation та доступ до чинного CA не підтверджені. Nginx BLOCKED.
 Порядок і rollback описано в integration/NGINX-PREFLIGHT.md.
+
+## Етап Б — офлайн-комплект звірено
+
+Проміжний SHA 4c1ab43ea11ebf87c288dc1b13008a41bc58828f. Інсталяційні
+файли збігаються з 39075bad, SHA staging збігаються з маніфестом.
+Етап Б BLOCKED: актуальний HOLD, фактична Lua-база та окремий допуск.
+Owner не зупиняли. Поточний Owner не має read-only Lua API. Порядок
+виключної перевірки та rollback збережено в integration/STAGE-B-PREFLIGHT.md.
+Немає нових приватних або великих файлів чи rollback-копій на Pi.
+
+КІНЕЦЬ ЗВІТУ CODEX.
