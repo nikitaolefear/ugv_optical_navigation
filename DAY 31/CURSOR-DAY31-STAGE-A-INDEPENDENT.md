@@ -1,39 +1,22 @@
 # CURSOR | DAY 31
 
-# Незалежне приймання етапу А
+# Незалежне приймання етапу А — статус після MANUAL drift
 
-**Джерело:** GitHub `codex/day31-brakes-integration`  
-**SHA протоколу:** `a301bf3a23d37fd84f1a2ce67448852c501d370d`  
-(`Record successful HOLD-only recovery and technical acceptance`).  
-Cursor **не** повторював живу діагностику на Pi.
+## Історичний технічний знімок (залишається фактом журналу)
 
-## Матриця приймання
+**Джерело:** Codex `a301bf3` · 15:30 UTC  
+`ready=true`, 11/11, Owner PID 11354, HOLD/DISARMED, APPLY-only readback pre-start, STOP latched, RELEASE/TX/рух заблоковані.  
+Після install оператор підтвердив фізичний APPLY L/R.
 
-| Критерій | Доказ у протоколі Codex / оператора | Вердикт |
-|---|---|---|
-| `check_hold_only.py` → `ready=true` | JSON verifier після старту Owner | PASS |
-| 11/11 перевірок | Усі ключі `checks` = true | PASS |
-| Owner active | PID 11354, active | PASS |
-| Єдиний власник serial | ttyACM1 лише Owner; ttyACM0 вільний | PASS |
-| HOLD/DISARMED | Owner heartbeat + pre-start snapshot | PASS |
-| APPLY-only | `fc_apply_only=true`; PWM 999/999 команда | PASS |
-| RELEASE blocked | `release_blocked`, STOP latched, RESET недоступний | PASS |
-| `movement_allowed=false` | `movement_blocked=true` | PASS |
-| `tx_enabled=false` | `externalnav_tx_off` (TX off, sent=0) | PASS |
-| Inhibit | `inhibit_present=true`, довірений | PASS |
-| Фізичний APPLY L/R після install | Оператор підтвердив окремо ліве й праве (цей допуск Cursor) | PASS |
+## Актуальний сукупний статус (обов’язковий для етапу Б)
 
-## Обмеження readback параметрів FC
+**Джерело:** Codex `d2630d3` / `9ef4d65` · 15:59 UTC  
+Той самий Owner PID 11354, STOP/inhibit/RELEASE/TX/рух OK, але **`custom_mode=0` (MANUAL)**.
 
-Базовий Owner **не публікує** `UGVB_APPLY_ONLY` / `UGVB_SERVICE` у своєму API.  
-Codex зчитав їх **виключним readback безпосередньо перед запуском Owner** і передав у verifier як `operator_apply_only_readback=1` (SERVICE=0 з того ж знімка). Параметри й режим після старту не змінювали.
+# Актуальний вердикт для продовження: **BLOCKED**
 
-**Оцінка Cursor:** це **схвалений шлях** `check_hold_only` (не обхід воріт). Обмеження зафіксоване, **не** знижує вердикт до FAIL/BLOCKED за наявності `ready=true` і фізичного APPLY.
+Поки немає стійкого HOLD/DISARMED і розгляду причини (див. `CURSOR-HOLD-MODE-REVIEW.md`), етап Б і «зелений» сукупний PASS А **не** відкривати.
 
-## Незалежний вердикт
-
-# **PASS**
-
-Етап А прийнято незалежно. Етап Б і nginx лишаються **поза** цим вердиктом і потребують окремих допусків.
+Історичний 15:30 PASS **не скасовується** як запис, але **недостатній** для допуску Б після підтвердженого drift режиму.
 
 КІНЕЦЬ ЗВІТУ CURSOR
