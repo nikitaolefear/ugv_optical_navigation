@@ -10,6 +10,7 @@
 - Рев’ю збірки `a9427b9`: `CURSOR-DAY31-REVIEW-a9427b9.md`
 - Рев’ю фінальної збірки `5f5c2f4`: `CURSOR-DAY31-REVIEW-5f5c2f4.md`
 - Рев’ю recovery `db6496d`: `CURSOR-DAY31-REVIEW-db6496d.md`
+- Рев’ю recovery `f136b49`: `CURSOR-DAY31-REVIEW-f136b49.md`
 - Патч і HMI: `patches/web-manual-service/`
 - Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`
 - Встановлення і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`

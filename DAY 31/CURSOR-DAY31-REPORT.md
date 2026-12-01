@@ -1,98 +1,95 @@
 # CURSOR | DAY 31
 
 **Дата:** 2026-12-01  
+**Робоча директорія:** `C:\Users\user\UGV-Day30\wt`  
 **Гілка:** `feature/ugv-day31-web-manual-service`  
-**База:** DAY 30 closeout на `feature/ugv-day30-web-ready-fix`  
+**Локальний tip до цього звіту:** `9dc5d63`  
+**Codex recovery tip:** `f136b4945ab0b4a597a4a5f9299ddeae1358ab51`  
 **Патч:** підготовлено, **не встановлено**.  
-**Готовність WEB MANUAL SERVICE:** офлайн-кандидат готовий до узгодження інтеграції з арбітром Codex `1f96254`. До фізичного керування, встановлення і RELEASE не готовий.
+**На Raspberry Pi змін немає.**
 
-## Розподіл
+## 1. Поточна директорія та Git-гілка
 
-Codex веде RC/ELRS і оптичну навігацію. Ця гілка їх не реалізує. Спільний контракт і список файлів конфлікту: `SHARED-MODE-CONTRACT.md`. `UGVB_SERVICE=3` і дріт `UGVWEBMAN1` зайняті під WEB MANUAL.
+Підтверджено: `C:\Users\user\UGV-Day30\wt`, гілка `feature/ugv-day31-web-manual-service`, синхрон з `origin/feature/ugv-day31-web-manual-service`. Незакомічених змін у DAY 31 не було; у `DAY 30/` лишились сторонні untracked тимчасові файли — їх не чіпали і не комітили.
 
-## Що зроблено
+## 2. Зміст коміту `9dc5d63`
 
-Зафіксовано три окремі джерела і збережено діагностику DAY 30 як четвертий профіль. Додано планшетний кандидат APPLY/RELEASE для ручного переміщення.
+`DAY 31: review HOLD-only recovery and extend the acceptance checks.`
 
-| Джерело | Суть пакета |
+- Додано рев’ю recovery `db6496d` зі висновком READY.
+- Оновлено `WEB-MANUAL-ACCEPTANCE.md` під розділення сервера/Owner/телеметрії/фізичної ізоляції.
+- Оновлено `README.md` DAY 31.
+
+Попередній коміт `3202f9a` уже містив HMI-розділення Owner, сервера, телеметрії, програмного блокування тяги і фізичної ізоляції.
+
+## 3. Чи збережено сьогоднішні напрацювання
+
+Так. Контрольні коміти на місці: `f4f6960`, `826485f`, `4ade9eb`, `2e66b26`, `3202f9a`, `9dc5d63`. Локальна гілка збігається з GitHub. Стороння DAY 30-сміття не видалялась.
+
+## 4. Що було виконано до проблеми зі старою сесією
+
+| Завдання | Стан до відновлення |
 |---|---|
-| WEB MANUAL | Планшетний дозвіл гальм для ручного переміщення без тяги. Немає GO і немає вікна 15 с. Lease 350 мс, явний RELEASE, APPLY/STOP вище за RELEASE |
-| RC / ELRS | CH3 тяга, CH8 гальма. Failsafe приймача лишається, коли джерело — RC. Незалежність від Pi не підтверджена |
-| AUTO | Власний контракт зупинки: Owner, навігація, допуск. Код місій не змінювався |
-| DIAGNOSTIC WEB | `UGVB_SERVICE=2`, дріт `UGVWEBBR01`, GO/СТАРТ, один дозвіл, 15 с. Файли DAY 30 не змінювались |
+| A. HMI-виправлення | Виконано в `3202f9a` |
+| B. Рев’ю recovery | Виконано для `db6496d` у `9dc5d63`; Codex уже пішов далі на `f136b49` |
+| C. Підготовка фізичного приймання | Сценарій і записувач готові; фізичний прогін не виконувався |
 
-Підключений ELRS у WEB MANUAL не читається (ні CH8, ні здоров’я приймача). Втрата ELRS сама по собі не знімає веб-дозвіл. Втрата `KEEP`/Owner/heartbeat або STOP/APPLY ставить HOLD. Повторний `KEEP` після цього гальма не відпускає.
+## 5. Що додатково завершено зараз
 
-Перемикання лише явною процедурою в DISARMED, з APPLY і без руху. Відновлення зв’язку джерело не змінює і RELEASE не відновлює.
+- Відновлено контекст робочого дерева DAY 31 без reset/clean/stash і без переходів на DAY 27/29/30.
+- Незалежне рев’ю Codex `f136b49`: `CURSOR-DAY31-REVIEW-f136b49.md`.
+- Повторно прогнано офлайн HMI і record-тести.
+- Перевірено `SHA256SUMS` recovery `f136b49` і `test_check_hold_only.py`.
 
-`RC_OPTIONS=34` і оптична навігація не змінювались. Прапорця запуску Owner у патчі немає, тож копія файлів сама режим не вмикає.
+## 6. Стан обох HMI-виправлень
 
-## Незалежність ELRS від Raspberry Pi
+Обидва блоки закриті в `3202f9a` і підтверджені офлайн:
 
-Статус: **UNVERIFIED**. Функція `pi_independence_status` без повного підписаного протоколу інший результат не дає. Протоколу в репозиторії немає. Перевірка (приймач на RC-вході Pixhawk, Pi поза контуром, CH3/CH8 і failsafe без Pi, без WEB/Wi-Fi) ще попереду.
+- Сервер / Owner / Pixhawk розділені.
+- Показується свіжість телеметрії; без свіжої телеметрії RELEASE блокується з `TELEMETRY_STALE`.
+- Недоступність Owner показує причину через blocker.
+- Напис «Тяга ізольована» прибрано.
+- Програмне блокування тяги і фізична ізоляція — окремі рядки; фізична ізоляція лише за `physical_drive_interlocked`.
+- PWM підписано як телеметрію команди, не як фізичне положення гальм.
+- Захисне блокування RELEASE збережено, включно з діагностичним GO.
 
-## Повернення приймача на Pixhawk
+## 7. Результати тестування
 
-Статично сумісно з WEB MANUAL, якщо `UGVB_SERVICE=3`, серво 5/6 лишаються Lua 94/95, біт 1 `RC_OPTIONS` увімкнений, дозвіл іде дротом `UGVWEBMAN1`. Фізично приймач не підключався. `FS_*` не змінювались. Для оптичних проб тяга має лишатись фізично ізольована.
+Локально зараз:
 
-## HMI
+- `test_hmi_web_manual.py` — 5 OK
+- `test_web_manual_record.py` — 4 OK
+- Recovery `f136b49` `SHA256SUMS` — PASS
+- `test_check_hold_only.py` — 1 OK
 
-`payload/frontend/brakes.js` (`day31-hmi-a1035`):
+`test_day31_offline.py` / `test_web_manual_codex.py` на цій машині не стартували: немає `pymavlink`. Раніше на цій гілці вони вже фіксувались як OK у середовищі з залежностями. Сім тестів запускача recovery потребують Owner з `/var/lib` на Pi — їх не ганяли; код і SHA запускача ідентичні READY-рев’ю `db6496d`.
 
-- Режим `WEB_MANUAL` показується як ручне переміщення. Діагностичний банер GO для режиму `WEB` залишений.
-- RELEASE з планшета не просить CH8 і не оголошує вікно 15 с. `KEEP` стартує лише після явного 202.
-- Оновлення сторінки і відновлення зв’язку RELEASE не надсилають. Прихована вкладка гасить `KEEP`.
-- Якщо у статусі є фаза діагностичного тесту, ручний RELEASE лишається заблокованим навіть на `GO_OPEN`.
-- APPLY не залежить від цього блокування.
+## 8. Висновок READY/BLOCKED щодо recovery `f136b49`
 
-## Перевірки
+**READY** для HOLD-only recovery і захисту першого інтегрованого старту. Деталі: `CURSOR-DAY31-REVIEW-f136b49.md`.
 
-Локально, без Pi і без Pixhawk:
+## 9. Готовність фізичного приймання
 
-- Python і Lua проти арбітра Codex `1f96254`: команда WEB відпускає гальма лише після APPLY з `reset`, тяга лишається 0, втрата свіжості і STOP повертають APPLY, повторний RELEASE без нового APPLY не відпускає. Тести Codex `test_rc_input.lua` і `test_rc_arbiter.lua` на цьому коміті теж проходять без змін їхніх файлів.
-- Python: **21 OK** (`test_day31_offline.py`, `test_hmi_web_manual.py`, `test_web_manual_codex.py`), включно з `node --check` для `brakes.js`
-- Lua 5.4.8 `pixhawk/test_web_manual.lua` — **OK** (20 с `KEEP` без стелі 15 с, втрата ELRS не APPLY, CH8 не читається, відновлений `KEEP` не відпускає, APPLY і ARM відпускання знімають)
-- Той самий кандидат `ugv_brake.lua` проти `DAY 30/pixhawk/test_ugv_brake.lua` — **OK**, включно з прямим WEB і вікном 15 с
+Сценарій підготовлений у `WEB-MANUAL-ACCEPTANCE.md`: APPLY/RELEASE, RELEASE >15 с, втрата Wi-Fi, закриття браузера, STOP, відновлення без авто-RELEASE, повторюваність обох гальм, наскрізний час, фізичне підтвердження кожного механізму.  
+Фізичне виконання **не готове**: пакет на Pi не встановлено, потрібні Codex install після окремого допуску, HOLD-only baseline `ready=true` і перенесення HMI Cursor у staging Codex.
 
-## Змінені файли цієї гілки
+## 10. Залишкові блокери
 
-Живі `DAY 30/pixhawk/ugv_brake.lua`, `brake_link.py`, `bench_brake_link.py`, `owner_bridge.py` не змінювались. Кандидат:
+1. На Pi ще немає встановленого recovery `f136b49` і підтвердженого `check_hold_only.py` з `ready=true`.
+2. Інтегрований WEB MANUAL ще не ставити до стабільної HOLD-only бази.
+3. HMI `3202f9a` ще треба перенести в staging-комплект Codex; сам Codex позначив фінальне встановлення заблокованим до рев’ю/тестів цих правок.
+4. Фізичне приймання і RELEASE/ARM/тяга заборонені без окремого допуску оператора.
+5. Незалежність ELRS від Pi лишається UNVERIFIED.
 
-- `DAY 31/patches/web-manual-service/payload/production_stop/web_manual_link.py`
-- `DAY 31/patches/web-manual-service/payload/production_stop/control_authority.py`
-- `DAY 31/patches/web-manual-service/payload/production_stop/owner_bridge.py`
-- `DAY 31/patches/web-manual-service/payload/pixhawk/ugv_brake.lua`
-- `DAY 31/patches/web-manual-service/payload/pixhawk/web_manual_command.lua`
-- `DAY 31/patches/web-manual-service/payload/pixhawk/test_web_manual.lua`
-- `DAY 31/patches/web-manual-service/payload/frontend/brakes.js`
-- `DAY 31/patches/web-manual-service/hmi_web_manual.py`
-- `DAY 31/test_day31_offline.py`
-- `DAY 31/test_hmi_web_manual.py`
-- `DAY 31/test_web_manual_codex.py`
-- `DAY 31/test_web_manual_record.py`
-- `DAY 31/web_manual_record.py`
-- `DAY 31/WEB-MANUAL-ACCEPTANCE.md`
-- `DAY 31/INTEGRATED-INSTALL-ROLLBACK.md`
-- `DAY 31/patches/web-manual-service/payload/frontend/tablet-a1035.html`
-- `DAY 31/SHARED-MODE-CONTRACT.md`
-- `DAY 31/ARCHITECTURE.md`
-- `DAY 31/CURSOR-DAY31-REPORT.md`
-- `DAY 31/README.md`
+## 11. Актуальний GitHub branch та commit SHA
 
-## Етап 2
+- Cursor branch: `feature/ugv-day31-web-manual-service`
+- Cursor tip до цього коміту звіту: буде новий SHA після збереження цього звіту
+- Codex branch: `codex/day31-brakes-integration`
+- Codex tip: `f136b4945ab0b4a597a4a5f9299ddeae1358ab51`
 
-Спільні інтеграційні файли не редагувались. Codex збирає `f4f6960` зі своїм `5d7839e`. Цільове рев’ю сумісності — після появи цього пакета.
+## 12. Підтвердження відсутності змін на Pi
 
-Планшет Sigma Tab A1035 перевірено у браузері на вікнах Basic 1280×800, портрет 800×1280 і Max/Ultra 1920×1200. Фізичний планшет не використовувався. Кнопки на всю ширину: на 1280×800 це 1240×72 пікселі. «ЗАТИСНУТИ · APPLY» бордова, «ВІДПУСТИТИ · RELEASE» темно-синя. Окремими рядками видно режим, зв’язок, команду гальм і причину блокування. Відкритий діагностичний цикл лишає RELEASE неактивним, APPLY — доступним.
-
-У тому ж браузері: один натиск RELEASE дав один запит RELEASE; закриття сторінки, блокування екрана і втрата мережі зупинили KEEP; після `online` і повторного показу сторінки нового RELEASE не було. Перезавантаження і порожнє сховище сеансу повернули команду «ЗАТИСНУТО». Натиск APPLY надіслав лише `/api/pixhawk/brakes/apply`.
-
-Приймальний сценарій: `WEB-MANUAL-ACCEPTANCE.md`. Запис довшого за 15 с RELEASE і зразка після APPLY: `web_manual_record.py`. Встановлення, перевірка і відкат: `INTEGRATED-INSTALL-ROLLBACK.md`. Усі три лише підготовлені. На Pi нічого не копіювалось.
-
-Офлайн-набір після етапу 2: **25 OK** (`test_day31_offline.py`, `test_hmi_web_manual.py`, `test_web_manual_codex.py`, `test_web_manual_record.py`).
-
-## Не робилось
-
-Встановлення на Pi, запис Lua, зміна `UGVB_SERVICE`, RELEASE, ARM, підключення тяги, фізичне повернення ELRS, зміна оптичної навігації, реалізація RC/ELRS. Доступ до Pi — після спільного злиття, один сеанс, спершу HOLD-only. Відкриті пункти передачі DAY 30 (авто-APPLY на межі 15 с як фізична проба, втрата WEB, праве гальмо, `backend.sock`, допуск тяги) цим пакетом не закриті.
+Read-only обмеження дотримано. Не встановлювалось, не перезапускалось, параметри Pixhawk не змінювались, RELEASE/ARM/тяга не подавались. Codex лишається єдиним майбутнім виконавцем встановлення на Raspberry Pi.
 
 КІНЕЦЬ ЗВІТУ CURSOR
