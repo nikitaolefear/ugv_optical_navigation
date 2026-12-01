@@ -1,33 +1,39 @@
 # CURSOR | DAY 31
 
-# Незалежне приймання етапу А (після обіду)
+# Незалежне приймання етапу А
 
-**Джерело:** GitHub `origin/codex/day31-brakes-integration` tip **`0200ad5`**  
-(`Checkpoint Stage A preflight and sudo blocker`).  
-Cursor **не** дублював живу діагностику на Pi.
+**Джерело:** GitHub `codex/day31-brakes-integration`  
+**SHA протоколу:** `a301bf3a23d37fd84f1a2ce67448852c501d370d`  
+(`Record successful HOLD-only recovery and technical acceptance`).  
+Cursor **не** повторював живу діагностику на Pi.
 
-## Що вже є у звіті Codex
+## Матриця приймання
 
-| Критерій | Статус за опублікованим звітом |
-|---|---|
-| Свіжий heartbeat HOLD (4) | PASS о 15:24:03 UTC |
-| DISARMED | PASS (`base_mode=1`) |
-| APPLY-only (`UGVB_APPLY_ONLY=1`) | PASS |
-| SERVICE=0 | PASS |
-| PWM команда 999/999 | PASS (телеметрія команди) |
-| Serial exclusive / звільнено після сеансу | PASS (if02 закрито; обидва ttyACM вільні) |
-| Inhibit root:root 0444 | PASS (довірений) |
-| SHA recovery (6 файлів) | PASS |
-| Фізичне підтвердження гальм оператором | PASS (зафіксовано Codex) |
-| Owner install / `check_hold_only.py` | **НЕ ВИКОНАНО** — блокер `sudo` (password required) |
-| `ready=true` | **немає** у актуальному звіті |
-| RELEASE blocked / movement_allowed=false / tx_enabled=false | **не перевірено check_hold_only** (Owner ще failed) |
-| Відсутність активного дозволу RELEASE | очікується від `check_hold_only` після install |
+| Критерій | Доказ у протоколі Codex / оператора | Вердикт |
+|---|---|---|
+| `check_hold_only.py` → `ready=true` | JSON verifier після старту Owner | PASS |
+| 11/11 перевірок | Усі ключі `checks` = true | PASS |
+| Owner active | PID 11354, active | PASS |
+| Єдиний власник serial | ttyACM1 лише Owner; ttyACM0 вільний | PASS |
+| HOLD/DISARMED | Owner heartbeat + pre-start snapshot | PASS |
+| APPLY-only | `fc_apply_only=true`; PWM 999/999 команда | PASS |
+| RELEASE blocked | `release_blocked`, STOP latched, RESET недоступний | PASS |
+| `movement_allowed=false` | `movement_blocked=true` | PASS |
+| `tx_enabled=false` | `externalnav_tx_off` (TX off, sent=0) | PASS |
+| Inhibit | `inhibit_present=true`, довірений | PASS |
+| Фізичний APPLY L/R після install | Оператор підтвердив окремо ліве й праве (цей допуск Cursor) | PASS |
 
-## Висновок Cursor
+## Обмеження readback параметрів FC
 
-- **Preflight етапу А після обіду:** підтверджено документами Codex (HOLD/DISARMED/APPLY-only/inhibit/SHA/фізика).
-- **Повне незалежне приймання етапу А (`ready=true`):** **WAITING** — чекає фактичного встановлення recovery і результатів `check_hold_only.py` у наступному GitHub-звіті Codex.
-- Недоступність nginx **сама собою** не дискваліфікує технічний результат Owner recovery (окремий допуск / окремий пакет).
+Базовий Owner **не публікує** `UGVB_APPLY_ONLY` / `UGVB_SERVICE` у своєму API.  
+Codex зчитав їх **виключним readback безпосередньо перед запуском Owner** і передав у verifier як `operator_apply_only_readback=1` (SERVICE=0 з того ж знімка). Параметри й режим після старту не змінювали.
+
+**Оцінка Cursor:** це **схвалений шлях** `check_hold_only` (не обхід воріт). Обмеження зафіксоване, **не** знижує вердикт до FAIL/BLOCKED за наявності `ready=true` і фізичного APPLY.
+
+## Незалежний вердикт
+
+# **PASS**
+
+Етап А прийнято незалежно. Етап Б і nginx лишаються **поза** цим вердиктом і потребують окремих допусків.
 
 КІНЕЦЬ ЗВІТУ CURSOR
