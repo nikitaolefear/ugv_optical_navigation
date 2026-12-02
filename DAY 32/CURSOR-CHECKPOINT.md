@@ -1,28 +1,25 @@
-# CURSOR | DAY 32 — CHECKPOINT
+# CURSOR | DAY 32 — CHECKPOINT (FINAL)
 
-**Дата:** 2026-12-02 (HMI failure resilience)  
+**Дата:** 2026-12-02 (фінальне завершення)  
 **Гілка:** `feature/ugv-day32-fc-reboot-safety`  
-**Tip:** звірити `git rev-parse HEAD`
+**Backup:** `backup/ugv-day32-20261202-cursor`  
+**Tip:** звірити `git rev-parse HEAD`  
+**Secure:** `C:\Users\user\Documents\UGV-Day32-secure-20261202`
 
-## Завершено раніше
+## Завершено
 
-- FC reboot BootGuard пакет + 20 tests (`DAY 32/patches/fc-reboot-safety/`)  
-- INITIAL_MODE / HOLD acceptance / optical 2 m readiness (без повторного review)
-
-## Завершено зараз (HMI)
-
-- Offline failure scenarios 1–14 + 23 regression tests  
-- Діагностичні мітки gateway/Owner/Pixhawk/HB/FC/ARM/STOP/inhibit/physical UNKNOWN  
-- Мінімальний патч `DAY 32/patches/hmi-failure/` + Codex SHA  
-- Без CDN; Sigma/portrait/desktop скриншоти в secure dir  
-- `HMI-FAILURE-ACCEPTANCE.md`, `HMI-OPERATOR-CARD.md`
+- FC reboot BootGuard + 20 tests + Codex INTEGRATION  
+- HMI failure patch + 23 tests + 14 mock scenarios  
+- Acceptance / operator card / optical readiness / HOLD / INITIAL_MODE / recorder USB review  
+- Windows secure: 27 HMI PNG + MANIFESTs + Codex private `codex/` (SHA verified)  
+- `CURSOR-FINAL-REPORT.md`, `CURSOR-DAY33-HANDOVER.md`
 
 ## Pi
 
-Без змін Cursor (read-only; без serial/recorder/nginx/Owner restart/RELEASE).
+Cursor: без змін. Codex private originals на Pi **не** видалялись.
 
 ## Live
 
-Заблоковано (USB over-current DAY 32); фізичне підтвердження = UNKNOWN.
+USB over-current блокер; фізичні гальма UNKNOWN; комплект Б незалежно не прийнято.
 
 КІНЕЦЬ CHECKPOINT

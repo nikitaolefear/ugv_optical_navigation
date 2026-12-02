@@ -1,26 +1,22 @@
-# CURSOR | DAY 32 — RESUME
+# CURSOR | DAY 32 — RESUME → DAY 33
+
+Читати: `CURSOR-FINAL-REPORT.md`, потім `CURSOR-DAY33-HANDOVER.md`.
 
 | Поле | Значення |
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
-| Гілка | `feature/ugv-day32-fc-reboot-safety` |
+| Feature | `feature/ugv-day32-fc-reboot-safety` |
+| Backup | `backup/ugv-day32-20261202-cursor` |
 | Secure | `C:\Users\user\Documents\UGV-Day32-secure-20261202` |
-| HMI package | `DAY 32/patches/hmi-failure/` |
-| BootGuard package | `DAY 32/patches/fc-reboot-safety/` (не чіпати без дефекту) |
+| Codex private | `...\codex\` (не в git) |
 
-## Не повторювати
+## Перша дія DAY 33
 
-- Повний BootGuard review  
-- Optical 2 m readiness аналіз  
+Sync `git rev-parse HEAD` на feature + backup; перевірити інтеграцію HMI-патча Codex.
 
-## Наступні дії (оператор / Codex)
+## Не робити одразу
 
-1. Апаратна стабілізація USB / окреме живлення Pixhawk.  
-2. Codex: інтеграція HMI failure patch за INTEGRATION.md (без live POST з Cursor).  
-3. Після live: фізичне підтвердження STOP/APPLY зі списку UNKNOWN у acceptance.
-
-## Обмеження Cursor
-
-Pi read-only; без serial, recorder, Owner restart, nginx/TLS, Pixhawk params, RELEASE/ARM/тяга, ExternalNav TX.
+Не повторювати завершені офлайн BootGuard/HMI mock без зміни SHA.  
+Не optical 2 m до допуску після фізичних гальм / HOLD.
 
 КІНЕЦЬ RESUME
