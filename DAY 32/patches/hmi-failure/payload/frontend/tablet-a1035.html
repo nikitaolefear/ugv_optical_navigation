@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WEB MANUAL · Sigma A1035</title>
+</head>
+<body>
+  <main id="brake-panel">
+    <h1>Механічні гальма</h1>
+    <p id="brake-mode" hidden></p>
+    <p id="brake-permit" hidden></p>
+    <p id="brake-command" hidden></p>
+    <p id="brake-pwm"></p>
+    <p id="brake-blocker" hidden></p>
+    <p id="brake-status"></p>
+    <button id="brake-apply" type="button">APPLY</button>
+    <button id="brake-release" type="button">RELEASE</button>
+  </main>
+  <script>
+    const ready = {
+      service_mode: 'WEB_MANUAL', command: 'APPLY', permit: 'BENCH_READY',
+      pwm: [999, 999], apply_available: true, release_blocker: null,
+      test_phase: null, diagnostic_cycle: false
+    };
+    window.__brake = ready;
+    window.hmiFetch = async (url, options) => {
+      const method = (options && options.method) || 'GET';
+      if (method !== 'GET') {
+        window.__posts = (window.__posts || []).concat(url);
+      }
+      if (window.__fail) throw new Error('offline');
+      return {
+        ok: true, status: 200,
+        json: async () => window.__brake
+      };
+    };
+  </script>
+  <script src="brakes.js"></script>
+</body>
+</html>
