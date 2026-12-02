@@ -67,6 +67,9 @@ class Recorder(unittest.TestCase):
         self.assertEqual([e['kind'] for e in all_events], [
             'usb_overcurrent', 'usb_disconnect', 'usb_bootloader', 'usb_enumeration'])
         self.assertEqual({e['incident_id'] for e in all_events}, {'b'})
+        self.assertEqual(correlate_usb([
+            {'cursor': 'new', 'monotonic_us': 10, 'kind': 'usb_overcurrent'}],
+            dict(incident))['id'], 'new')
         self.assertEqual(correlate_usb([{'cursor': 'f', 'monotonic_us': 16_000_000}],
                                        incident)['id'], 'f')
 

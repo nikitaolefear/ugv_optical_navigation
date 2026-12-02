@@ -92,8 +92,13 @@ def classify_usb(message):
 def correlate_usb(events, incident=None):
     for event in events:
         stamp = event['monotonic_us']
-        if incident is None or stamp - incident['last_monotonic_us'] > INCIDENT_GAP_US:
-            incident = dict(id=event['cursor'], last_monotonic_us=stamp)
+        new_fault = (incident and incident['application_returned']
+                     and event.get('kind') in ('usb_overcurrent', 'usb_disconnect', 'usb_bootloader'))
+        if incident is None or new_fault or stamp - incident['last_monotonic_us'] > INCIDENT_GAP_US:
+            incident = dict(id=event['cursor'], last_monotonic_us=stamp, application_returned=False)
+        if (event.get('kind') == 'usb_enumeration'
+                and re.search(r'Product:.*Pixhawk', event.get('message', ''), re.I)):
+            incident['application_returned'] = True
         incident['last_monotonic_us'] = stamp
         event['incident_id'] = incident['id']
     return incident
@@ -176,6 +181,7 @@ def sample_pi(anchor=None, *, preflight=False):
         row['serial_sole_owner'] = (owners.get('owners') == [row['owner_pid']]
                                     if owners and owners.get('complete') is True and row['owner_pid'] else None)
     journal = probe('kernel_journal', lambda: kernel_journal(row['pi_boot_id'], anchor)) if row['pi_boot_id'] else None
+    row['journal_anchor'] = anchor
     row['journal_cursor'] = journal['cursor'] if journal else None
     row['journal_covered'] = bool(journal and journal['covered'])
     row['usb_events'] = journal['events'] if journal else None
