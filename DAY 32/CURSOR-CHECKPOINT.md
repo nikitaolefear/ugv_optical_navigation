@@ -1,24 +1,25 @@
 # CURSOR | DAY 32 — CHECKPOINT
 
-**Дата:** 2026-12-02  
-**WD:** `C:\Users\user\UGV-Day30\wt`  
+**Дата:** 2026-12-02 (фіналізація FC reboot safety)  
 **Гілка:** `feature/ugv-day32-fc-reboot-safety`  
-**База DAY 31:** `e48b614` / `backup/ugv-day31-20261201-cursor`  
-**Tip:** звірити `git rev-parse HEAD` з origin
+**Tip:** звірити `git rev-parse HEAD`  
+**Пакет для Codex:** `DAY 32/patches/fc-reboot-safety/` (20 tests OK)
 
 ## Завершено
 
-- FC reboot safety review + offline patch candidate `patches/fc-reboot-safety/`
-- INITIAL_MODE=4 review → **BLOCKED** для негайного впровадження
-- HOLD 35-хв independent acceptance → **WAITING** на Codex
-- Optical 2 m offline readiness map
+- BootGuard сценарії 1–12 + permission invalidation  
+- INTEGRATION.md / SHA256SUMS  
+- Recorder USB coverage review  
+- HOLD 35-хв acceptance (WAITING на Codex)  
+- INITIAL_MODE=4 лишається окремим кандидатом  
+- Оптика 2 м — без змін (READY)
 
-## Не робити з Cursor зараз
+## Уточнення оператора
 
-Live USB/recorder (Codex); install патчів; INITIAL_MODE write; оптика TX; рух.
+Штатне живлення; повторний аварійний over-current не підтверджено; схему ЖК не змінюємо.
 
 ## Pi
 
-Без змін.
+Без змін Cursor.
 
 КІНЕЦЬ CHECKPOINT
