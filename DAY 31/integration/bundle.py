@@ -11,9 +11,12 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 DAY = HERE.parent
 PAYLOAD = DAY / 'patches/web-manual-service/payload'
+FC_REBOOT = DAY.parent / 'DAY 32/patches/fc-reboot-safety'
 ROOTS = {'owner': Path('/var/lib/ugv-day30-4e59f5a/payload'),
          'frontend': Path('/opt/ugv-disarm/package')}
 TARGETS = {
+    'owner/owner/web_hmi/pixhawk_telemetry.py': '59c34de14bf7fcc705ee1f2e5ad37734faefe56610bf8bfb503533e380d6b6a9',
+    'owner/owner/web_hmi/fc_boot_guard.py': None,
     'owner/owner/stop_latch_test/hold_runner.py': '554a77f44eb28eea20862460b8e9354bdc33c55573f6de9117f59b35f3f1f3b3',
     'owner/production_stop/owner_bridge.py': 'f62201088ef44847fe7afc78e53ef563538bc7993b24711f191192247504aef8',
     'owner/production_stop/control_authority.py': None,
@@ -65,6 +68,10 @@ def stage(bundle):
     candidate = bundle / 'candidate'
     subprocess.run(['git', 'apply', str(HERE / 'owner-launch.patch')],
                    cwd=candidate / 'owner', check=True)
+    subprocess.run(['git', 'apply', str(FC_REBOOT / 'owner-telemetry.patch')],
+                   cwd=candidate / 'owner', check=True)
+    shutil.copyfile(FC_REBOOT / 'fc_boot_guard.py',
+                    candidate / 'owner/owner/web_hmi/fc_boot_guard.py')
     subprocess.run(['git', 'apply', str(HERE / 'hmi-status.patch')],
                    cwd=candidate / 'frontend', check=True)
     for filename in ('owner_bridge.py', 'control_authority.py', 'web_manual_link.py'):
@@ -123,7 +130,9 @@ def replace(source, target):
     if not source.exists():
         target.unlink(missing_ok=True)
         return
-    owner = (target if target.exists() else target.parent / 'owner_bridge.py').stat()
+    reference = target.with_name(
+        'pixhawk_telemetry.py' if target.name == 'fc_boot_guard.py' else 'owner_bridge.py')
+    owner = (target if target.exists() else reference).stat()
     fd, pathname = tempfile.mkstemp(prefix='.day31-', dir=target.parent)
     temporary = Path(pathname)
     try:

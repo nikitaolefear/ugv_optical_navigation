@@ -71,6 +71,7 @@ class WebManualBrakeLink(BrakeLink):
 
     def owner_lost(self):
         self.cancel_permit('BENCH_OWNER_LOST')
+        self.ready_epoch = None
         if self.phase != 'BENCH_WAIT_APPLY':
             self.phase = 'BENCH_WAIT_APPLY'
             self.wait_reason = 'BRAKE_HEARTBEAT_UNAVAILABLE'
