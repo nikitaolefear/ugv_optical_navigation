@@ -1,0 +1,83 @@
+{
+  "prepare": {
+    "waypoints": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "vesc_duty_limit": 0.02,
+    "gated_note": "GATED:STOP",
+    "duty_while_gated": 0.0,
+    "real_hardware": false,
+    "direction_policy": "FORWARD/REVERSE from Δs and yaw; no 180° turn",
+    "pose_source": "existing optical along_of / mock s — no new adapter"
+  },
+  "mock_after_repair_flag": {
+    "steps": 120,
+    "final": {
+      "s": 0.341,
+      "duty": -0.00718108037458396,
+      "direction": "REVERSE",
+      "note": "SIM_ONLY:TRACKING",
+      "phase": "RUNNING"
+    },
+    "sample": [
+      {
+        "s": 0.05,
+        "duty": 0.02,
+        "direction": "FORWARD",
+        "note": "SIM_ONLY:LEG_ADVANCE",
+        "phase": "RUNNING"
+      },
+      {
+        "s": 0.1,
+        "duty": 0.02,
+        "direction": "FORWARD",
+        "note": "SIM_ONLY:TRACKING",
+        "phase": "RUNNING"
+      },
+      {
+        "s": 0.15,
+        "duty": 0.02,
+        "direction": "FORWARD",
+        "note": "SIM_ONLY:TRACKING",
+        "phase": "RUNNING"
+      },
+      {
+        "s": 0.2,
+        "duty": 0.02,
+        "direction": "FORWARD",
+        "note": "SIM_ONLY:TRACKING",
+        "phase": "RUNNING"
+      },
+      {
+        "s": 0.25,
+        "duty": 0.02,
+        "direction": "FORWARD",
+        "note": "SIM_ONLY:TRACKING",
+        "phase": "RUNNING"
+      },
+      {
+        "s": 0.378,
+        "duty": -0.007956875761311866,
+        "direction": "REVERSE",
+        "note": "SIM_ONLY:TRACKING",
+        "phase": "RUNNING"
+      },
+      {
+        "s": 0.359,
+        "duty": -0.007559031973246273,
+        "direction": "REVERSE",
+        "note": "SIM_ONLY:TRACKING",
+        "phase": "RUNNING"
+      },
+      {
+        "s": 0.341,
+        "duty": -0.00718108037458396,
+        "direction": "REVERSE",
+        "note": "SIM_ONLY:TRACKING",
+        "phase": "RUNNING"
+      }
+    ]
+  }
+}
