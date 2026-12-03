@@ -3,16 +3,16 @@
 | Поле | Значення |
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
-| Гілка | `feature/ugv-day33-stage-b-acceptance` |
-| Codex pin | `58236aa3f0f9617b8a7638d08e29a661df0b56cf` |
-| SOFTWARE | **READY** |
-| LIVE install | **BLOCKED** |
-| Checksums | `DAY 33/STAGE-B-SHA256SUMS` (33/33) |
-| Acceptance | `DAY 33/STAGE-B-INDEPENDENT-FINAL-ACCEPTANCE.md` |
+| Гілка | `feature/ugv-day33-network-acceptance` |
+| Stage B pin | `58236aa3f0f9617b8a7638d08e29a661df0b56cf` |
+| SSH (operator Windows) | BatchMode **PASS** / fingerprint `SHA256:P2jsLdDMsPhLyF9IF9+GKR1v3fd2gZcBk2KCnpCYFrM` |
+| HTTPS 443 | **not reachable** (nginx failed; SAN `.59`) |
+| Secure | `C:\Users\user\Documents\UGV-Day33-secure-20261203` |
 
 ## Наступне
 
-Live після USB fix + `PRACTICAL-STAGE-SEQUENCE.md` + допуски.  
-Перед install: stage на baseline + `sha256sum -c` проти `STAGE-B-SHA256SUMS`.
+1. `NETWORK-INDEPENDENT-ACCEPTANCE.md` (reachability split + TLS + nginx plan).  
+2. `WEB-READONLY-INDEPENDENT-ACCEPTANCE.md`.  
+3. Commits/push після кожного блоку.
 
 КІНЕЦЬ RESUME
