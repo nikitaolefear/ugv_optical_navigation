@@ -54,7 +54,8 @@
       '#brake-release{background:#1e3a5f;color:#fff}',
       '#brake-apply:disabled,#brake-release:disabled{opacity:.45}',
       '#brake-mode-line,#brake-server-line,#brake-owner-line,#brake-pixhawk-line,#brake-telemetry-line,',
-      '#brake-command-line,#brake-motion-line,#brake-traction-line,#brake-isolation-line,#brake-block-line{margin:.35rem 0;font-size:1.2rem;line-height:1.35}',
+      '#brake-heartbeat-line,#brake-fc-line,#brake-arm-line,#brake-stop-line,#brake-inhibit-line,',
+      '#brake-command-line,#brake-physical-line,#brake-motion-line,#brake-traction-line,#brake-isolation-line,#brake-block-line{margin:.35rem 0;font-size:1.2rem;line-height:1.35}',
       '#brake-server-line[data-state="down"],#brake-owner-line[data-state="down"],#brake-pixhawk-line[data-state="down"],#brake-telemetry-line[data-state="down"]{color:#7f1d1d;font-weight:800}',
       '#brake-server-line[data-state="up"],#brake-owner-line[data-state="up"],#brake-telemetry-line[data-state="up"]{color:#0f5132;font-weight:800}'
     ].join('');
@@ -74,7 +75,13 @@
   const ownerLine = line('brake-owner-line', apply);
   const pixhawkLine = line('brake-pixhawk-line', apply);
   const telemetryLine = line('brake-telemetry-line', apply);
+  const heartbeatLine = line('brake-heartbeat-line', apply);
+  const fcLine = line('brake-fc-line', apply);
+  const armLine = line('brake-arm-line', apply);
+  const stopLine = line('brake-stop-line', apply);
+  const inhibitLine = line('brake-inhibit-line', apply);
   const commandLine = line('brake-command-line', apply);
+  const physicalLine = line('brake-physical-line', apply);
   const motionLine = line('brake-motion-line', apply);
   const tractionLine = line('brake-traction-line', apply);
   const isolationLine = line('brake-isolation-line', apply);
@@ -87,7 +94,7 @@
     release.textContent = 'ВІДПУСТИТИ · RELEASE';
     release.setAttribute('aria-label', 'Відпустити гальма для ручного переміщення.');
   }
-  const JS_VER = 'day31-hmi-status';
+  const JS_VER = 'day32-hmi-failure';
   const modes = { UNKNOWN: 'Невідомо', UNAVAILABLE: 'Недоступний', INACTIVE: 'Неактивний',
                   CH8: 'CH8', WEB_CH8: 'WEB із підтвердженням CH8', WEB: 'WEB без CH8',
                   WEB_MANUAL: 'WEB ручне переміщення' };
@@ -125,15 +132,20 @@
     BENCH_HEARTBEAT_LOST: 'Втрачено heartbeat Pixhawk.',
     BENCH_WEB_LEASE_LOST: 'Втрачено підтвердження WEB-сеансу.',
     BENCH_OWNER_LOST: 'Втрачено зв’язок з Owner.',
-    BENCH_DISARM_REQUEST: 'Сервісний цикл скасовано запитом DISARM.'
+    BENCH_DISARM_REQUEST: 'Сервісний цикл скасовано запитом DISARM.',
+    STOP_LATCH: 'STOP зафіксовано. RELEASE заблоковано до явного скидання.',
+    BRAKE_RELEASE_INHIBITED: 'Inhibit активний. RELEASE заборонено.',
+    BRAKE_HOLD_ONLY: 'Owner у HOLD-only. RELEASE недоступний.'
   };
   let applying = false;
   let releasing = false;
   let sequence = 0;
+  let pollSeq = 0;
   let grantEpoch = 0;
   let current = null;
   let serverReached = false;
   let grant = null;
+  let seenSession = null;
   const OWNER_DOWN = new Set(['BRAKE_CONTROL_UNAVAILABLE', 'BRAKE_SERVICE_REQUIRED', 'BRAKE_STORAGE_FAULT', 'BENCH_OWNER_LOST']);
   const PIXHAWK_DOWN = new Set(['BRAKE_OWNER_LINK_UNAVAILABLE', 'BENCH_HEARTBEAT_LOST', 'BRAKE_HEARTBEAT_UNAVAILABLE']);
   const OWNER_MODES = new Set(['WEB_MANUAL', 'WEB', 'WEB_CH8', 'CH8', 'INACTIVE']);
@@ -156,8 +168,19 @@
   }
 
   function telemetryFresh(data) {
-    return data?.telemetry_fresh !== false && Array.isArray(data?.pwm) && data.pwm.length === 2
+    if (!data) return false;
+    if (data.telemetry_fresh === false || data.heartbeat_fresh === false) return false;
+    if (data.telemetry_fresh === true || data.heartbeat_fresh === true) return true;
+    return Array.isArray(data.pwm) && data.pwm.length === 2
       && data.pwm.every((value) => Number.isInteger(value));
+  }
+
+  function sessionSerial(data) {
+    if (!data) return null;
+    if (data.control_session != null) return data.control_session;
+    if (data.heartbeat_safety_serial != null) return data.heartbeat_safety_serial;
+    if (data.ready_epoch != null) return data.ready_epoch;
+    return null;
   }
 
   function ownerAvailable(data) {
@@ -177,7 +200,6 @@
       return data.release_blocker || 'BRAKE_DIAGNOSTIC_ARMED';
     }
     if (data.release_blocker != null) return data.release_blocker;
-    if (data.pixhawk_available === false) return 'BRAKE_OWNER_LINK_UNAVAILABLE';
     if (!telemetryFresh(data)) return 'TELEMETRY_STALE';
     return null;
   }
@@ -255,26 +277,60 @@
     blocker.textContent = [releaseLine, applyLine, clock].filter(Boolean).join(' ');
     const reached = serverReached;
     const ownerUp = reached && ownerAvailable(data);
+    if (!reached || !ownerUp || data?.pixhawk_available === false || !telemetryFresh(data)) dropGrant();
+    const serial = sessionSerial(data);
+    if (serial != null && seenSession != null && serial !== seenSession) dropGrant();
+    if (serial != null) seenSession = serial;
     modeLine.textContent = `Режим: ${modes[data?.service_mode] || modes.UNKNOWN}`;
-    serverLine.textContent = reached ? 'Сервер: є' : 'Сервер: немає';
+    serverLine.textContent = reached ? 'WEB gateway: ONLINE' : 'WEB gateway: OFFLINE';
     serverLine.dataset.state = reached ? 'up' : 'down';
-    ownerLine.textContent = !reached ? 'Owner: невідомо' : (ownerUp ? 'Owner: доступний' : 'Owner: недоступний');
+    ownerLine.textContent = !reached ? 'Owner: UNKNOWN'
+      : (ownerUp ? 'Owner: ACTIVE' : (data?.service_mode === 'INACTIVE' ? 'Owner: INACTIVE' : 'Owner: INACTIVE'));
     ownerLine.dataset.state = ownerUp ? 'up' : (reached ? 'down' : 'unknown');
     const pixhawkBlocker = data?.release_blocker || data?.apply_blocker;
-    const pixhawkText = !ownerUp ? 'Pixhawk: не підтверджено'
-      : (data?.pixhawk_available === true ? 'Pixhawk: доступний'
+    const pixhawkText = !ownerUp ? 'Pixhawk: UNKNOWN'
+      : (data?.pixhawk_available === true ? 'Pixhawk: CONNECTED'
         : (data?.pixhawk_available === false || PIXHAWK_DOWN.has(pixhawkBlocker)
-          ? 'Pixhawk: недоступний' : 'Pixhawk: не підтверджено'));
+          ? 'Pixhawk: DISCONNECTED' : 'Pixhawk: UNKNOWN'));
     pixhawkLine.textContent = pixhawkText;
-    pixhawkLine.dataset.state = pixhawkText.endsWith('недоступний') ? 'down' : 'unknown';
+    pixhawkLine.dataset.state = pixhawkText.endsWith('DISCONNECTED') ? 'down' : 'unknown';
     const fresh = reached && telemetryFresh(data);
     telemetryLine.textContent = !reached || !data ? 'Телеметрія: немає'
       : (fresh ? 'Телеметрія: свіжа' : 'Телеметрія: застаріла або відсутня');
     telemetryLine.dataset.state = fresh ? 'up' : 'down';
-    const commandName = data?.command === 'APPLY' ? 'ЗАТИСНУТО'
-      : data?.command === 'RELEASE' ? 'ВІДПУЩЕНО' : 'НЕВІДОМО';
+    heartbeatLine.textContent = !reached || !data ? 'Heartbeat: UNKNOWN'
+      : (data.heartbeat_fresh === false || data.telemetry_fresh === false || !fresh
+        ? 'Heartbeat: STALE' : 'Heartbeat: FRESH');
+    let fc = 'UNKNOWN';
+    const rawMode = data?.flight_mode ?? data?.custom_mode_name;
+    const modeVal = (rawMode && typeof rawMode === 'object')
+      ? (rawMode.value ?? rawMode.name) : rawMode;
+    if (modeVal === 4 || modeVal === '4' || modeVal === 'HOLD' || modeVal === 'Mode(HOLD)') fc = 'HOLD';
+    else if (modeVal === 0 || modeVal === '0' || modeVal === 'MANUAL' || modeVal === 'Mode(MANUAL)') fc = 'MANUAL';
+    else if (modeVal != null && modeVal !== '' && modeVal !== 'UNKNOWN') fc = String(modeVal);
+    fcLine.textContent = `FC mode: ${fc}`;
+    let arm = 'UNKNOWN';
+    let armed = data?.armed != null ? data.armed : data?.arm_state;
+    if (armed && typeof armed === 'object') {
+      if (armed.state && armed.state !== 'FRESH') armed = null;
+      else armed = armed.value;
+    }
+    if (armed === true || armed === 'ARMED' || armed === 'ARM') arm = 'ARM';
+    else if (armed === false || armed === 'DISARMED' || armed === 'DISARM') arm = 'DISARM';
+    armLine.textContent = `ARM: ${arm}`;
+    stopLine.textContent = !data || !Object.prototype.hasOwnProperty.call(data, 'stop_latch')
+      ? 'STOP latch: UNKNOWN'
+      : (data.stop_latch ? 'STOP latch: ACTIVE' : 'STOP latch: CLEAR');
+    inhibitLine.textContent = !data || !Object.prototype.hasOwnProperty.call(data, 'inhibit_active')
+      ? (data?.release_blocker === 'BRAKE_RELEASE_INHIBITED' ? 'Inhibit: ACTIVE' : 'Inhibit: UNKNOWN')
+      : (data.inhibit_active ? 'Inhibit: ACTIVE' : 'Inhibit: CLEAR');
+    const commandName = data?.command === 'APPLY' ? 'APPLY (команда)'
+      : data?.command === 'RELEASE' ? 'RELEASE (команда)' : 'НЕВІДОМО';
     commandLine.textContent = `Команда гальм: ${commandName}`;
-    motionLine.textContent = typeof data?.movement_allowed !== 'boolean'
+    physicalLine.textContent = data?.physical_brake_feedback === 'APPLIED' || data?.physical_brake_feedback === 'RELEASED'
+      ? `Фізичний стан гальм: ${data.physical_brake_feedback}`
+      : 'Фізичний стан гальм: UNKNOWN';
+    motionLine.textContent = !data || !Object.prototype.hasOwnProperty.call(data, 'movement_allowed')
       ? 'Програмний дозвіл руху: не підтверджено'
       : (data.movement_allowed === true
         ? 'Програмний дозвіл руху: дозволено' : 'Програмний дозвіл руху: заборонено');
@@ -304,53 +360,62 @@
   }
 
   async function refresh() {
+    const order = ++pollSeq;
     try {
       const reply = await hmiFetch('/api/pixhawk/brakes/status', {signal: abortSignal(1800)});
-      lastHttp = String(reply.status);
-      serverReached = true;
       let body = null;
       try {
         body = await reply.json();
       } catch (_) {
         body = null;
       }
+      if (order !== pollSeq) return;
+      lastHttp = String(reply.status);
+      serverReached = true;
       if (!reply.ok || !body || typeof body !== 'object') {
-        dropGrant();
         lastErr = reply.ok ? 'empty' : `status ${reply.status}`;
         paintDiag();
+        dropGrant();
         render(null);
       } else {
         lastErr = '—';
         lastOkAt = new Date().toLocaleTimeString('uk-UA', {hour12: false});
         paintDiag();
-        if (!ownerAvailable(body)) dropGrant();
         render(body);
       }
     } catch (err) {
-      dropGrant();
+      if (order !== pollSeq) return;
       serverReached = false;
       lastHttp = lastHttp === '—' ? 'ERR' : lastHttp;
       lastErr = (err && err.name) ? err.name : 'fetch';
       paintDiag();
+      dropGrant();
       render(null);
     } finally {
-      window.setTimeout(refresh, 500);
+      if (order === pollSeq) window.setTimeout(() => {
+        if (order === pollSeq) void refresh();
+      }, 500);
+    }
+  }
+
+  async function renewLease(requestId) {
+    try {
+      const reply = await hmiFetch('/api/pixhawk/brakes/keep', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({request_id: requestId}), signal: abortSignal(250)
+      });
+      return reply.status === 202;
+    } catch (_) {
+      return false;
     }
   }
 
   async function keep(expected) {
     if (grant !== expected || document.hidden) return;
-    try {
-      const reply = await hmiFetch('/api/pixhawk/brakes/keep', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({request_id: expected}), signal: abortSignal(250)
-      });
-      if (reply.status !== 202) throw new Error('Grant expired');
-    } catch (_) {
-      if (grant === expected) grant = null;
-      return;
-    }
-    if (grant === expected) window.setTimeout(() => keep(expected), 85);
+    const renewed = await renewLease(expected);
+    if (grant !== expected) return;
+    if (renewed) window.setTimeout(() => keep(expected), 85);
+    else dropGrant();
   }
 
   function dropGrant() {
@@ -363,6 +428,7 @@
   // Close, screen lock and tab discard. A later pageshow or online event must not RELEASE.
   window.addEventListener('pagehide', dropGrant);
   window.addEventListener('offline', () => {
+    pollSeq += 1;
     dropGrant();
     serverReached = false;
     lastHttp = 'ERR';
@@ -374,7 +440,7 @@
     // Reload and return from the lock screen only resume the status poll.
   });
   window.addEventListener('online', () => {
-    // Wi-Fi return does not send RELEASE. The next poll stays APPLY until a new tap.
+    void refresh();
   });
 
   async function send(action) {
@@ -391,16 +457,21 @@
         signal: abortSignal(2000)
       });
       const result = await reply.json();
-      if (result.request_id === body.request_id && reply.status === 202 && result.state === 'REQUESTED') {
+      if (order !== sequence || epoch !== grantEpoch) {
+        message = 'Застаріла відповідь попередньої сесії відхилена.';
+      } else if (result.request_id === body.request_id && reply.status === 202 && result.state === 'REQUESTED') {
         const accepted = result.mode || current?.service_mode;
         if (action === 'release' && (accepted === 'WEB' || accepted === 'WEB_MANUAL')) {
           message = accepted === 'WEB_MANUAL'
             ? 'Запит прийнято. Дозвіл тримається, поки сторінка видима. APPLY затискає одразу. Перевірте обидва механізми.'
             : 'Запит прийнято. До 15 с для WEB APPLY. Перевірте обидва механізми.';
           // KEEP only after this explicit 202. Reload and a restored link do not send RELEASE.
-          if (order === sequence && epoch === grantEpoch && !document.hidden) {
+          const renewed = !document.hidden && await renewLease(body.request_id);
+          if (order !== sequence || epoch !== grantEpoch || !renewed || document.hidden) {
+            message = 'Застаріла відповідь попередньої сесії відхилена.';
+          } else {
             grant = body.request_id;
-            void keep(grant);
+            window.setTimeout(() => keep(body.request_id), 85);
           }
         } else {
           message = action === 'release' ? 'Запит прийнято. Переведіть CH8 униз протягом 3 с.'
@@ -408,8 +479,12 @@
         }
       } else if (result.reason) {
         message = reason(result.reason);
+      } else {
+        message = 'Підтвердження Owner відсутнє. Фізичний стан невідомий.';
       }
-    } catch (_) {}
+    } catch (_) {
+      message = 'Відповідь не підтверджена. Фізичний стан невідомий.';
+    }
     if (order === sequence) status.textContent = `${label} · ${message}`;
   }
 

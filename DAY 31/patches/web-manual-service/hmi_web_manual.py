@@ -29,9 +29,37 @@ def owner_available(data):
 
 
 def telemetry_fresh(data):
-    pwm = data.get('pwm') if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        return False
+    # Explicit bridge flag wins when present; PWM alone is not physical proof.
+    if data.get('telemetry_fresh') is False or data.get('heartbeat_fresh') is False:
+        return False
+    if data.get('telemetry_fresh') is True or data.get('heartbeat_fresh') is True:
+        return True
+    pwm = data.get('pwm')
     return (isinstance(pwm, (list, tuple)) and len(pwm) == 2
             and all(type(value) is int and not isinstance(value, bool) for value in pwm))
+
+
+def should_drop_grant(data, *, http_reached):
+    """KEEP must die when the control path is untrusted. Never auto-RELEASE."""
+    if not http_reached or not isinstance(data, dict):
+        return True
+    return not owner_available(data)
+
+
+def accept_poll(*, poll_id, latest_id):
+    """Ignore out-of-order status bodies from a previous control session."""
+    return poll_id == latest_id
+
+
+def session_serial(data):
+    if not isinstance(data, dict):
+        return None
+    for key in ('control_session', 'heartbeat_safety_serial', 'ready_epoch'):
+        if key in data and data[key] is not None:
+            return data[key]
+    return None
 
 
 def release_blocker(data):
@@ -137,9 +165,126 @@ def isolation_label(data):
 
 
 def command_label(command):
-    return {'APPLY': 'ЗАТИСНУТО', 'RELEASE': 'ВІДПУЩЕНО'}.get(command, 'НЕВІДОМО')
+    """Brake *command* telemetry — never a claim of physical clamp state."""
+    if command == 'APPLY':
+        return 'APPLY (команда)'
+    if command == 'RELEASE':
+        return 'RELEASE (команда)'
+    return 'НЕВІДОМО'
+
+
+def physical_brake_label(data):
+    if isinstance(data, dict) and data.get('physical_brake_feedback') in ('APPLIED', 'RELEASED'):
+        return f"Фізичний стан гальм: {data['physical_brake_feedback']}"
+    return 'Фізичний стан гальм: UNKNOWN'
+
+
+def gateway_label(*, http_reached):
+    return 'WEB gateway: ONLINE' if http_reached else 'WEB gateway: OFFLINE'
+
+
+def pi_label(*, http_reached, data):
+    """HMI alone cannot prove Pi OFFLINE vs nginx/Wi-Fi loss without extra evidence."""
+    if isinstance(data, dict) and data.get('pi_reachable') is True:
+        return 'Raspberry Pi: ONLINE'
+    if isinstance(data, dict) and data.get('pi_reachable') is False:
+        return 'Raspberry Pi: OFFLINE'
+    if http_reached:
+        return 'Raspberry Pi: ONLINE (через gateway)'
+    return 'Raspberry Pi: UNKNOWN'
+
+
+def owner_state_label(*, http_reached, data):
+    if not http_reached:
+        return 'Owner: UNKNOWN'
+    if not isinstance(data, dict):
+        return 'Owner: UNKNOWN'
+    if data.get('owner_available') is False:
+        return 'Owner: INACTIVE'
+    mode = data.get('service_mode')
+    if mode in (None, 'UNKNOWN', 'UNAVAILABLE'):
+        return 'Owner: UNKNOWN'
+    if mode == 'INACTIVE':
+        return 'Owner: INACTIVE'
+    if owner_available(data):
+        return 'Owner: ACTIVE'
+    return 'Owner: INACTIVE'
+
+
+def pixhawk_state_label(*, http_reached, data):
+    text = pixhawk_label(http_reached=http_reached, data=data)
+    if text == 'Pixhawk: недоступний':
+        return 'Pixhawk: DISCONNECTED'
+    if text == 'Pixhawk: доступний':
+        return 'Pixhawk: CONNECTED'
+    return 'Pixhawk: UNKNOWN'
+
+
+def heartbeat_label(*, http_reached, data):
+    if not http_reached or not isinstance(data, dict):
+        return 'Heartbeat: UNKNOWN'
+    if data.get('heartbeat_fresh') is False or data.get('telemetry_fresh') is False:
+        return 'Heartbeat: STALE'
+    if data.get('heartbeat_fresh') is True:
+        return 'Heartbeat: FRESH'
+    if telemetry_fresh(data):
+        return 'Heartbeat: FRESH'
+    return 'Heartbeat: STALE'
+
+
+def flight_mode_label(data):
+    if not isinstance(data, dict):
+        return 'FC mode: UNKNOWN'
+    mode = data.get('flight_mode') or data.get('custom_mode_name')
+    if isinstance(mode, dict):
+        mode = mode.get('value') or mode.get('name')
+    if mode in (4, '4', 'HOLD', 'Mode(HOLD)'):
+        return 'FC mode: HOLD'
+    if mode in (0, '0', 'MANUAL', 'Mode(MANUAL)'):
+        return 'FC mode: MANUAL'
+    if mode in (None, '', 'UNKNOWN'):
+        return 'FC mode: UNKNOWN'
+    return f'FC mode: {mode}'
+
+
+def arm_label(data):
+    if not isinstance(data, dict):
+        return 'ARM: UNKNOWN'
+    armed = data.get('armed') or data.get('arm_state')
+    if isinstance(armed, dict):
+        value = armed.get('value')
+        state = armed.get('state')
+        if state not in (None, 'FRESH'):
+            return 'ARM: UNKNOWN'
+        armed = value
+    if armed in (True, 'ARMED', 'ARM'):
+        return 'ARM: ARM'
+    if armed in (False, 'DISARMED', 'DISARM'):
+        return 'ARM: DISARM'
+    return 'ARM: UNKNOWN'
+
+
+def stop_latch_label(data):
+    if not isinstance(data, dict) or 'stop_latch' not in data:
+        return 'STOP latch: UNKNOWN'
+    return 'STOP latch: ACTIVE' if data.get('stop_latch') else 'STOP latch: CLEAR'
+
+
+def inhibit_label(data):
+    if not isinstance(data, dict) or 'inhibit_active' not in data:
+        if isinstance(data, dict) and data.get('release_blocker') == 'BRAKE_RELEASE_INHIBITED':
+            return 'Inhibit: ACTIVE'
+        return 'Inhibit: UNKNOWN'
+    return 'Inhibit: ACTIVE' if data.get('inhibit_active') else 'Inhibit: CLEAR'
+
+
+def release_blocked_detail(data):
+    code = release_blocker(data)
+    if code is None:
+        return 'RELEASE: allowed (server still authoritative)'
+    return f'RELEASE blocked: {code}'
 
 
 # Sigma Tab A1035 Basic, the smallest screen in the A1035 line.
-TABLET_VIEWPORTS = ((1280, 800), (800, 1280))
+TABLET_VIEWPORTS = ((1280, 800), (800, 1280), (1920, 1200))
 MIN_BUTTON_PX = 72

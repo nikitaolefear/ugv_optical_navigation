@@ -55,6 +55,11 @@ def test_round_trip():
                 else:
                     raise AssertionError('Expected failure')
             assert all(bundle.digest(bundle.live(name)) == sha for name, sha in bundle.TARGETS.items())
+            # Simulate an interrupted install that left a mix of old and new files.
+            for name in list(bundle.TARGETS)[:3]:
+                replace(package / 'candidate' / name, bundle.live(name))
+            bundle.apply(package, 'rollback')
+            assert all(bundle.digest(bundle.live(name)) == sha for name, sha in bundle.TARGETS.items())
             bundle.apply(package, 'install')
             check_install()
             bundle.apply(package, 'rollback')

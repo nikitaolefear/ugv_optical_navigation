@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAY 32 · HMI failure mock</title>
+  <style>
+    body { margin: 0; font-family: "Segoe UI", Tahoma, sans-serif; background: #f3f1ec; color: #111; }
+    #scenario-banner { margin: 0; padding: .75rem 1rem; background: #111; color: #fff; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <p id="scenario-banner">SCENARIO</p>
+  <main id="brake-panel">
+    <h1>Механічні гальма</h1>
+    <p id="brake-mode" hidden></p>
+    <p id="brake-permit" hidden></p>
+    <p id="brake-command" hidden></p>
+    <p id="brake-pwm"></p>
+    <p id="brake-blocker" hidden></p>
+    <p id="brake-status"></p>
+    <button id="brake-apply" type="button">APPLY</button>
+    <button id="brake-release" type="button">RELEASE</button>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const name = params.get('scenario') || 'ready';
+    document.getElementById('scenario-banner').textContent = 'SCENARIO · ' + name;
+    const READY = {
+      service_mode: 'WEB_MANUAL', command: 'APPLY', permit: 'BENCH_READY',
+      pwm: [999, 999], apply_available: true, release_blocker: null,
+      owner_available: true, pixhawk_available: true, telemetry_fresh: true,
+      heartbeat_fresh: true, flight_mode: 'HOLD',
+      armed: {state: 'FRESH', value: 'DISARMED'},
+      stop_latch: false, inhibit_active: true, movement_allowed: false,
+      physical_drive_interlocked: true, control_session: 7, test_phase: null
+    };
+    const SCENARIOS = {
+      ready: READY,
+      pixhawk_down: Object.assign({}, READY, {
+        pixhawk_available: false, heartbeat_fresh: false,
+        release_blocker: 'BRAKE_OWNER_LINK_UNAVAILABLE'
+      }),
+      reboot: Object.assign({}, READY, {
+        pixhawk_available: false, telemetry_fresh: false, heartbeat_fresh: false,
+        pwm: null, release_blocker: 'BENCH_HEARTBEAT_LOST', control_session: 8
+      }),
+      manual_mode: Object.assign({}, READY, {flight_mode: 'MANUAL'}),
+      owner_down: Object.assign({}, READY, {
+        service_mode: 'UNKNOWN', owner_available: false,
+        release_blocker: 'BRAKE_CONTROL_UNAVAILABLE', control_session: 99
+      }),
+      heartbeat_stale: Object.assign({}, READY, {
+        heartbeat_fresh: false, telemetry_fresh: false, pwm: null
+      }),
+      stop_latched: Object.assign({}, READY, {
+        stop_latch: true, release_blocker: 'STOP_LATCH'
+      }),
+      wifi_lost: null
+    };
+    window.__brake = SCENARIOS.hasOwnProperty(name) ? SCENARIOS[name] : READY;
+    window.__fail = name === 'wifi_lost' || name === 'nginx_down';
+    window.__posts = [];
+    window.hmiFetch = async (url, options) => {
+      const method = (options && options.method) || 'GET';
+      if (method !== 'GET') window.__posts.push(url);
+      if (window.__fail) throw new Error('offline');
+      if (name === 'delayed' && method === 'GET') {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      if (name === 'stale_session' && method === 'GET') {
+        return {ok: true, status: 200, json: async () => Object.assign({}, READY, {control_session: 1})};
+      }
+      return {ok: true, status: 200, json: async () => window.__brake};
+    };
+  </script>
+  <script src="../payload/frontend/brakes.js"></script>
+</body>
+</html>

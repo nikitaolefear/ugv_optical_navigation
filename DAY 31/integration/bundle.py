@@ -106,6 +106,7 @@ def stage(bundle):
     for name in ('WEB-MANUAL-ACCEPTANCE.md', 'web_manual_record.py'):
         shutil.copyfile(DAY / name, acceptance / name)
     shutil.copyfile(PAYLOAD / 'frontend/tablet-a1035.html', acceptance / 'tablet-a1035.html')
+    shutil.copyfile(PAYLOAD.parent / 'hmi_web_manual.py', acceptance / 'hmi_web_manual.py')
     candidates = {name: digest(candidate / name) for name in TARGETS}
     (bundle / 'manifest.json').write_text(
         json.dumps({'original': TARGETS, 'candidate': candidates}, indent=2) + '\n')
@@ -168,14 +169,16 @@ def apply(bundle, action):
                 raise ValueError(f'Bundle mismatch: {name}')
     dependencies = DEPENDENCIES if action == 'install' else {}
     for name, expected in (manifest[before] | dependencies).items():
-        if digest(live(name)) != expected:
+        actual = digest(live(name))
+        if actual != expected and (action != 'rollback' or actual != manifest[after][name]):
             raise ValueError(f'Unexpected installed file: {name}')
     changed = []
     try:
         for name in TARGETS:
             require_window()
-            replace(bundle / after / name, live(name))
-            changed.append(name)
+            if digest(live(name)) != manifest[after][name]:
+                replace(bundle / after / name, live(name))
+                changed.append(name)
         require_recovery(bundle)
         if any(digest(live(name)) != expected for name, expected in manifest[after].items()):
             raise RuntimeError('Installed file hash mismatch')

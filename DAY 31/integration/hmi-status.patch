@@ -11,7 +11,7 @@
          opener = build_opener(ProxyHandler({}), NoRedirect())
 
          def read(route):
-@@ -88,15 +90,34 @@
+@@ -88,15 +90,42 @@
 
          started = time.monotonic()
          try:
@@ -23,6 +23,14 @@
 +            for key in ('movement_allowed', 'physical_drive_interlocked'):
 +                if type(production.get(key)) is bool:
 +                    result[key] = production[key]
++            if type(production.get('stop_latch')) is bool:
++                result['stop_latch'] = production['stop_latch']
++            session = service.get('control_session')
++            if isinstance(session, str) and session:
++                result['control_session'] = session
++            serial = service.get('heartbeat_safety_serial')
++            if type(serial) is int and serial >= 0:
++                result['heartbeat_safety_serial'] = serial
 +            traction = production.get('traction_readiness')
 +            if isinstance(traction, dict) and type(traction.get('ready')) is bool:
 +                result['traction_readiness'] = {'ready': traction['ready']}
@@ -47,7 +55,7 @@
              blocker = service['release_blocker']
              if blocker is None and result['command'] != 'APPLY':
                  blocker = 'BRAKE_PWM_UNCONFIRMED'
-@@ -118,7 +139,24 @@
+@@ -118,7 +147,32 @@
              if enrich_web_brake is not None:
                  enrich_web_brake(result, now=time.time())
          except (OSError, ValueError, KeyError, TypeError):
@@ -57,15 +65,23 @@
 +        try:
 +            state = read('state')
 +            heartbeat_age = state.get('heartbeat_age_s')
++            mode = state.get('pixhawk_mode')
++            disarmed = state.get('pixhawk_disarmed')
 +            if state.get('heartbeat_reason') in ('HEARTBEAT_UNAVAILABLE', 'HEARTBEAT_STALE',
 +                                                'NOT_ARDUPILOT_ROVER', 'AUTOPILOT_CHANGED'):
 +                result['pixhawk_available'] = False
 +            elif number(heartbeat_age) and 0 <= heartbeat_age + time.monotonic() - started <= 1.5:
 +                result['pixhawk_available'] = True
++                if type(mode) is int:
++                    result['flight_mode'] = mode
++                if type(disarmed) is bool:
++                    result['armed'] = not disarmed
 +            elif number(heartbeat_age) and heartbeat_age >= 0:
 +                result['pixhawk_available'] = False
 +        except (OSError, ValueError, TypeError, AttributeError):
 +            pass
++        if result['pixhawk_available'] is not None:
++            result['heartbeat_fresh'] = result['pixhawk_available']
 +        if result['telemetry_fresh'] and not fresh(age + time.monotonic() - started):
 +            result.update(telemetry_fresh=False, pwm=None, command='UNKNOWN')
 +            if result['release_blocker'] is None:

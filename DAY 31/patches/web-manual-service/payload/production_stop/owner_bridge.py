@@ -6,6 +6,7 @@ import math
 import re
 import sqlite3
 from functools import partial
+from uuid import uuid4
 from disarm_control.engine import Rejected, finite
 from .stop_journal import StopJournal
 from .state import StopController, ResetConditions, Zone, Contact
@@ -25,6 +26,7 @@ UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 class OwnerProductionStop:
     def __init__(self, reader, bench, database, native=None):
         self.reader, self.bench = reader, bench
+        self.hmi_session_id = uuid4().hex
         self.core = StopController(clock=reader.clock)
         self.native = native  # Never built from HTTP/body/config booleans.
         if native is not None:
@@ -240,6 +242,9 @@ class OwnerProductionStop:
                 if (brake.release_deadline is not None and brake.phase in ('BENCH_READY', 'BENCH_RELEASE')
                         and finite(brake.release_deadline)):
                     status['release_remaining_s'] = round(max(0.0, brake.release_deadline - now), 3)
+        serial = self.reader.heartbeat_safety_serial
+        status.update(control_session=f'{self.hmi_session_id}:{serial}',
+                      heartbeat_safety_serial=serial)
         # Scheduled physical-test GO gate (armed+fresh test_id); absent armed = no gate.
         return enrich_web_brake(status, now=now)
 
