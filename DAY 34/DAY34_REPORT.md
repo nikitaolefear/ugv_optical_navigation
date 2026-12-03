@@ -31,7 +31,7 @@ See `BASELINE_VERIFICATION.md`, `WINDOWS_E2E_RESULTS.md`, `NETWORK_ACCEPTANCE.md
 ЗВІТ CURSOR | DAY 34
 
 - Repository branch: `feature/ugv-day34-offline-validation`
-- HEAD SHA: *(filled after commit)*
+- HEAD SHA: `004462f20e2dd6cf674ab0689183329fe6f89bbf` (docs tip; verify `git rev-parse HEAD` after follow-ups)
 - Accepted baseline: `58236aa3f0f9617b8a7638d08e29a661df0b56cf`
 - SHA256: PASS (33/33 pin + 9/9 sources); full staged tree BLOCKED
 - Windows staged E2E: BLOCKED (no Pi baseline ROOTS)
@@ -50,7 +50,7 @@ See `BASELINE_VERIFICATION.md`, `WINDOWS_E2E_RESULTS.md`, `NETWORK_ACCEPTANCE.md
 - Motion commands: 0
 - Blockers: see `BLOCKERS.md`
 - GitHub branch: `feature/ugv-day34-offline-validation`
-- GitHub commit SHA: *(filled after push)*
+- GitHub commit SHA: see remote after push (`git ls-remote`)
 - Recommended next step: obtain Pi baseline file copies (or Codex-exported stage tree) for isolated Windows `bundle.stage`/`test_bundle`; confirm Ruijie reservation; unlock CA key match offline with operator password on air-gapped host; resume physical USB power work when parts arrive — still no live Stage B until hardware gate clears.
 
 КІНЕЦЬ ЗВІТУ CURSOR | DAY 34
