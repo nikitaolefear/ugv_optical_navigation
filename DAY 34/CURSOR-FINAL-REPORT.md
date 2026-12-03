@@ -56,4 +56,5 @@
 
 ## Final tip SHA / backup tip
 
-ef9fbbeb55aa5ecea50cd73073472203d4443315 — ackup/ugv-day34-20261203-cursor and eature/ugv-day34-autonomous-prep (remote verified).
+See remote branch ackup/ugv-day34-20261203-cursor (must match eature/ugv-day34-autonomous-prep tip after DAY 34 final push).
+Do not treat in-doc historical checkpoint SHAs as the backup tip.
