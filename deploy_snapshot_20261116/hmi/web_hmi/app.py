@@ -27,8 +27,26 @@ except ImportError:
     from telemetry_bridge import TelemetryBridge
 
 COOKIE = 'ugv_session'
-DEMO_ACTIONS = {'select', 'start', 'pause', 'resume', 'stop', 'hold', 'reset', 'fault', 'estop'}
+DEMO_ACTIONS = {
+    'select', 'start', 'pause', 'resume', 'stop', 'hold', 'reset', 'fault', 'estop',
+    'configure', 'set_pose',
+}
 LOGIN_ERROR = 'Не вдалося увійти. Перевірте дані або спробуйте пізніше.'
+
+
+def _default_simulator():
+    """Prefer DAY 34 linear DEMO when UGV_LINEAR_DEMO=1; else legacy A↔B Simulator."""
+    if os.environ.get('UGV_LINEAR_DEMO', '').strip() not in ('1', 'true', 'yes'):
+        return Simulator()
+    import sys
+    linear_root = Path(__file__).resolve().parents[3] / 'DAY 34' / 'patches' / 'linear-motion'
+    # parents: web_hmi -> hmi -> deploy_snapshot -> repo root
+    if not linear_root.is_dir():
+        linear_root = Path(__file__).resolve().parents[2] / 'DAY 34' / 'patches' / 'linear-motion'
+    if str(linear_root) not in sys.path:
+        sys.path.insert(0, str(linear_root))
+    from linear_simulator import LinearSimulator
+    return LinearSimulator()
 
 
 def create_app(simulator=None, telemetry=None, *, config=None, auth_store=None):
@@ -51,7 +69,7 @@ def create_app(simulator=None, telemetry=None, *, config=None, auth_store=None):
     app.config['TRUSTED_HOSTS'] = [origin.hostname]
     store = auth_store or AuthStore(app.config['AUTH_STATE_DIR'], idle=app.config['IDLE_SECONDS'],
                                    lifetime=app.config['MAX_SESSION_SECONDS'])
-    sim = simulator if simulator is not None else Simulator()
+    sim = simulator if simulator is not None else _default_simulator()
     reader = telemetry if telemetry is not None else PixhawkTelemetry()
     bridge = TelemetryBridge()
     statistics = MissionStatistics(store)
