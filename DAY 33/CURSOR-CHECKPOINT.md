@@ -2,7 +2,7 @@
 
 **Дата:** 2026-12-03  
 **Гілка:** `feature/ugv-day33-network-acceptance`  
-**Tip:** `7dbdf2aab3c06f22ff0da196c27d990b0a89f65d`  
+**Tip:** `304b0c2ac5ad9bc219e297c8d679b4c3a6451ec7`  
 **Remote:** verified same SHA on `origin/feature/ugv-day33-network-acceptance`  
 **Stage B pin:** `58236aa3f0f9617b8a7638d08e29a661df0b56cf` (не переганявся)
 

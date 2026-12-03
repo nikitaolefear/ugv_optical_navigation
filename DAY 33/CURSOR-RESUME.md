@@ -4,7 +4,7 @@
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day33-network-acceptance` |
-| Tip | `7dbdf2aab3c06f22ff0da196c27d990b0a89f65d` |
+| Tip | `304b0c2ac5ad9bc219e297c8d679b4c3a6451ec7` |
 | SSH | PASS (`SHA256:P2jsLdDMsPhLyF9IF9+GKR1v3fd2gZcBk2KCnpCYFrM`) |
 | HTTPS / WEB | FAIL |
 | nginx `47160a8` | install BLOCKED |
