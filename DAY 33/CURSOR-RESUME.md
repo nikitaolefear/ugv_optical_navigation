@@ -4,13 +4,19 @@
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day33-network-acceptance` |
-| SSH tip | `df045d9` |
-| Network | PASS LAN/22; FAIL 443/WEB |
-| nginx `47160a8` | install **BLOCKED** (TLS SAN `.60` + DHCP reservation confirm) |
+| Tip (до WEB commit) | `804afa2` |
+| SSH | PASS (`P2js…FrM`) |
+| HTTPS / WEB | FAIL |
+| nginx install | BLOCKED (SAN `.60` + DHCP confirm + допуск) |
+| Read-only HMI live | BLOCKED |
 | Secure | `C:\Users\user\Documents\UGV-Day33-secure-20261203` |
 
-## Наступне
+## Дії оператора (далі)
 
-`WEB-READONLY-INDEPENDENT-ACCEPTANCE.md` на базі `SIGMA-FINAL-ACCEPTANCE.md` (server-side block required; no live POST RELEASE/ARM).
+1. DHCP reservation confirm Ruijie MAC→`.60`.  
+2. TLS leaf reissue SAN `IP:192.168.110.60` тим самим UGV Local CA.  
+3. Допуск Codex на nginx/NM `47160a8` (без Stage B / Owner restart з Cursor).  
+4. Імпорт/перевірка UGV Local CA на Sigma (не insecure).  
+5. Live read-only за `SIGMA-FINAL-ACCEPTANCE.md` + WEB-READONLY card.
 
 КІНЕЦЬ RESUME

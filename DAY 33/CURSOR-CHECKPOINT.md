@@ -3,20 +3,24 @@
 **Дата:** 2026-12-03  
 **Гілка:** `feature/ugv-day33-network-acceptance`  
 **Stage B pin:** `58236aa3f0f9617b8a7638d08e29a661df0b56cf` (не переганявся)  
-**SSH tip:** `df045d90fd5da1600bb8e2f18d3a6b36ffeb6d06`
+**Network tip:** `804afa2eaa191d24064854c0e418c8f93f06f712`
 
 ## Блоки
 
 | Блок | Статус |
 |---|---|
-| Windows SSH BatchMode | **PASS** (`P2js…FrM`); Codex historical FAIL = missing identity |
-| Network independent | **DONE** — Network/SSH PASS; HTTPS/WEB FAIL |
-| TLS trust (Windows) | **NOT PRESENT**; CA чинний; leaf SAN `.59` ≠ `.60` |
-| nginx recovery `47160a8` | Package **READY**; install **BLOCKED** (SAN + DHCP confirm + допуск) |
-| Read-only WEB HMI | pending |
+| Windows SSH BatchMode | **PASS** на operator Windows |
+| Network independent | Network/SSH **PASS**; HTTPS/WEB **FAIL** |
+| TLS trust | CA чинний; Windows store **empty**; leaf SAN `.59` |
+| nginx `47160a8` | package READY; install **BLOCKED** |
+| Read-only WEB HMI | card READY; live **BLOCKED** (no HTTPS); server-side **у коді PASS** |
 
 ## Pi
 
 Без змін Cursor.
+
+## Secure
+
+`C:\Users\user\Documents\UGV-Day33-secure-20261203` + `MANIFEST.txt` / `SHA256SUMS`
 
 КІНЕЦЬ CHECKPOINT
