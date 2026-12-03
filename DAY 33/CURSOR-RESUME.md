@@ -4,16 +4,15 @@
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day33-stage-b-acceptance` |
-| Codex Stage B | `codex/day33-stage-b-integration` @ `25f20d6` |
-| Stage B verdict | **BLOCKED** (оновити STAGE-B-SHA256SUMS) |
-| Install interrupt tests | `DAY 33/test_install_interruption.py` · 9 OK |
+| Codex pin | `249511d88b150af8650e20d0f2d43be730adb648` |
+| SOFTWARE | **READY** |
+| LIVE install | **BLOCKED** |
+| Еталон checksums | `DAY 33/SHA256SUMS` (не `DAY 32/STAGE-B-SHA256SUMS`) |
+| Acceptance | `DAY 33/STAGE-B-INDEPENDENT-FINAL-ACCEPTANCE.md` |
 
 ## Наступне
 
-1. Codex: regenerate Stage B checksums after `bundle stage`.  
-2. Cursor: повторне приймання пунктів 1/13–14 лише.  
-3. Live — після USB fix + READY pin + допуски.  
-
-Не повторювати recorder/preflight 14/14 без зміни SHA.
+Live лише після USB fix + послідовність `PRACTICAL-STAGE-SEQUENCE.md` + окремі допуски.  
+Перед install: stage на baseline + `sha256sum -c` проти DAY 33 SUMS.
 
 КІНЕЦЬ RESUME

@@ -5,15 +5,16 @@
 **Фінальний tip перевірено:** `25f20d6b584f0d3b8a2220098b3c14baa4cefea2`  
 **Попередній WAITING tip:** `10b73ab` (recorder/preflight лише)
 
-## Вердикт
+## Вердикт (оновлено 2026-12-03)
 
-**BLOCKED** для live install pin.
+Див. остаточне: `STAGE-B-INDEPENDENT-FINAL-ACCEPTANCE.md`.
 
-Причина: опублікований `DAY 32/STAGE-B-SHA256SUMS` усе ще вказує candidate `brakes.js` = `7f7bd724…868675`, тоді як інтегрований payload  
-`DAY 31/patches/web-manual-service/payload/frontend/brakes.js` = **`454ce5964ebf399c2042b38a440dab6acd7184eb7ad066cded840f476a4d9d99`**  
-(і містить `day32-hmi-failure`). Пакет-копія Cursor `DAY 32/patches/hmi-failure/.../brakes.js` лишається `677542eb…`.
-
-Доки Codex не перегенерує staged `SHA256SUMS` / `STAGE-B-SHA256SUMS` під фактичний candidate після `bundle stage`, незалежне приймання **не** дає READY на встановлення.
+| Статус | Значення |
+|---|---|
+| SOFTWARE PACKAGE | **READY** @ `249511d88b150af8650e20d0f2d43be730adb648` |
+| LIVE INSTALLATION | **BLOCKED** |
+| Checksums | `DAY 33/SHA256SUMS` (`brakes.js` `454ce596…`) |
+| Legacy mismatch | `DAY 32/STAGE-B-SHA256SUMS` (`7f7bd724…`) — **не** використовувати |
 
 ## Що підтверджено офлайн на `25f20d6`
 
