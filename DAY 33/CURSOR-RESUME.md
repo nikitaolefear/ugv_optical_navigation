@@ -4,17 +4,16 @@
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day33-stage-b-acceptance` |
-| DAY 32 tip | `f0d0e53e8a4390a0509159df9980f4e53e8b1bb8` |
-| Codex reviewed | `10b73ab` recorder/preflight READY offline |
-| Stage B | **WAITING** фінального SHA з HMI failure |
-| Secure | `C:\Users\user\Documents\UGV-Day33-secure-20261203` |
+| Codex Stage B | `codex/day33-stage-b-integration` @ `25f20d6` |
+| Stage B verdict | **BLOCKED** (оновити STAGE-B-SHA256SUMS) |
+| Install interrupt tests | `DAY 33/test_install_interruption.py` · 9 OK |
 
 ## Наступне
 
-1. Дочекатися фінального GitHub SHA комплекту Б (HMI `677542eb…`).  
-2. Незалежне приймання пунктів 1–14 `STAGE-B-PACKAGE-ACCEPTANCE.md`.  
-3. Live лише після усунення USB + допусків оператора.  
+1. Codex: regenerate Stage B checksums after `bundle stage`.  
+2. Cursor: повторне приймання пунктів 1/13–14 лише.  
+3. Live — після USB fix + READY pin + допуски.  
 
-Не дублювати завдання Codex (HMI integrate / short RO diag). Не чіпати backup DAY 31/32.
+Не повторювати recorder/preflight 14/14 без зміни SHA.
 
 КІНЕЦЬ RESUME

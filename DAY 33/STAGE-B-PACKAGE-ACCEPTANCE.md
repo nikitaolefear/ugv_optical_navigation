@@ -1,32 +1,40 @@
 # CURSOR | DAY 33 — ПРИЙМАННЯ ФІНАЛЬНОГО КОМПЛЕКТУ Б
 
 **Дата:** 2026-12-03  
-**Спостерігач:** Cursor (незалежно)  
-**Codex tip перевірено:** `10b73abcbdfce683c5c2a7ccb8be336aa1d73d34` (`codex/day32-recovery-stability`)
+**Codex branch:** `codex/day33-stage-b-integration`  
+**Фінальний tip перевірено:** `25f20d6b584f0d3b8a2220098b3c14baa4cefea2`  
+**Попередній WAITING tip:** `10b73ab` (recorder/preflight лише)
 
 ## Вердикт
 
-**WAITING** — фінальна збірка комплекту Б із інтегрованим HMI failure safety **ще не опублікована** для незалежного приймання.
+**BLOCKED** для live install pin.
 
-Не змінювалась гілка Codex. Live install не виконувався.
+Причина: опублікований `DAY 32/STAGE-B-SHA256SUMS` усе ще вказує candidate `brakes.js` = `7f7bd724…868675`, тоді як інтегрований payload  
+`DAY 31/patches/web-manual-service/payload/frontend/brakes.js` = **`454ce5964ebf399c2042b38a440dab6acd7184eb7ad066cded840f476a4d9d99`**  
+(і містить `day32-hmi-failure`). Пакет-копія Cursor `DAY 32/patches/hmi-failure/.../brakes.js` лишається `677542eb…`.
 
-## Що вже видно на `10b73ab` (не фінальне приймання Б)
+Доки Codex не перегенерує staged `SHA256SUMS` / `STAGE-B-SHA256SUMS` під фактичний candidate після `bundle stage`, незалежне приймання **не** дає READY на встановлення.
 
-| Елемент | Спостереження |
-|---|---|
-| FC BootGuard у `DAY 32/patches/fc-reboot-safety/` | Присутній; `fc_boot_guard.py` у SHA256SUMS = `f6630fcb…` (узгоджено з Cursor DAY 32) |
-| STAGE-B-SHA256SUMS / recovery sequence | Опубліковані; описують gated sequence |
-| Candidate `brakes.js` | SHA `7f7bd724…868675` (**DAY 31 status HMI**, не DAY 32 failure patch) |
-| Очікуваний HMI failure `brakes.js` | SHA `677542eb…ea5eeb6e` (**відсутній** у candidate / web-manual на цьому tip) |
+## Що підтверджено офлайн на `25f20d6`
 
-## Чекліст (відкладено до фінального SHA)
+| # | Перевірка | Результат |
+|---|---|---|
+| 1 | HMI failure у payload (`day32-hmi-failure`, pollSeq, STOP/Inhibit, physical UNKNOWN) | PASS (логіка) / SHA pin ≠ STAGE-B-SHA256SUMS |
+| 2 | FC BootGuard `f6630fcb…` у patches | PASS |
+| 3–5 | control_session / heartbeat_safety у bridge/patch | PASS (код присутній) |
+| 6–7 | stale API / no auto-RELEASE | покрито HMI failure + prior DAY 32; не переганялось повністю |
+| 8–11 | STOP/APPLY, APPLY-only, RC, ExternalNav observe | успадковано; Codex `test_stage_b_hmi_reboot.py` існує (live/pymavlink тут не ганявся) |
+| 12 | serial owners | preflight gate (окремо READY offline) |
+| 13–14 | install/rollback manifest | **FAIL pin**: STAGE-B-SHA256SUMS застарілий |
 
-1. HMI SHA256 == `677542eb…` — **FAIL на поточному tip** → тому WAITING, не READY  
-2. BootGuard не втрачено — попередньо OK у patches  
-3–14. Control session / RELEASE / lease / stale API / no auto-RELEASE / STOP-APPLY / APPLY-only / RC / ExternalNav observe / serial owners / install-rollback — **не закриті** до публікації фінального комплекту з HMI failure
+Recorder/preflight **14/14** не повторювались.
 
-## Наступна дія Cursor
+## Рекомендація Codex
 
-Після появи нового GitHub SHA фінального комплекту Б — повторити лише інтеграційні пункти 1–14 цього файла; не повторювати повні офлайн-аудити DAY 31/32 без зміни SHA.
+1. `python bundle.py stage <dir>` на чистому baseline → оновити `STAGE-B-SHA256SUMS` з нового `SHA256SUMS`.  
+2. Зафіксувати SHA candidate `brakes.js` (**очікувано `454ce596…`** з поточного payload).  
+3. Коротко пояснити дельту vs Cursor package `677542eb…` (інтеграційні додатки).  
+
+Після нового SHA — повторити лише пункти 1 і 13–14 цього файла.
 
 КІНЕЦЬ
