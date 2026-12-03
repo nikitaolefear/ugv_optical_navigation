@@ -4,19 +4,20 @@
 |---|---|
 | WD | `C:\Users\user\UGV-Day30\wt` |
 | Гілка | `feature/ugv-day33-network-acceptance` |
-| Tip (до WEB commit) | `804afa2` |
-| SSH | PASS (`P2js…FrM`) |
+| Tip | `7dbdf2aab3c06f22ff0da196c27d990b0a89f65d` |
+| SSH | PASS (`SHA256:P2jsLdDMsPhLyF9IF9+GKR1v3fd2gZcBk2KCnpCYFrM`) |
 | HTTPS / WEB | FAIL |
-| nginx install | BLOCKED (SAN `.60` + DHCP confirm + допуск) |
+| nginx `47160a8` | install BLOCKED |
 | Read-only HMI live | BLOCKED |
 | Secure | `C:\Users\user\Documents\UGV-Day33-secure-20261203` |
 
-## Дії оператора (далі)
+## Оператору
 
-1. DHCP reservation confirm Ruijie MAC→`.60`.  
-2. TLS leaf reissue SAN `IP:192.168.110.60` тим самим UGV Local CA.  
-3. Допуск Codex на nginx/NM `47160a8` (без Stage B / Owner restart з Cursor).  
-4. Імпорт/перевірка UGV Local CA на Sigma (не insecure).  
-5. Live read-only за `SIGMA-FINAL-ACCEPTANCE.md` + WEB-READONLY card.
+1. Підтвердити DHCP reservation `.60`.  
+2. Перевипустити leaf SAN `.60` (UGV Local CA).  
+3. Допуск Codex на nginx/NM install.  
+4. Перевірити довіру CA на Sigma.  
+5. Live read-only за `SIGMA-FINAL-ACCEPTANCE.md`.  
+Паралельно: ремонт живлення Pixhawk (USB over-current) — поза мережевим скоупом.
 
 КІНЕЦЬ RESUME

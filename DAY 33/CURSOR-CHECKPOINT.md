@@ -2,25 +2,24 @@
 
 **Дата:** 2026-12-03  
 **Гілка:** `feature/ugv-day33-network-acceptance`  
-**Stage B pin:** `58236aa3f0f9617b8a7638d08e29a661df0b56cf` (не переганявся)  
-**Network tip:** `804afa2eaa191d24064854c0e418c8f93f06f712`
+**Tip:** `7dbdf2aab3c06f22ff0da196c27d990b0a89f65d`  
+**Remote:** verified same SHA on `origin/feature/ugv-day33-network-acceptance`  
+**Stage B pin:** `58236aa3f0f9617b8a7638d08e29a661df0b56cf` (не переганявся)
 
 ## Блоки
 
 | Блок | Статус |
 |---|---|
-| Windows SSH BatchMode | **PASS** на operator Windows |
-| Network independent | Network/SSH **PASS**; HTTPS/WEB **FAIL** |
-| TLS trust | CA чинний; Windows store **empty**; leaf SAN `.59` |
-| nginx `47160a8` | package READY; install **BLOCKED** |
-| Read-only WEB HMI | card READY; live **BLOCKED** (no HTTPS); server-side **у коді PASS** |
+| Windows SSH | **PASS** — `WINDOWS-SSH-ACCEPTANCE.md` @ `df045d9` |
+| Network + TLS + nginx plan | **DONE** — `NETWORK-INDEPENDENT-ACCEPTANCE.md` @ `804afa2`; nginx install **BLOCKED** |
+| Read-only WEB HMI | card **READY** / live **BLOCKED** — `WEB-READONLY-INDEPENDENT-ACCEPTANCE.md` @ `7dbdf2a` |
 
 ## Pi
 
-Без змін Cursor.
+Без змін Cursor (лише read-only SSH/TLS свідки).
 
 ## Secure
 
-`C:\Users\user\Documents\UGV-Day33-secure-20261203` + `MANIFEST.txt` / `SHA256SUMS`
+`C:\Users\user\Documents\UGV-Day33-secure-20261203` (`MANIFEST.txt`, `SHA256SUMS`, public `ugv-ca.crt`)
 
 КІНЕЦЬ CHECKPOINT
