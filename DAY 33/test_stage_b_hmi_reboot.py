@@ -134,6 +134,8 @@ def exercise(package, marker):
     brake.observe_front('RELEASED', now)
     output.clear()
     brake.tick(None)
+    assert {msg.get_type() for msg in output} == {'NAMED_VALUE_INT'}
+    assert all(msg.value == brake.HOLD for msg in output)
     assert output and brake.last_state == brake.HOLD
     assert brake.arbiter_state(now)['brake'] == 'APPLY'
     assert brake.arbiter_state(now)['traction'] == 0
