@@ -27,3 +27,5 @@ GitHub підтвердив pin `6fe84cccbd582456b7b09756993b72cdca502f77`. [Ф�
 [TLS](TLS-RECOVERY.md). Фактичний leaf root-only, sudo потребує автентифікації. Свідок проходить chain, SAN лише .59. CSR і перевірки підготовлено, доступ до signing host очікується.
 
 [READ-ONLY WEB HMI](WEB-READONLY-ACCEPTANCE.md) **BLOCKED**. Штатний catch-all і RBAC не гарантують observer-only для привілейованої сесії. Підготовлено default-deny і процедуру приймання на dummy upstream. GET /login створив штатну анонімну сесію, подальші auth-проби припинено. Owner/FC і конфігурації не змінено, ExternalNav TX off/sent 0. Live-випробування **ABORT**.
+
+Окрема гілка `codex/day33-nginx-offline-acceptance` від `44abc9a`. Loopback nginx 1.26.3: початковий catch-all FAIL 27/59, виправлений серверний allowlist PASS 59/59. RELEASE з тестовою admin cookie і CSRF отримав 404, upstream його не бачив. [Відтворення і звіт](NGINX-OFFLINE-ACCEPTANCE.md). Live-статус без змін.
