@@ -54,3 +54,7 @@ See `BASELINE_VERIFICATION.md`, `WINDOWS_E2E_RESULTS.md`, `NETWORK_ACCEPTANCE.md
 - Recommended next step: obtain Pi baseline file copies (or Codex-exported stage tree) for isolated Windows `bundle.stage`/`test_bundle`; confirm Ruijie reservation; unlock CA key match offline with operator password on air-gapped host; resume physical USB power work when parts arrive — still no live Stage B until hardware gate clears.
 
 КІНЕЦЬ ЗВІТУ CURSOR | DAY 34
+
+## Post-repair 5 min (live)
+
+See POST-REPAIR-5MIN-REPORT.md. RESULT **PASS** @ 2026-12-03T15:09:30Z–15:14:30Z; Owner PID 956; FC uptime 8540659→8839660 ms; no USB events in window.

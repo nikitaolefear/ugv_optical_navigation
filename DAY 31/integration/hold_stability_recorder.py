@@ -59,14 +59,18 @@ def ssh_capture(host: str, identity: str | None) -> dict:
     if identity:
         cmd.extend(['-i', identity])
     cmd.extend([host, 'sh', '-s'])
-    completed = subprocess.run(cmd, input=REMOTE_SCRIPT, capture_output=True, text=True)
+    # Send LF-only bytes: Windows text-mode pipes re-inject CR and break `sh -s`.
+    script = REMOTE_SCRIPT.replace('\r\n', '\n').replace('\r', '\n').encode('utf-8')
+    completed = subprocess.run(cmd, input=script, capture_output=True)
+    stdout = completed.stdout.decode('utf-8', errors='replace')
+    stderr = completed.stderr.decode('utf-8', errors='replace')
     if completed.returncode != 0:
         return {
             'ok': False,
-            'error': completed.stderr.strip() or f'ssh exit {completed.returncode}',
+            'error': stderr.strip() or f'ssh exit {completed.returncode}',
             'utc': utc_now(),
         }
-    lines = completed.stdout.splitlines()
+    lines = stdout.splitlines()
     while len(lines) < 11:
         lines.append('')
     boot, pid, throttled, inhibit, usb, acm, dmesg_tail = lines[:7]
@@ -76,6 +80,10 @@ def ssh_capture(host: str, identity: str | None) -> dict:
     nav = _json(lines[10])
     pwm = diag.get('brake_pwm') or {}
     hb = diag.get('heartbeat') or {}
+    attitude = diag.get('attitude') or {}
+    fc_boot = hb.get('time_boot_ms')
+    if fc_boot is None:
+        fc_boot = attitude.get('time_boot_ms')
     return {
         'ok': True,
         'utc': utc_now(),
@@ -86,7 +94,7 @@ def ssh_capture(host: str, identity: str | None) -> dict:
         'usb_lsusb': usb.strip(),
         'tty_acm': acm.strip(),
         'kernel_usb_tail': dmesg_tail.strip(),
-        'fc_time_boot_ms': hb.get('time_boot_ms'),
+        'fc_time_boot_ms': fc_boot,
         'heartbeat_age_s': state.get('heartbeat_age_s'),
         'pixhawk_mode': state.get('pixhawk_mode'),
         'pixhawk_disarmed': state.get('pixhawk_disarmed'),
