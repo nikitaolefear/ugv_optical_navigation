@@ -1,0 +1,9 @@
+# CODEX · DAY 33 · 03.12.2026
+
+GitHub підтвердив базу і backup DAY 32 на `10b73abcbdfce683c5c2a7ccb8be336aa1d73d34` та джерело Cursor на `f0d0e53e8a4390a0509159df9980f4e53e8b1bb8`. Робоча гілка `codex/day33-stage-b-integration` створена в окремій копії.
+
+О 11:09 UTC локальний короткий знімок recorder/preflight DAY 32 підтвердив активний wlan0, uptime Pi близько 492 с, активний SSH daemon, активний Owner у фіксованому профілі HOLD-only поточного boot і єдиного serial-власника. З’єднання SSH зупинилося на перевірці довіреного ключа. Ідентифікатори, адреса, PID і курсор залишилися поза Git. Pixhawk6C у USB application, FC uptime близько 495 с, HEARTBEAT age 0,10 с, MANUAL/DISARMED. Свіжі PWM SERVO5/6 999/999 мкс. STOP latched, inhibit active, RELEASE blocked (BRAKE_SERVICE_REQUIRED), дозволу немає, movement_allowed=false, tx_enabled=false, ExternalNav sent=0. APPLY-only і SERVICE за актуальним readback UNKNOWN.
+
+В доступному kernel journal поточного boot є одна початкова application enumeration приблизно на 2,37 с. USB over-current, disconnect, bootloader і повторна application enumeration не спостерігалися. Апаратна причина шести інцидентів DAY 32 лишається. Live-випробування **ABORT**. Ізоляція тяги та фізичний APPLY обох гальм за DAY 33 очікують підтвердження.
+
+За повідомленням оператора, Cursor завершив приватне резервування DAY 32 на Windows. Повторне перенесення не запускалося. Live-змін і тривалих прогонів не було.
