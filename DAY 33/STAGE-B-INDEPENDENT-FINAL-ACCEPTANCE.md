@@ -2,10 +2,10 @@
 
 **Дата:** 2026-12-03  
 **Спостерігач:** Cursor  
-**Worktree:** `C:\Users\user\UGV-Day30\wt-day33-stageb-249511d` (detached)  
-**Перевірений SHA Codex (зафіксовано):** `249511d88b150af8650e20d0f2d43be730adb648`  
+**Функціональне приймання (worktree):** @ `249511d88b150af8650e20d0f2d43be730adb648`  
+**Остаточний pin SHA Codex:** `58236aa3f0f9617b8a7638d08e29a661df0b56cf`  
 **Гілка Codex:** `codex/day33-stage-b-integration` (не змінювалась)  
-**База Cursor feature:** `d1f7bc071a19a519d7dc9b5a10da90b64fe1d586`
+**База Cursor feature tip:** звірити `git rev-parse HEAD`
 
 ---
 
@@ -15,9 +15,10 @@
 |---|---|
 | Зв’язок `25f20d6` → `249511d` | `249511d` = прямий нащадок (`Publish final Stage B candidate manifest…`); ancestor OK |
 | Що перевірялось раніше | `25f20d6` — логіка HMI+BootGuard; **BLOCKED** через `DAY 32/STAGE-B-SHA256SUMS` |
-| Фінальний payload на `249511d` | Так: `DAY 33/SHA256SUMS` (33) + `FILE-MANIFEST.json` + `STAGE-B-FINAL-PACKAGE.md` |
-| Причина попереднього mismatch | **Застарілий шлях:** `DAY 32/STAGE-B-SHA256SUMS` лишає candidate `brakes.js=7f7bd724…`. Авторитетний еталон фіналу — **`DAY 33/SHA256SUMS`** з `brakes.js=454ce596…` |
-| Рухомий tip | Ні; прийнято лише зафіксований `249511d` |
+| Фінальний payload на `249511d` | Так: тоді `DAY 33/SHA256SUMS` (33) + `FILE-MANIFEST.json` |
+| Причина попереднього mismatch | **Застарілий шлях:** `DAY 32/STAGE-B-SHA256SUMS` (`7f7bd724…`). Авторитет — DAY 33 checksums (`454ce596…`) |
+| Pin transfer `249511d` → `58236aa` | Diff: docs/verify/tests + **R100** `SHA256SUMS`→`STAGE-B-SHA256SUMS`; payload/installer/rollback **байтові ідентичні** |
+| Рухомий tip | Ні; остаточний pin **`58236aa`** |
 
 **Блок версій:** **PASS**
 
@@ -28,7 +29,7 @@
 | # | Перевірка | Статус |
 |---|---|---|
 | 1 | SHA256 payload sources ↔ `DAY 33/SHA256SUMS` (brakes, BootGuard, owner_bridge, control_authority, web_manual_link, Lua, recovery, acceptance) | **PASS** (0 mismatches) |
-| 2 | `DAY 33/SHA256SUMS` | **PASS** · **33** записи |
+| 2 | `DAY 33/STAGE-B-SHA256SUMS` (rename R100 з `SHA256SUMS` @ `58236aa`) | **PASS** · **33/33** · байтово = SUMS @ `249511d` |
 | 3 | `FILE-MANIFEST.json` candidate hashes = SUMS | **PASS** · 9 original + 9 candidate |
 | 4 | Пропуски/зайві в звірених source keys | **PASS** |
 | 5 | source → published candidate (payload paths) | **PASS** |
@@ -83,8 +84,9 @@ Cursor archive copy `DAY 32/patches/hmi-failure/.../brakes.js` = `677542eb…` (
 
 ### SOFTWARE PACKAGE: **READY**
 
-Зафіксована версія для pin: **`249511d88b150af8650e20d0f2d43be730adb648`**.  
-Оператор/Codex install pin: звіряти **`DAY 33/SHA256SUMS`** + **`FILE-MANIFEST.json`**, не `DAY 32/STAGE-B-SHA256SUMS`.
+Зафіксована версія для pin: **`58236aa3f0f9617b8a7638d08e29a661df0b56cf`**.  
+Функціональне приймання виконано на `249511d`; перенесено після підтвердження payload equivalence (без повтору 20+23 тестів).  
+Оператор install pin: **`DAY 33/STAGE-B-SHA256SUMS`** + **`FILE-MANIFEST.json`**, не `DAY 32/STAGE-B-SHA256SUMS`.
 
 ### LIVE INSTALLATION: **BLOCKED**
 
@@ -96,9 +98,9 @@ Cursor archive copy `DAY 32/patches/hmi-failure/.../brakes.js` = `677542eb…` (
 
 ## 6. Рекомендація фіксації версії
 
-1. Фіксувати remote `codex/day33-stage-b-integration` @ **`249511d`**.  
-2. Перед live: `sha256sum -c --strict` у staged комплекту проти `DAY 33/SHA256SUMS`.  
-3. Codex: позначити `DAY 32/STAGE-B-SHA256SUMS` як superseded (щоб уникнути повтору mismatch).  
-4. Повний `bundle stage` + `test_stage_b_hmi_reboot.py` — на машині з baseline copies перед install.
+1. Фіксувати remote `codex/day33-stage-b-integration` @ **`58236aa`**.  
+2. Перед live: `sha256sum -c --strict` у staged комплекту проти `DAY 33/STAGE-B-SHA256SUMS`.  
+3. Не використовувати legacy `DAY 32/STAGE-B-SHA256SUMS`.  
+4. Staged E2E / `bundle stage` на Windows лишаються **UNKNOWN** до baseline copies.
 
 КІНЕЦЬ

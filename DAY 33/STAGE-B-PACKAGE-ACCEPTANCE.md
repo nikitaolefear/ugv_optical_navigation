@@ -11,9 +11,10 @@
 
 | Статус | Значення |
 |---|---|
-| SOFTWARE PACKAGE | **READY** @ `249511d88b150af8650e20d0f2d43be730adb648` |
+| SOFTWARE PACKAGE | **READY** @ `58236aa3f0f9617b8a7638d08e29a661df0b56cf` |
 | LIVE INSTALLATION | **BLOCKED** |
-| Checksums | `DAY 33/SHA256SUMS` (`brakes.js` `454ce596…`) |
+| Checksums | `DAY 33/STAGE-B-SHA256SUMS` (`brakes.js` `454ce596…`, 33/33) |
+| Prior functional SHA | `249511d` (payload-equivalent; READY transferred) |
 | Legacy mismatch | `DAY 32/STAGE-B-SHA256SUMS` (`7f7bd724…`) — **не** використовувати |
 
 ## Що підтверджено офлайн на `25f20d6`
