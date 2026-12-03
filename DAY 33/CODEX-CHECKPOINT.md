@@ -23,3 +23,5 @@ GitHub підтвердив pin `6fe84cccbd582456b7b09756993b72cdca502f77`. [Ф�
 Окрема гілка від прийнятого Stage B `58236aa3f0f9617b8a7638d08e29a661df0b56cf`. [SSH](SSH-RECOVERY.md). BatchMode пропонував інший ключ, ніж той, який сервер успішно прийняв для ugvs2. Windows fingerprint очікує приватної звірки.
 
 [Network preflight](NETWORK-RECOVERY-PREFLIGHT.md). .60 під NetworkManager, nginx failed через bind .59, auth і gateway active. Reservation UNKNOWN. Поточні systemd-залежності дозволяють мережевий ремонт без рестарту Owner після окремого допуску.
+
+[TLS](TLS-RECOVERY.md). Фактичний leaf root-only, sudo потребує автентифікації. Свідок проходить chain, SAN лише .59. CSR і перевірки підготовлено, доступ до signing host очікується.
