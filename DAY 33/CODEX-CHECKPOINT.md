@@ -25,3 +25,5 @@ GitHub підтвердив pin `6fe84cccbd582456b7b09756993b72cdca502f77`. [Ф�
 [Network preflight](NETWORK-RECOVERY-PREFLIGHT.md). .60 під NetworkManager, nginx failed через bind .59, auth і gateway active. Reservation UNKNOWN. Поточні systemd-залежності дозволяють мережевий ремонт без рестарту Owner після окремого допуску.
 
 [TLS](TLS-RECOVERY.md). Фактичний leaf root-only, sudo потребує автентифікації. Свідок проходить chain, SAN лише .59. CSR і перевірки підготовлено, доступ до signing host очікується.
+
+[READ-ONLY WEB HMI](WEB-READONLY-ACCEPTANCE.md) **BLOCKED**. Штатний catch-all і RBAC не гарантують observer-only для привілейованої сесії. Підготовлено default-deny і процедуру приймання на dummy upstream. GET /login створив штатну анонімну сесію, подальші auth-проби припинено. Owner/FC і конфігурації не змінено, ExternalNav TX off/sent 0. Live-випробування **ABORT**.
