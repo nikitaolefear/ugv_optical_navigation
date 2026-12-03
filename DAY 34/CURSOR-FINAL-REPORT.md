@@ -54,6 +54,6 @@
 - `CURSOR-DAY35-HANDOVER.md`
 - `MANIFEST-SHA256SUMS`
 
-## Final tip SHA
+## Final tip SHA / backup tip
 
-63b4bec9ee69e72a9cc60cec122a7eaa753fbde6
+ef9fbbeb55aa5ecea50cd73073472203d4443315 — ackup/ugv-day34-20261203-cursor and eature/ugv-day34-autonomous-prep (remote verified).

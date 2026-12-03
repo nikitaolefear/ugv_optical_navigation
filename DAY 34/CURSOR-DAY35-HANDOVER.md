@@ -50,6 +50,6 @@
 `C:\Users\user\Documents\UGV-Day34-secure-20261203\`  
 — post-repair JSONL, Pi `/tmp` Day33 logs, HTTPS restore backup copies. See `INVENTORY.txt` there.
 
-## Final tip SHA
+## Final tip SHA / backup tip
 
-63b4bec9ee69e72a9cc60cec122a7eaa753fbde6
+ef9fbbeb55aa5ecea50cd73073472203d4443315 — ackup/ugv-day34-20261203-cursor and eature/ugv-day34-autonomous-prep (remote verified).
