@@ -1,0 +1,259 @@
+{
+  "samples": 1419,
+  "ok": 1419,
+  "fail": 0,
+  "duration_wall_s": 2100.965,
+  "event_counts": {
+    "mode_change": 12,
+    "usb_reconnect_or_tty_change": 13
+  },
+  "first_utc": "2026-12-04T10:47:16.597Z",
+  "last_utc": "2026-12-04T11:22:17.562Z",
+  "hb_min_max": [
+    0.0008088140002655564,
+    0.9988181950002399
+  ],
+  "hb_stale_gt_1_5": 0,
+  "fc_start_end": [
+    847644,
+    78645
+  ],
+  "fc_min_max": [
+    9645,
+    978657
+  ],
+  "fc_decreases": 4,
+  "uniq_mode": [
+    "0",
+    "16",
+    "None"
+  ],
+  "uniq_disarmed": [
+    "False",
+    "True"
+  ],
+  "uniq_owner_pid": [
+    "39003"
+  ],
+  "uniq_boot": [
+    "dfc91a3b-081e-4fc5-9925-2fa3568aa5fe"
+  ],
+  "uniq_tty": [
+    "",
+    "/dev/ttyACM0|",
+    "/dev/ttyACM0|/dev/ttyACM1|"
+  ],
+  "uniq_pwm5": [
+    "999",
+    "None"
+  ],
+  "uniq_pwm6": [
+    "999",
+    "None"
+  ],
+  "uniq_servo_state": [
+    "FRESH",
+    "NOT_RECEIVED"
+  ],
+  "uniq_stop": [
+    "True"
+  ],
+  "uniq_move": [
+    "False"
+  ],
+  "uniq_tx": [
+    "False"
+  ],
+  "uniq_sent": [
+    "0"
+  ],
+  "uniq_brake_release": [
+    "HOLD"
+  ],
+  "uniq_inhibit": [
+    "444 root:root"
+  ],
+  "first_abort_events": [
+    [
+      "2026-12-04T10:49:20.160Z",
+      [
+        "mode_change",
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:49:21.652Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:49:26.123Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:49:27.549Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:49:32.541Z",
+      [
+        "mode_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:49:35.438Z",
+      [
+        "mode_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:59:08.631Z",
+      [
+        "mode_change",
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:59:10.064Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:59:14.637Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:59:20.408Z",
+      [
+        "mode_change"
+      ]
+    ],
+    [
+      "2026-12-04T10:59:23.528Z",
+      [
+        "mode_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:15:33.883Z",
+      [
+        "mode_change",
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:15:35.312Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:15:39.614Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:15:45.784Z",
+      [
+        "mode_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:15:49.109Z",
+      [
+        "mode_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:20:53.168Z",
+      [
+        "mode_change",
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:20:54.623Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:20:58.963Z",
+      [
+        "usb_reconnect_or_tty_change"
+      ]
+    ],
+    [
+      "2026-12-04T11:21:04.970Z",
+      [
+        "mode_change"
+      ]
+    ]
+  ],
+  "abort_event_rows": 21,
+  "first": {
+    "utc": "2026-12-04T10:47:16.597Z",
+    "ok": true,
+    "owner_pid": 39003,
+    "fc_time_boot_ms": 847644,
+    "heartbeat_age_s": 0.31513087500024994,
+    "pixhawk_mode": 0,
+    "pixhawk_disarmed": true,
+    "tty_acm": "/dev/ttyACM0|/dev/ttyACM1|",
+    "stop_latch": true,
+    "movement_allowed": false,
+    "brake_release": "HOLD",
+    "tx_enabled": false,
+    "sent": 0,
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "servo_state": "FRESH",
+    "inhibit": "444 root:root",
+    "pi_boot_id": "dfc91a3b-081e-4fc5-9925-2fa3568aa5fe"
+  },
+  "last": {
+    "utc": "2026-12-04T11:22:17.562Z",
+    "ok": true,
+    "owner_pid": 39003,
+    "fc_time_boot_ms": 78645,
+    "heartbeat_age_s": 0.6703192339991801,
+    "pixhawk_mode": 0,
+    "pixhawk_disarmed": true,
+    "tty_acm": "/dev/ttyACM0|/dev/ttyACM1|",
+    "stop_latch": true,
+    "movement_allowed": false,
+    "brake_release": "HOLD",
+    "tx_enabled": false,
+    "sent": 0,
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "servo_state": "FRESH",
+    "inhibit": "444 root:root",
+    "pi_boot_id": "dfc91a3b-081e-4fc5-9925-2fa3568aa5fe"
+  },
+  "criteria": {
+    "duration_ge_2100": true,
+    "usb_over_current_zero": true,
+    "usb_disconnect_zero": false,
+    "fc_reboot_zero": false,
+    "pi_reboot_zero": true,
+    "owner_restart_zero": true,
+    "hold_throughout": false,
+    "disarmed_throughout": false,
+    "pwm_999": false,
+    "stop_latched": true,
+    "movement_false": true,
+    "tx_off": true,
+    "no_telemetry_loss": true
+  },
+  "result": "FAIL"
+}
