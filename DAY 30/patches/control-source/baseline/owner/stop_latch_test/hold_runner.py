@@ -1,0 +1,891 @@
+"""Explicit bench replacement entry point for 8082's sole serial owner.
+No hardware access at import. Do not run alongside ugv-hmi.service.
+"""
+import argparse
+import atexit
+import os
+import threading
+from functools import partial
+from werkzeug.serving import make_server
+from web_hmi.app import create_app as telemetry_app
+from web_hmi.pixhawk_telemetry import PixhawkTelemetry
+from web_hmi.pixhawk_owner_client import open_with_owner_helper
+from stop_latch_test.hold_bench import HoldBench, hold_sender
+from stop_latch_test.stop_latch import monitor
+from stop_latch_test.server import create_app
+
+
+def root_attested(path, expected):
+    import stat
+    if not path:
+        return False
+    try:
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(os.open(path, flags), 'rb') as approval:
+            info = os.fstat(approval.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+                return False
+            return approval.read(256) == (expected + '\n').encode()
+    except OSError:
+        return False
+
+
+def root_directory(path):
+    import stat
+    try:
+        meta = os.lstat(os.path.dirname(path))
+    except OSError:
+        return False
+    return stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022
+
+
+def mission_admission(mission, marker, pi_boot, claim_directory, blocked, *, admit=None):
+    """One-shot Owner-local admission of the verified mission; never retried."""
+    status = dict(state='CLOSED', reason=None, request_id=None)
+
+    def tick():
+        if status['state'] != 'CLOSED' or mission.state != 'VERIFIED' or mission.execution_admitted:
+            return
+        request_id = getattr(mission.transfer, 'request_id', None)
+        if not request_id or not root_directory(marker) or not root_attested(
+                marker, f'FIRST-RUN {pi_boot} {request_id}'):
+            return
+        status['request_id'] = request_id
+        claim = os.path.join(claim_directory, f'mission-admission-{request_id}')
+        try:
+            fd = os.open(claim, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            status.update(state='REFUSED', reason='ADMISSION_ALREADY_USED_OR_UNAVAILABLE')
+            return
+        try:
+            (admit or mission.admit_execution)()
+        except blocked as exc:
+            status.update(state='REFUSED', reason=str(exc))
+            return
+        status['state'] = 'ADMITTED'
+
+    return status, tick
+
+
+
+
+def build_owner_heartbeat(clock, encoder, message, write=os.write):
+    """Write only when called by a completed serial tick."""
+    last_sent = None
+
+    def send_if_due(fd, ready):
+        nonlocal last_sent
+        if not ready:
+            return
+        now = clock()
+        if last_sent is not None and now - last_sent < 0.5:
+            return
+        packet = message.pack(encoder)
+        if write(fd, packet) != len(packet):
+            raise OSError('Partial Owner HEARTBEAT write')
+        encoder.seq = (encoder.seq + 1) % 256
+        last_sent = now
+        return now
+
+    return send_if_due
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--journal', required=True)
+    group=parser.add_mutually_exclusive_group()
+    group.add_argument('--externalnav-observe-only',action='store_true')
+    group.add_argument('--externalnav-tx',action='store_true')
+    parser.add_argument('--nav-bench-tx', action='store_true',
+                        help='Opt in to bounded planar TX with HOLD-only and a verified alignment record')
+    parser.add_argument('--nav-mission-tx', action='store_true',
+                        help='Planar ExternalNav and mission storage for an isolated HOLD-only mission session')
+    parser.add_argument('--local-ekf-bench-action', choices=('origin', 'src2', 'home'),
+                        help='Separately approved one-shot local EKF action with VESC physically isolated')
+    parser.add_argument('--externalnav-bench-profile',
+                        help='Measured ID24 6DoF profile; OBSERVE_ONLY, never TX')
+    parser.add_argument('--diagnostic-params',action='store_true')
+    parser.add_argument('--ch6-mode-change', choices=('apply', 'rollback'))
+    parser.add_argument('--dynamic-mission-profile',
+                        help='Separately approved mission storage profile in HOLD-only')
+    parser.add_argument('--navigation-readback', action='store_true',
+                        help='Read EKF source parameters and GPS_GLOBAL_ORIGIN while DISARMED')
+    parser.add_argument('--navigation-hold-watchdog', action='store_true',
+                        help='Separately approved AUTO supervision on the existing owner')
+    parser.add_argument('--diagnostic-brake-params', action='store_true')
+    parser.add_argument('--export-pixhawk-params', action='store_true')
+    parser.add_argument('--enable-bench-hold', action='store_true',
+                        help='Maintenance only; legacy HTTP mutations remain disabled')
+    parser.add_argument('--web-disarm-socket', help='Explicit opt-in; private Unix socket path')
+    parser.add_argument('--web-disarm-db', help='Durable DISARM audit database path')
+    parser.add_argument('--web-disarm-client-uid', type=int, help='Dedicated gateway UID')
+    parser.add_argument('--web-disarm-client-gid', type=int, help='Private backend client GID')
+    parser.add_argument('--inhibit-file', default='/run/ugv-disarm-policy/inhibit')
+    parser.add_argument('--web-arm-boot-id', help='Current boot UUID for a transient ARM opt-in')
+    parser.add_argument('--functional-brake-boot-id', help='Bench-approved functional brake lease for this boot')
+    parser.add_argument('--brake-hold-only', action='store_true',
+                        help='Bench GPIO17 verification with HOLD as the only brake message')
+    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM', 'VESC_ISOLATED_WEB_ONLY'),
+                        help='One explicitly approved stationary brake service cycle')
+    pwm = parser.add_mutually_exclusive_group()
+    pwm.add_argument('--observe-brake-pwm', action='store_true')
+    pwm.add_argument('--brake-pwm-interval-us', type=int, choices=(500000, 0, -1),
+                     help='Observe outputs and opt into one telemetry-only interval request')
+    parser.add_argument('--stage3-operator-mode', choices=('B1', 'B2'))
+    parser.add_argument('--stage3-bench-approval-file')
+    parser.add_argument('--stage3-lua-attestation-file')
+    parser.add_argument('--stage3-log-approval-file')
+    parser.add_argument('--stage3-log-journal-directory')
+    parser.add_argument('--ekf-xy-marker', choices=('/run/ugv-stage3-ekf-xy/authorization',))
+    parser.add_argument('--local-position-interval-us', type=int, choices=(100000, 0),
+                        help='One telemetry-only LOCAL_POSITION_NED interval request while DISARMED')
+    parser.add_argument('--mission-admission-marker', choices=('/run/ugv-first-run/admission',),
+                        help='Root-owned one-shot admission of the verified mission for this boot')
+    parser.add_argument('--gcs-heartbeat-bench', action='store_true',
+                        help='Opt in to Owner GCS heartbeat for an isolated B2-LOG bench')
+    parser.add_argument('--first-run-auto-bench', action='store_true',
+                        help='Permit one physically isolated DISARMED AUTO observation')
+    args = parser.parse_args(argv)
+    if args.isolated_brake_cycle and (
+            not args.brake_hold_only or args.web_arm_boot_id
+            or args.externalnav_tx or args.externalnav_bench_profile or args.nav_bench_tx
+            or args.nav_mission_tx or args.dynamic_mission_profile or args.stage3_operator_mode
+            or args.enable_bench_hold or args.ch6_mode_change or args.local_ekf_bench_action
+            or args.navigation_hold_watchdog or args.ekf_xy_marker or args.first_run_auto_bench
+            or args.gcs_heartbeat_bench or args.local_position_interval_us is not None
+            or args.mission_admission_marker):
+        parser.error('Isolated brake cycle requires HOLD-only without mission or navigation writes')
+    if args.first_run_auto_bench and not (
+            args.gcs_heartbeat_bench and args.stage3_lua_attestation_file
+            and args.dynamic_mission_profile and args.mission_admission_marker):
+        parser.error('Isolated AUTO requires the B2-LOG heartbeat and verified mission profile')
+    if args.gcs_heartbeat_bench and not (args.web_disarm_socket and
+            args.stage3_operator_mode == 'B2' and args.stage3_log_approval_file and
+            args.externalnav_observe_only and args.brake_hold_only and not args.ekf_xy_marker):
+        parser.error('Owner heartbeat requires an isolated TX-off B2-LOG Owner')
+    if args.local_position_interval_us is not None and not (args.brake_hold_only and args.navigation_readback):
+        parser.error('LOCAL_POSITION_NED interval requires the HOLD-only navigation readback owner')
+    if args.mission_admission_marker and not args.dynamic_mission_profile:
+        parser.error('Mission admission requires the mission storage profile')
+    if args.ekf_xy_marker and (not args.stage3_log_approval_file
+            or not args.stage3_lua_attestation_file or not args.externalnav_observe_only
+            or args.dynamic_mission_profile or args.externalnav_bench_profile):
+        parser.error('EKF XY requires isolated B2-LOG observe-only and excludes missions')
+    if (bool(args.stage3_log_approval_file) != bool(args.stage3_log_journal_directory)
+            or (args.stage3_log_approval_file and (args.stage3_operator_mode != 'B2'
+                or args.diagnostic_params or args.diagnostic_brake_params
+                or args.export_pixhawk_params or args.navigation_hold_watchdog))):
+        parser.error('B2-LOG requires B2 and dedicated journal/authorization')
+    if args.stage3_operator_mode and (not args.brake_hold_only or not args.navigation_readback
+            or args.nav_bench_tx or args.nav_mission_tx or args.externalnav_tx
+            or args.web_arm_boot_id or args.local_ekf_bench_action or args.ch6_mode_change
+            or args.enable_bench_hold or args.brake_pwm_interval_us
+            or ((args.local_position_interval_us is not None or args.mission_admission_marker)
+                and not args.first_run_auto_bench)):
+        parser.error('operator profile requires observe-only HOLD-only; no TX or write actions')
+    if bool(args.stage3_bench_approval_file) != (args.stage3_operator_mode == 'B2'):
+        parser.error('B2 requires an independent physical isolation approval file')
+    if args.stage3_lua_attestation_file and args.stage3_operator_mode != 'B2':
+        parser.error('Lua attestation requires B2')
+    if args.nav_mission_tx and (args.nav_bench_tx or not args.dynamic_mission_profile):
+        parser.error('NAV_MISSION_TX requires mission storage and excludes the short bench TX profile')
+    planar_tx = args.nav_bench_tx or args.nav_mission_tx
+    pwm_enabled = args.observe_brake_pwm or args.brake_pwm_interval_us is not None
+    if pwm_enabled and (not args.web_disarm_socket or args.enable_bench_hold or args.diagnostic_params or args.diagnostic_brake_params or args.export_pixhawk_params or
+                        args.web_arm_boot_id):
+        parser.error('PWM observation requires the sole owner in a dedicated diagnostic profile')
+    if args.export_pixhawk_params and any((not args.web_disarm_socket, args.enable_bench_hold,
+                                          args.functional_brake_boot_id, args.web_arm_boot_id,
+                                          args.diagnostic_params, args.diagnostic_brake_params)):
+        parser.error('Parameter export requires the sole owner and a dedicated diagnostic profile')
+    if args.functional_brake_boot_id and (args.enable_bench_hold or not args.web_disarm_socket):
+        parser.error('Functional brakes require the DISARM owner and exclude maintenance HOLD')
+    if args.functional_brake_boot_id and args.brake_pwm_interval_us is not None:
+        parser.error('Functional brakes allow only passive PWM observation')
+    if args.functional_brake_boot_id and (args.web_arm_boot_id or args.externalnav_tx):
+        parser.error('Functional brake bench excludes Web ARM and ExternalNav TX')
+    if args.brake_hold_only and not (args.functional_brake_boot_id and
+                                     args.observe_brake_pwm and args.externalnav_observe_only):
+        parser.error('Brake HOLD-only requires the functional owner and passive observations')
+    if planar_tx and (not (args.brake_hold_only and args.navigation_readback)
+            or args.externalnav_bench_profile or args.ch6_mode_change
+            or args.navigation_hold_watchdog or args.diagnostic_params or args.diagnostic_brake_params):
+        parser.error('NAV_BENCH_TX requires a standalone HOLD-only navigation readback profile')
+    if args.local_ekf_bench_action and (not (args.brake_hold_only and args.navigation_readback)
+            or planar_tx or args.externalnav_bench_profile or args.dynamic_mission_profile
+            or args.ch6_mode_change or args.navigation_hold_watchdog
+            or args.diagnostic_params or args.diagnostic_brake_params):
+        parser.error('Local EKF action requires a standalone, TX-off HOLD-only owner')
+    if args.web_arm_boot_id and (args.enable_bench_hold or not args.web_disarm_socket):
+        parser.error('Web ARM requires the DISARM owner and excludes maintenance HOLD')
+    if args.externalnav_bench_profile and not args.externalnav_observe_only:
+        parser.error('Bench geometry requires --externalnav-observe-only and forbids TX')
+    if args.ch6_mode_change and not (args.navigation_readback and args.brake_hold_only):
+        parser.error('CH6 mode change requires navigation readback and HOLD-only')
+    if args.dynamic_mission_profile and not (args.brake_hold_only and args.navigation_readback and
+                                             not args.externalnav_bench_profile and not args.ch6_mode_change):
+        parser.error('Mission storage requires HOLD-only, navigation readback and surveyed map geometry')
+    if args.navigation_readback and (not args.web_disarm_socket or args.export_pixhawk_params):
+        parser.error('Navigation readback requires the existing owner and excludes full export')
+    if args.navigation_hold_watchdog and (not args.externalnav_tx or args.web_arm_boot_id or
+                                         args.enable_bench_hold or args.export_pixhawk_params):
+        parser.error('Navigation watchdog requires the approved ExternalNav TX owner profile')
+    if bool(args.web_disarm_socket) != bool(args.web_disarm_db):
+        parser.error('DISARM requires both socket and database')
+    if args.web_disarm_socket:
+        if (args.web_disarm_client_uid is None or args.web_disarm_client_uid <= 0 or
+                args.web_disarm_client_uid == os.getuid() or
+                args.web_disarm_client_gid is None or args.web_disarm_client_gid <= 0):
+            parser.error('DISARM requires a distinct nonroot gateway UID and private client GID')
+    elif args.web_disarm_client_uid is not None or args.web_disarm_client_gid is not None:
+        parser.error('Gateway credentials require the explicit DISARM socket/database')
+    if (args.externalnav_observe_only or args.externalnav_tx or args.diagnostic_params or args.diagnostic_brake_params) and not args.web_disarm_socket:
+        parser.error('ExternalNav/diagnostics require the existing DISARM owner profile')
+    return args
+
+
+def main(*, interlock_io=None, native_interlock=None):
+    if interlock_io is not None and native_interlock is not None:
+        raise ValueError('Supply only one verified hardware interlock provider')
+    args = parse_args()
+    if args.isolated_brake_cycle and (interlock_io is not None or native_interlock is not None):
+        raise ValueError('Isolated brake service must not provide traction interlock authority')
+    planar_tx = args.nav_bench_tx or args.nav_mission_tx
+    if args.brake_hold_only and not os.path.isfile(args.inhibit_file):
+        raise RuntimeError('Brake HOLD-only requires the DISARM inhibit marker')
+    reader = PixhawkTelemetry(opener=partial(open_with_owner_helper,
+        bench_write=bool(args.web_disarm_socket or args.enable_bench_hold)))
+    encoder = None
+    if args.web_disarm_socket:
+        from pymavlink.dialects.v20 import ardupilotmega as mav
+        encoder = mav.MAVLink(None, srcSystem=255, srcComponent=190)
+    raw_hold_sender = hold_sender(encoder=encoder)
+    from stop_latch_test.diagnostics import Diagnostics
+    if encoder is None:
+        from pymavlink.dialects.v20 import ardupilotmega as mav
+        encoder=mav.MAVLink(None,srcSystem=255,srcComponent=190)
+    diagnostics=Diagnostics(reader,encoder,query=args.diagnostic_params,
+                            brake_query=args.diagnostic_brake_params, export_params=args.export_pixhawk_params,
+                            pwm_observe=(args.observe_brake_pwm or args.brake_pwm_interval_us is not None),
+                            pwm_interval=args.brake_pwm_interval_us,
+                            manual_readback=args.brake_hold_only,
+                            ch8_readback=bool(args.isolated_brake_cycle or
+                                              (args.functional_brake_boot_id and not args.brake_hold_only)),
+                            navigation_readback=args.navigation_readback,
+                            local_position_interval=args.local_position_interval_us,
+                            brake_rc_readback=bool(args.isolated_brake_cycle))
+    nav=None
+    if args.externalnav_observe_only or args.externalnav_tx:
+        from stop_latch_test.externalnav import ExternalNav
+        nav=ExternalNav(reader,tx=args.externalnav_tx,bench_profile=args.externalnav_bench_profile)
+        reader.tick_interval=.02
+        atexit.register(nav.close)
+
+    navigation_hold = None
+    if args.navigation_hold_watchdog:
+        from stop_latch_test.navigation_hold import NavigationHold
+        navigation_hold = NavigationHold(reader, nav.snapshot, raw_hold_sender)
+
+    def maintenance_hold(fd, target):
+        if not args.enable_bench_hold:
+            raise OSError('Bench HOLD disabled')
+        return raw_hold_sender(fd, target)
+
+    bench = HoldBench(args.journal, reader, maintenance_hold)
+    reader.bench_tick = bench.tick
+    production = None
+    mode_change = None
+    mission = None
+    admission = admission_tick = None
+    auto_bench_gate = None
+    arm = None
+    operator = None
+    log_queue = None
+    gpio_observer = None
+    xy_window = None
+    if args.web_disarm_socket:
+        from disarm_control.engine import DisarmEngine, disarm_sender
+        from disarm_control.ipc import BRAKE_OPERATIONS, MISSION_OPERATIONS, OwnerServer, SocketPolicy
+        from disarm_control.inhibit import InhibitedControl, InhibitLatch
+        control = DisarmEngine(reader, bench, disarm_sender(encoder=encoder), args.web_disarm_db,
+                               clock=reader.clock)
+        bench.disarm_pending = lambda: control.active is not None or control.storage_fault or control.clock_fault
+        guarded = InhibitedControl(control, InhibitLatch(args.inhibit_file))
+        def observe(message):
+            guarded.observe(message)
+            diagnostics.observe(message)
+            if operator is not None:
+                operator.observe(message)
+            if log_queue is not None:
+                log_queue.observe(message)
+            if xy_window is not None:
+                with operator.lock:
+                    xy_window.observe(message)
+            if mission is not None:
+                mission.observe(message)
+        reader.command_observer = observe
+
+        from production_stop.owner_bridge import OwnerProductionStop
+        native = native_interlock
+        if interlock_io is not None:
+            from production_stop.hardwired_interlock import HardwiredInterlock
+            native = HardwiredInterlock(interlock_io, reader)
+        production = OwnerProductionStop(reader, bench, args.web_disarm_db + '.stop-reset.sqlite3',
+                                         native=native)
+        atexit.register(production.close)
+        gpio_observer = production.gpio_observed
+
+        from pathlib import Path
+        from production_stop.web_arm import WebArm, arm_sender
+        brake = None
+        if args.functional_brake_boot_id:
+            from production_stop.brake_link import BrakeLink
+            try:
+                if args.functional_brake_boot_id == Path('/proc/sys/kernel/random/boot_id').read_text().strip():
+                    if args.isolated_brake_cycle:
+                        from production_stop.bench_brake_link import BenchBrakeLink
+                        if not os.path.isfile(args.inhibit_file) or not guarded.policy.blocked():
+                            raise RuntimeError('Isolated brake cycle requires the active inhibit marker')
+                        brake = BenchBrakeLink(
+                            reader, control, production, encoder, diagnostics.service_rc,
+                            rc_health=lambda: diagnostics.sys,
+                            parameters=lambda: diagnostics.params,
+                            web_confirm=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_CONFIRM',
+                            web_direct=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_ONLY',
+                            rc_interval_blocker=(lambda: None if diagnostics.brake_rc_state == 'VERIFIED'
+                                                 else 'BRAKE_RC_INTERVAL_' + diagnostics.brake_rc_state),
+                            inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
+
+                        def gpio_observer(contact, observed_at):
+                            with reader.lock:
+                                brake.observe_front(contact, observed_at)
+                                production.gpio_observed(contact, observed_at)
+                    else:
+                        brake = BrakeLink(reader, control, production, encoder,
+                                          lambda: diagnostics.rc, hold_only=args.brake_hold_only,
+                                          rc_health=lambda: diagnostics.sys,
+                                          parameters=lambda: diagnostics.params,
+                                          release_inhibited=guarded.policy.blocked)
+                    production.brake = brake
+                    reader.owner_lost = brake.owner_lost
+                elif args.brake_hold_only:
+                    raise RuntimeError('Brake HOLD-only requires the current Pi boot id')
+            except OSError:
+                if args.brake_hold_only:
+                    raise
+                pass  # Without an owner lease, configured Pixhawk brakes hold.
+        if args.dynamic_mission_profile:
+            from navigation.mission_owner import MissionOwner
+            if args.mission_admission_marker:
+                diagnostics.requested += ('WP_SPEED', 'WP_RADIUS')
+                diagnostics.queue.extend(('WP_SPEED', 'WP_RADIUS'))
+            mission = MissionOwner.from_profile(args.dynamic_mission_profile,
+                Path(__file__).resolve().parents[2] / 'optical' / 'marker_map.json',
+                reader, nav, diagnostics, encoder, directory=Path(args.web_disarm_db).parent,
+                safety_ready=lambda: (brake is not None and brake.hold_only and
+                                      os.path.isfile(args.inhibit_file) and production.core.snapshot().stop_latch),
+                send_hold=raw_hold_sender, require_live_tx=True, static_upload=not planar_tx,
+                first_run=bool(args.mission_admission_marker),
+                traction_readiness=production.traction_readiness, latch_stop=production.latch_for_brake,
+                brake_command=lambda: brake.phase if brake is not None else None)
+            def mission_owner_lost():
+                if args.first_run_auto_bench and mission.isolated_auto_active():
+                    nav.static_revoked = True
+                brake.owner_lost()
+                mission.owner_lost()
+            reader.owner_lost = mission_owner_lost
+            if args.mission_admission_marker and not args.first_run_auto_bench:
+                from navigation.dynamic_mission import Blocked
+                admission, admission_tick = mission_admission(
+                    mission, args.mission_admission_marker,
+                    Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
+                    str(Path(args.web_disarm_db).parent), Blocked)
+        if args.local_ekf_bench_action:
+            def local_ekf_safe(now):
+                hb = reader.messages.get('HEARTBEAT')
+                stop_state = production.core.snapshot()
+                if args.local_ekf_bench_action == 'src2':
+                    expected = {'AHRS_EKF_TYPE': 3, 'EK3_ENABLE': 1, 'EK3_SRC2_POSXY': 6, 'EK3_SRC2_YAW': 6}
+                    if any(diagnostics.params.get(key, {}).get('value') != value
+                           for key, value in expected.items()):
+                        return False
+                return (reader.state == 'READING' and reader.source == (1, 1) and hb is not None
+                        and 0 <= now - hb[0] < 1 and (hb[1].autopilot, hb[1].type) == (3, 10)
+                        and hb[1].custom_mode == 4 and not hb[1].base_mode & 128
+                        and brake is not None and brake.hold_only
+                        and os.path.isfile(args.inhibit_file) and guarded.policy.blocked()
+                        and not production.storage_fault and stop_state.stop_latch and not stop_state.reasons)
+
+            def claim_local_ekf_action():
+                directory = Path(args.web_disarm_db).parent
+                claim = directory / f'local-ekf-{args.functional_brake_boot_id}-{args.local_ekf_bench_action}'
+                fd = os.open(claim, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+                fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+
+            diagnostics.configure_local_ekf(args.local_ekf_bench_action, local_ekf_safe, claim_local_ekf_action)
+        if planar_tx:
+            from stop_latch_test.externalnav import alignment_record, static_planar_message
+            initial_alignment = None
+
+            def static_writer(pose, now):
+                nonlocal initial_alignment
+                hb = reader.messages.get('HEARTBEAT')
+                stop_state = production.core.snapshot()
+                if (reader.state != 'READING' or reader.source != (1, 1) or hb is None
+                        or not 0 <= now-hb[0] <= 1 or hb[1].autopilot != 3 or hb[1].type != 10
+                        or hb[1].custom_mode != 4 or hb[1].base_mode & 128
+                        or brake is None or not brake.hold_only
+                        or not os.path.isfile(args.inhibit_file) or not guarded.policy.blocked()
+                        or production.storage_fault or stop_state.reasons or not stop_state.stop_latch
+                        or diagnostics.readback_epoch != reader.heartbeat_safety_serial):
+                    return None
+                record = alignment_record()
+                if not record or (initial_alignment is not None and record != initial_alignment):
+                    return None
+                packet = static_planar_message(pose, now, diagnostics.origin, diagnostics.params, record,
+                                               mission_session=args.nav_mission_tx)
+                if packet is not None and initial_alignment is None:
+                    initial_alignment = record
+                return packet
+
+            nav.static_writer = static_writer
+
+            def static_owner_lost():
+                brake.owner_lost()
+                nav.static_revoked = True
+                if mission is not None:
+                    mission.owner_lost()
+
+            reader.owner_lost = static_owner_lost
+        if args.ch6_mode_change:
+            from stop_latch_test.ch6_mode_change import ModeChange
+            mode_change = ModeChange(reader, diagnostics, encoder,
+                lambda: (brake is not None and brake.hold_only and
+                         os.path.isfile(args.inhibit_file) and production.core.snapshot().stop_latch),
+                args.ch6_mode_change, Path(args.web_disarm_db).parent / 'ch6-mode-change.jsonl')
+        if navigation_hold is not None:
+            reader.owner_lost = navigation_hold.owner_lost
+        if args.web_arm_boot_id:
+            try:
+                if args.web_arm_boot_id != Path('/proc/sys/kernel/random/boot_id').read_text().strip():
+                    raise ValueError('ARM opt-in belongs to a different boot')
+                arm = WebArm(reader, control, production, args.web_disarm_db + '.arm.sqlite3',
+                             arm_sender(encoder))
+                atexit.register(arm.close)
+            except Exception:
+                import logging
+                logging.exception('Web ARM unavailable')
+
+        def priority_disarm(actor_id, actor, request_id):
+            with reader.lock:
+                if arm is not None:
+                    arm.preempt()
+                previous = control.active
+                reply = guarded.request(actor_id, actor, request_id)
+                if brake is not None:
+                    brake.on_disarm(request_id, previous)
+                return reply
+
+        if args.stage3_operator_mode:
+            import stat
+            from pathlib import Path
+            from disarm_control.stage3_operator import BenchOperator, PARAMETERS
+            pi_boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+
+            def approved_isolation():
+                return root_attested(args.stage3_bench_approval_file, 'B2 ISOLATED ' + pi_boot)
+
+            def approved_lua():
+                return root_attested(args.stage3_lua_attestation_file,
+                                     'B2 LUA ' + pi_boot + ' 960f125c87258957cf07c2c13c5c83c4395f478fa0758fbffbd0263b98e49499')
+ 
+            def operator_status():
+                hb = reader.messages.get('HEARTBEAT')
+                age = reader.clock()-hb[0] if hb else None
+                valid = (reader.state == 'READING' and reader.source == (1, 1)
+                         and hb is not None and 0 <= age < 1.5
+                         and (hb[1].autopilot, hb[1].type) == (3, 10))
+                stop = production.core.snapshot()
+                return dict(heartbeat_age=age, hold=bool(valid and hb[1].custom_mode == 4),
+                            disarmed=bool(valid and not hb[1].base_mode & 128),
+                            inhibit=os.path.isfile(args.inhibit_file) and guarded.policy.blocked(),
+                            stop_latch=stop.stop_latch is True and not stop.reasons,
+                            hold_only=brake is not None and brake.hold_only and not production.storage_fault,
+                            tx_enabled=nav.snapshot()['tx_enabled'] or
+                            (xy_window is not None and xy_window.hold_transport()))
+
+            def operator_guard():
+                s = operator_status()
+                return (approved_isolation() and s['tx_enabled'] is False
+                        and all(s[k] is True for k in ('hold','disarmed','inhibit','stop_latch','hold_only')))
+
+            def checked_send(fd, msg):
+                if os.get_blocking(fd):
+                    raise OSError('operator fd must be nonblocking')
+                packet = msg.pack(encoder)
+                if os.write(fd, packet) != len(packet):
+                    raise OSError('partial Owner frame')
+                encoder.seq = (encoder.seq + 1) % 256
+
+            def operator_send(fd, op, *values):
+                builders = {
+                    'list': lambda: mav.MAVLink_log_request_list_message(1, 1, 0, 65535),
+                    'data': lambda: mav.MAVLink_log_request_data_message(1, 1, *values),
+                    'end': lambda: mav.MAVLink_log_request_end_message(1, 1),
+                    'timesync': lambda: mav.MAVLink_timesync_message(0, *values),
+                    'memory': lambda: mav.MAVLink_command_long_message(1, 1, mav.MAV_CMD_REQUEST_MESSAGE, 0,
+                                                      mav.MAVLINK_MSG_ID_MEMINFO, 0, 0, 0, 0, 0, 0),
+                }
+                if op in PARAMETERS:
+                    msg = mav.MAVLink_param_request_read_message(1, 1, PARAMETERS[op].encode(), -1)
+                else:
+                    msg = builders[op]()
+                checked_send(fd, msg)
+
+            operator = BenchOperator(args.stage3_operator_mode, reader.clock, operator_guard,
+                                     operator_status, pi_boot=pi_boot, provenance=approved_lua)
+
+        heartbeat_sent_at = None
+        if args.stage3_log_approval_file:
+            from disarm_control.log_queue import OPS as LOG_OPS, LogQueue
+            from disarm_control.ipc import peer_generation
+            from disarm_control.stage3 import Refused
+            from web_hmi.pixhawk_telemetry import PORT
+
+            def log_peer(peer):
+                uid, pid, generation = peer
+                try:
+                    return uid == args.web_disarm_client_uid and peer_generation(pid) == generation
+                except (OSError, ValueError, IndexError):
+                    return False
+
+            def log_safety():
+                s = operator_status()
+                return dict(failsafe_heartbeat=bool(heartbeat_sent_at is not None and
+                            0 <= reader.clock() - heartbeat_sent_at < .75),
+                            fresh_heartbeat=s['heartbeat_age'] is not None and 0 <= s['heartbeat_age'] < 1.5,
+                            hold=s['hold'], disarmed=s['disarmed'], inhibit=s['inhibit'],
+                            stop_latch=s['stop_latch'], isolated=approved_isolation(),
+                            tx_disabled=s['tx_enabled'] is False,
+                            # The legacy sender must never run. operator_status also excludes
+                            # the separate XY sender and its tail before LOG restore.
+                            tx_zero=nav.snapshot()['sent'] == 0,
+                            exclusive_owner=s['hold_only'] and reader.state == 'READING')
+
+            def log_telemetry():
+                sample = diagnostics.servo_pwm
+                nav_state = nav.snapshot()
+                status = operator_status()
+                return dict(servo5=sample['servo5_raw_us'] if sample else None,
+                            servo6=sample['servo6_raw_us'] if sample else None,
+                            pwm_age=reader.clock()-sample['at'] if sample else None,
+                            pwm_current=bool(sample and sample['owner_epoch'] == reader.heartbeat_safety_serial
+                                             and reader.state == 'READING' and reader.source == (1, 1)),
+                            heartbeat_age=status['heartbeat_age'], tx_sent=nav_state['sent'])
+
+            log_queue = LogQueue(reader.clock, args.stage3_log_journal_directory,
+                                 args.stage3_log_approval_file, pi_boot, PORT,
+                                 args.web_disarm_client_uid, root_attested, log_peer, log_safety, log_telemetry)
+
+            def log_send(fd, message):
+                if os.get_blocking(fd):
+                    raise OSError('blocking owner descriptor')
+                packet = message.pack(encoder)
+                if os.write(fd, packet) != len(packet):
+                    raise OSError('partial LOG_DISARMED request')
+                encoder.seq = (encoder.seq + 1) % 256
+
+            if args.ekf_xy_marker:
+                from disarm_control.ekf_xy import StaticXYWindow
+                from disarm_control.log_disarmed import Refused as LogRefused
+                from stop_latch_test.externalnav import alignment_record, static_planar_message
+
+                xy_identity = None
+                xy_alignment = None
+
+                def xy_marker(token):
+                    directory = Path(args.ekf_xy_marker).parent
+                    try:
+                        meta = directory.lstat()
+                    except OSError:
+                        return False
+                    return (stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022
+                            and root_attested(args.ekf_xy_marker, f'EKF-XY {pi_boot} {token}'))
+
+                def xy_safe():
+                    s = operator_status()
+                    pwm = log_telemetry()
+                    pose = nav.route_pose()
+                    return (approved_isolation() and not bench.disarm_pending() and not diagnostics.fault
+                            and (diagnostics.firmware or {}).get('version') == '4.7.2'
+                            and diagnostics.readback_epoch == reader.heartbeat_safety_serial
+                            and all(s[key] is True for key in ('hold', 'disarmed', 'inhibit',
+                                                              'stop_latch', 'hold_only'))
+                            and pwm['pwm_current'] and 0 <= pwm['pwm_age'] < 3
+                            and pwm['servo5'] == pwm['servo6'] == 999
+                            and nav.tx is False and nav.static_writer is None
+                            and (xy_identity is None or log_queue.identity() == xy_identity))
+
+                def xy_idle():
+                    return (operator.job is None and not operator.logs.busy and
+                            not log_queue.job and log_queue.slot is None and not log_queue.fault)
+
+                def xy_log_ready():
+                    nonlocal xy_identity
+                    try:
+                        row = log_queue.journal.load()
+                    except (OSError, ValueError, KeyError, TypeError, LogRefused):
+                        return False
+                    proof = log_queue.verified()
+                    if proof is None:
+                        return False
+                    current = log_queue.identity()
+                    enabled = row and row['phase'] == 'enabled' and row['last_session'] == current
+                    baseline = (row is None or row['phase'] == 'restored') and proof['value'] in (1, 2, 3)
+                    if not (enabled or baseline):
+                        return False
+                    xy_identity = current
+                    return True
+
+                def xy_build(now):
+                    nonlocal xy_alignment
+                    pose = nav.route_pose()
+                    record = alignment_record()
+                    if pose is None or not record or (xy_alignment is not None and xy_alignment != record):
+                        return None
+                    frame = static_planar_message(pose, now, diagnostics.origin, diagnostics.params, record)
+                    if frame is not None:
+                        xy_alignment = record
+                    return frame
+
+                xy_window = StaticXYWindow(reader.clock, operator.probe, operator.source,
+                                           xy_marker, xy_safe, xy_idle, xy_log_ready,
+                                           xy_build, checked_send)
+                previous_owner_lost = reader.owner_lost
+
+                def xy_owner_lost():
+                    with operator.lock:
+                        xy_window.stop('OWNER_LOST')
+                    if previous_owner_lost is not None:
+                        previous_owner_lost()
+
+                reader.owner_lost = xy_owner_lost
+
+            if args.first_run_auto_bench:
+                from navigation.dynamic_mission import Blocked
+                from stop_latch_test.externalnav import alignment_record, static_planar_message
+
+                bench_record = None
+
+
+                def auto_bench_gate():
+                    status = operator_status()
+                    pwm = log_telemetry()
+                    return (approved_isolation() and status['disarmed'] and status['inhibit']
+                            and status['stop_latch'] and status['hold_only']
+                            and not diagnostics.fault and not log_queue.fault
+                            and not log_queue.job and operator.job is None and not operator.logs.busy
+                            and not bench.disarm_pending()
+                            and pwm['pwm_current'] and 0 <= pwm['servo_age'] < 3
+                            and pwm['servo5'] == pwm['servo6'] == 999
+                            and operator.source.read() == 2
+                            and root_directory(args.mission_admission_marker)
+                            and root_attested(args.mission_admission_marker,
+                                f'FIRST-RUN {pi_boot} {mission.transfer.request_id}')
+                            and bench_record is not None and alignment_record() == bench_record
+                            and diagnostics.readback_epoch == reader.heartbeat_safety_serial
+                            and pose is not None and pose['source_marker'] == 23)
+
+                def begin_auto_bench():
+                    nonlocal bench_record
+                    record = alignment_record()
+                    bench_record = record
+                    pose = nav.route_pose()
+                    if (not auto_bench_gate() or pose is None or pose['source_marker'] != 23
+                            or static_planar_message(pose, reader.clock(), diagnostics.origin,
+                                                      diagnostics.params, record, mission_session=True) is None
+                            or nav.sent != 0):
+                        raise Blocked('ISOLATED_AUTO_PREFLIGHT_REQUIRED')
+                    mission.begin_isolated_auto()
+                    nav.static_writer = auto_bench_writer
+
+                def auto_bench_writer(pose, now):
+                    # Gate sampled on the serial tick before taking the nav lock.
+                    stop = production.core.snapshot()
+                    if (not auto_bench_tick_ok or pose['source_marker'] != 23
+                            or not stop.stop_latch or stop.reasons or bench.disarm_pending()
+                            or not guarded.policy.blocked() or not approved_isolation()
+                            or not root_attested(args.mission_admission_marker,
+                                f'FIRST-RUN {pi_boot} {mission.transfer.request_id}')):
+                        return None
+                    return static_planar_message(pose, now, diagnostics.origin, diagnostics.params,
+                                                 bench_record, mission_session=True)
+
+                admission, admission_tick = mission_admission(
+                    mission, args.mission_admission_marker, pi_boot,
+                    str(Path(args.web_disarm_db).parent), Blocked, admit=begin_auto_bench)
+
+            def dispatch(peer, op, payload):
+                with operator.lock:
+                    if (auto_bench_gate is not None and mission.isolated_auto_active()
+                            and (op == 'S3_BENCH_REQUEST' or op in LOG_OPS - {'S3_LOG_STATUS', 'S3_LOG_RESULT'})):
+                        raise Refused('ISOLATED_AUTO_TRANSPORT_HELD')
+                    if (xy_window is not None and xy_window.hold_transport()
+                            and (op == 'S3_BENCH_REQUEST' or op in LOG_OPS - {'S3_LOG_STATUS', 'S3_LOG_RESULT'})):
+                        raise Refused('STATIC_XY_TRANSPORT_HELD')
+                    if op in LOG_OPS:
+                        return log_queue.dispatch(peer, op, payload,
+                                                  other_job=operator.job and operator.job['kind'],
+                                                  logs_busy=operator.logs.busy)
+                    if op == 'S3_BENCH_REQUEST' and log_queue.job:
+                        raise Refused('LOG_TRANSACTION_BUSY')
+                    return operator.dispatch(peer, op, payload)
+        else:
+            dispatch = operator.dispatch if operator is not None else None
+
+        last_bench_sync = None
+        auto_bench_tick_ok = False
+        owner_heartbeat = None
+        if args.gcs_heartbeat_bench:
+            owner_heartbeat = build_owner_heartbeat(reader.clock, encoder,
+                mav.MAVLink_heartbeat_message(
+                    mav.MAV_TYPE_GCS, mav.MAV_AUTOPILOT_INVALID, 0, 0, mav.MAV_STATE_ACTIVE, 3))
+
+        def owner_tick(fd):
+            nonlocal heartbeat_sent_at, auto_bench_tick_ok, last_bench_sync
+            guarded.tick(fd)
+            if brake is not None:
+                brake.tick(fd)
+            production.tick()
+            if arm is not None:
+                arm.tick(fd)
+            bench.tick(fd)
+            if navigation_hold is not None:
+                navigation_hold.tick(fd, command_pending=bench.disarm_pending())
+            if mode_change is not None:
+                mode_change.tick(fd, command_pending=bench.disarm_pending())
+            auto_bench_tick_ok = False
+            auto_bench_active = auto_bench_gate is not None and mission.isolated_auto_active()
+            if auto_bench_active:
+                with operator.lock:
+                    safe = auto_bench_gate()
+                    mission.tick_isolated_auto(safe)
+                    auto_bench_tick_ok = safe and mission.isolated_auto_active()
+                    now = reader.clock()
+                    if auto_bench_tick_ok and (last_bench_sync is None or now - last_bench_sync >= 1):
+                        if operator.probe.poll(lambda nonce: operator_send(fd, 'timesync', nonce)):
+                            last_bench_sync = now
+            diagnostics.tick(fd,command_pending=auto_bench_active or bench.disarm_pending() or
+                             (log_queue is not None and
+                              log_queue.job in ('failsafe_apply', 'failsafe_restore')) or
+                             (xy_window is not None and xy_window.hold_transport()) or
+                             (arm is not None and arm.active is not None) or
+                             (mode_change is not None and mode_change.writing))
+            if operator is not None and not auto_bench_active:
+                operator.tick(lambda op, *fields: operator_send(fd, op, *fields),
+                              connected=reader.state == 'READING' and reader.source == (1, 1),
+                              priority_clear=not bench.disarm_pending())
+            if log_queue is not None:
+                log_queue.tick(fd, lambda m: log_send(fd, m),
+                               connected=reader.state == 'READING' and reader.source == (1, 1),
+                               epoch=reader.heartbeat_safety_serial,
+                               priority_clear=not bench.disarm_pending())
+            if xy_window is not None:
+                with operator.lock:
+                    xy_window.tick(fd, lambda nonce: operator_send(fd, 'timesync', nonce))
+            if nav is not None:
+                nav.tick(fd,command_pending=bench.disarm_pending())
+            if mission is not None:
+                mission.tick(fd, command_pending=bench.disarm_pending())
+            if admission_tick is not None and not bench.disarm_pending():
+                admission_tick()
+
+            if owner_heartbeat is not None:
+                status = operator_status()
+                sent_at = owner_heartbeat(fd, approved_isolation()
+                    and (auto_bench_gate is None or mission.isolated_auto_phase not in ('REVOKED', 'FINISHED'))
+                    and status['heartbeat_age'] is not None and 0 <= status['heartbeat_age'] < 1.5
+                    and status['disarmed'] and status['inhibit'] and status['stop_latch']
+                    and (not status['tx_enabled'] or auto_bench_tick_ok) and not diagnostics.fault
+                    and not production.storage_fault and not bench.disarm_pending())
+                if sent_at is not None:
+                    heartbeat_sent_at = sent_at
+        reader.bench_tick = owner_tick
+        stop_operations = {'STOP_STATUS': production.status}
+        if not args.brake_hold_only:
+            stop_operations['STOP_RESET'] = production.reset
+        channel = OwnerServer(guarded, args.web_disarm_socket,
+            stop_operations=stop_operations,
+            brake_operations={op: partial(production.web_brake, op) for op in BRAKE_OPERATIONS
+                              if (op in ('BRAKE_APPLY', 'BRAKE_RELEASE', 'BRAKE_WEB_KEEP') if args.isolated_brake_cycle
+                                  else (op != 'BRAKE_WEB_KEEP' and
+                                        (not (planar_tx or args.local_ekf_bench_action) or op == 'BRAKE_APPLY')))},
+            mission_operations={op: partial(mission.command, op) for op in MISSION_OPERATIONS}
+            if mission is not None else None,
+            arm_operations={'ARM': arm.request, 'ARM_READY': arm.ready, 'ARM_STATUS': arm.status} if arm else None,
+            stage3_dispatch=dispatch, log_enabled=log_queue is not None,
+            disarm_request=priority_disarm,
+            allowed_uid=args.web_disarm_client_uid,
+            policy=SocketPolicy(os.getuid(), args.web_disarm_client_gid, 0o710, 0o660))
+        channel.start()
+        atexit.register(control.close)
+        atexit.register(channel.close)
+    stop = threading.Event()
+    gpio = threading.Thread(target=monitor, args=(bench, stop),
+                            kwargs={'observer': gpio_observer},
+                            daemon=True)
+    page_app=create_app(bench,hold=True)
+    from flask import jsonify
+    page_app.add_url_rule('/api/owner-diagnostics','owner_diagnostics',lambda:jsonify(diagnostics.snapshot()),methods=['GET'])
+    if args.export_pixhawk_params:
+        page_app.add_url_rule('/api/pixhawk-params-export', 'parameter_export',
+                              lambda: jsonify(diagnostics.export_snapshot()), methods=['GET'])
+    if production is not None:
+        page_app.add_url_rule('/api/production-stop', 'production_stop',
+            lambda: jsonify(production.status(0, 'diagnostic', '')), methods=['GET'])
+    if nav is not None:
+        page_app.add_url_rule('/api/externalnav','externalnav',lambda:jsonify(nav.snapshot()),methods=['GET'])
+        from stop_latch_test.externalnav import alignment_status
+
+        def alignment_reason():
+            record, reason = alignment_status()
+            return jsonify(alignment_verified=bool(record), reason=reason)
+        page_app.add_url_rule('/api/alignment-status', 'alignment_status', alignment_reason, methods=['GET'])
+        nav.start()
+    if admission is not None:
+        page_app.add_url_rule('/api/mission-admission', 'mission_admission',
+                              lambda: jsonify(dict(admission, mission_state=mission.state)), methods=['GET'])
+    if xy_window is not None:
+        def xy_status():
+            with operator.lock:
+                return jsonify(xy_window.snapshot())
+        page_app.add_url_rule('/api/ekf-xy-static', 'ekf_xy_static', xy_status, methods=['GET'])
+    if mode_change is not None:
+        page_app.add_url_rule('/api/ch6-mode-change', 'ch6_mode_change',
+                              lambda: jsonify(mode_change.snapshot()), methods=['GET'])
+    if navigation_hold is not None:
+        page_app.add_url_rule('/api/navigation-hold', 'navigation_hold',
+                              lambda: jsonify(navigation_hold.snapshot()), methods=['GET'])
+    page = make_server('127.0.0.1', 8084, page_app, threaded=True)
+    threading.Thread(target=page.serve_forever, daemon=True).start()
+    gpio.start()
+    atexit.register(stop.set)
+    atexit.register(reader.close)
+    atexit.register(page.shutdown)
+    reader.start()
+    telemetry_app(telemetry=reader, servo_outputs=diagnostics.servo_outputs).run(
+        host='127.0.0.1', port=8082, debug=False, use_reloader=False)
+
+
+if __name__ == '__main__':
+    main()

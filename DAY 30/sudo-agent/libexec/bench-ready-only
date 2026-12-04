@@ -1,0 +1,19 @@
+#!/bin/bash
+# Root-owned wrapper for BENCH_READY probe without physical RELEASE.
+# Allowed: ready | prepare | restore
+set -euo pipefail
+PY=/opt/ugv-disarm/venv-owner/bin/python
+SCRIPT=/usr/local/libexec/ugv-day30/sealed/bench_ready_only.py
+case "${1:-}" in
+  ready|prepare|restore)
+    if [ "$#" -ne 1 ]; then
+      echo "REFUSED: exactly one argument required" >&2
+      exit 2
+    fi
+    exec "$PY" -I "$SCRIPT" "$1"
+    ;;
+  *)
+    echo "REFUSED: allowed argv: ready | prepare | restore" >&2
+    exit 2
+    ;;
+esac

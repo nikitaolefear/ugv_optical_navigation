@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="uk"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UGV · Linear Motion DEMO</title>
+<link rel="stylesheet" href="/static/demo.css">
+<script>
+  window.hmiFetch = (url, opts) => fetch(url, opts);
+</script>
+<script src="/static/linear.js" defer></script>
+</head>
+<body data-control="yes" data-status="yes" data-telemetry="no">
+<main>
+  <h1>UGV · лінійний рух <small>DEMO / mock</small></h1>
+  <aside><strong>Симуляція</strong>
+    <p>Координата s вздовж прямої. FORWARD/REVERSE без зміни YAW. Duty ≤ ±2%. USB Pixhawk / реальна тяга вимкнені.</p>
+  </aside>
+  <section id="linear-mission">
+    <h2>Лінійний маршрут · DEMO</h2>
+    <p>Приклади: <code>0, 8, 3, 10, 0</code> або цикл <code>0, 10</code>.</p>
+    <label for="waypoints">Цільові координати s (м)</label>
+    <input id="waypoints" type="text" value="0, 8, 3, 10, 0" autocomplete="off">
+    <label><input id="cyclic" type="checkbox"> Цикл A→B→A</label>
+    <div class="buttons">
+      <button id="apply-route">Застосувати маршрут</button>
+      <button id="linear-start">START</button>
+      <button id="linear-stop" class="stop">STOP</button>
+      <button id="linear-reset">RESET</button>
+    </div>
+    <p>Стан: <strong id="linear-state">—</strong> · Фаза: <b id="linear-phase">—</b> · Ціль: <b id="linear-goal">—</b></p>
+    <div class="metrics">
+      <p>Поточна s: <b id="linear-position">—</b></p>
+      <p>Ціль s: <b id="linear-target">—</b></p>
+      <p>Відстань: <b id="linear-remaining">—</b></p>
+      <p>Напрямок: <b id="linear-direction">—</b></p>
+      <p>Прогрес: <b id="linear-progress">—</b></p>
+      <p>Duty (mock ±2%): <b id="linear-duty">—</b></p>
+    </div>
+    <progress id="linear-bar" max="100" value="0"></progress>
+    <p id="linear-notice" role="status" aria-live="polite"></p>
+  </section>
+  <dialog id="linear-confirm">
+    <h2>Підтвердити START?</h2>
+    <p id="linear-route"></p>
+    <p>Лише програмна симуляція. Реальний рух заборонено.</p>
+    <button id="linear-yes">Підтвердити</button>
+    <button id="linear-cancel">Скасувати</button>
+  </dialog>
+</main>
+</body></html>

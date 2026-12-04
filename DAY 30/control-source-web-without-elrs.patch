@@ -1,0 +1,120 @@
+diff --git a/production_stop/brake_link.py b/production_stop/brake_link.py
+index ebaf11b..4761972 100644
+--- a/production_stop/brake_link.py
++++ b/production_stop/brake_link.py
+@@ -33,6 +33,24 @@ class BrakeLink:
+         return hb
+ 
+     def _operator_request(self, now, *, web_direct=False):
++        params = self.parameters()
++
++        def value(name):
++            return params.get(name, {}).get('value')
++
++        apply, release = value('UGVB_CH_APPLY'), value('UGVB_CH_RELEASE')
++        options = value('RC_OPTIONS')
++        # WEB (tablet) must work with ELRS physically absent. Do not require RC
++        # snapshot, SYS_STATUS RC_RECEIVER bits, CH3/CH8, or RC interval.
++        # Keep MAVLink-override ban (RC_OPTIONS bit 1) and UGVB endpoints.
++        if web_direct:
++            if (value('UGVB_APPLY_ONLY') != 0 or
++                    not all(finite(v) and v == int(v) for v in (apply, release, options)) or
++                    not all(800 <= v <= 2200 for v in (apply, release)) or
++                    abs(apply - release) < 200 or options < 0 or not int(options) & 2):
++                return None, 'BRAKE_WEB_PROFILE_UNVERIFIED'
++            return self.HOLD, None
++
+         rc = self.rc_snapshot()
+         health = self.rc_health()
+         receiver = 1 << 16  # MAV_SYS_STATUS_SENSOR_RC_RECEIVER
+@@ -43,15 +61,8 @@ class BrakeLink:
+         missing = [field for field in ('present', 'enabled', 'health')
+                    if not (health.get(field, 0) & receiver)]
+         if missing:
+-            # Same gate as before; name the SYS_STATUS RC_RECEIVER bit(s) that fail.
+             return None, 'BRAKE_RC_RECEIVER_' + '_'.join(f.upper() for f in missing)
+-        params = self.parameters()
+-
+-        def value(name):
+-            return params.get(name, {}).get('value')
+-
+-        apply, release = value('UGVB_CH_APPLY'), value('UGVB_CH_RELEASE')
+-        trim, deadzone, options = value('RC3_TRIM'), value('RC3_DZ'), value('RC_OPTIONS')
++        trim, deadzone = value('RC3_TRIM'), value('RC3_DZ')
+         mode_channel = value('MODE_CH')
+         stick_channels = tuple(value(name) for name in
+                                ('RCMAP_ROLL', 'RCMAP_PITCH', 'RCMAP_THROTTLE', 'RCMAP_YAW'))
+@@ -68,7 +79,7 @@ class BrakeLink:
+                 abs(apply - release) < 200 or not 0 <= deadzone <= 200 or
+                 options < 0 or not int(options) & 2):
+             return None, 'BRAKE_RC_PROFILE_UNVERIFIED'
+-        required_channels = ('3',) if web_direct else ('3', '8')
++        required_channels = ('3', '8')
+         if mode_channel == 6:
+             required_channels += ('6',)
+         pulses = [rc['channels'].get(channel) for channel in required_channels]
+@@ -77,8 +88,6 @@ class BrakeLink:
+         throttle = pulses[0]
+         if abs(throttle - trim) > min(deadzone, 50):
+             return None, 'BRAKE_THROTTLE_NOT_NEUTRAL'
+-        if web_direct:
+-            return self.HOLD, None
+         ch8 = pulses[1]
+         if abs(ch8 - apply) <= 75:
+             return self.HOLD, None
+diff --git a/production_stop/bench_brake_link.py b/production_stop/bench_brake_link.py
+index 2303452..22e9c71 100644
+--- a/production_stop/bench_brake_link.py
++++ b/production_stop/bench_brake_link.py
+@@ -96,9 +96,11 @@ class BenchBrakeLink(BrakeLink):
+         for name, expected in (('UGVB_CH_APPLY', 999), ('UGVB_CH_RELEASE', 2000)):
+             if params.get(name, {}).get('value') != expected:
+                 return None, 'BRAKE_RC_PROFILE_UNVERIFIED'
+-        interval = self.rc_interval_blocker()
+-        if interval:
+-            return None, interval
++        # RC interval / ELRS freshness apply only to RC-authority service modes.
++        if not self.web_direct:
++            interval = self.rc_interval_blocker()
++            if interval:
++                return None, interval
+         return self._operator_request(now, web_direct=self.web_direct)
+ 
+     def _fresh_hold(self, now):
+diff --git a/owner/stop_latch_test/hold_runner.py b/owner/stop_latch_test/hold_runner.py
+index 848fc43..fb70709 100644
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -275,7 +275,8 @@ def main(*, interlock_io=None, native_interlock=None):
+                                               (args.functional_brake_boot_id and not args.brake_hold_only)),
+                             navigation_readback=args.navigation_readback,
+                             local_position_interval=args.local_position_interval_us,
+-                            brake_rc_readback=bool(args.isolated_brake_cycle))
++                            brake_rc_readback=(args.isolated_brake_cycle in (
++                                'VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM')))
+     nav=None
+     if args.externalnav_observe_only or args.externalnav_tx:
+         from stop_latch_test.externalnav import ExternalNav
+@@ -348,14 +349,18 @@ def main(*, interlock_io=None, native_interlock=None):
+                         from production_stop.bench_brake_link import BenchBrakeLink
+                         if not os.path.isfile(args.inhibit_file) or not guarded.policy.blocked():
+                             raise RuntimeError('Isolated brake cycle requires the active inhibit marker')
++                        web_only = args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_ONLY'
+                         brake = BenchBrakeLink(
+-                            reader, control, production, encoder, diagnostics.service_rc,
++                            reader, control, production, encoder,
++                            (lambda: None) if web_only else diagnostics.service_rc,
+                             rc_health=lambda: diagnostics.sys,
+                             parameters=lambda: diagnostics.params,
+                             web_confirm=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_CONFIRM',
+-                            web_direct=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_ONLY',
+-                            rc_interval_blocker=(lambda: None if diagnostics.brake_rc_state == 'VERIFIED'
+-                                                 else 'BRAKE_RC_INTERVAL_' + diagnostics.brake_rc_state),
++                            web_direct=web_only,
++                            rc_interval_blocker=(
++                                (lambda: None) if web_only else
++                                (lambda: None if diagnostics.brake_rc_state == 'VERIFIED'
++                                 else 'BRAKE_RC_INTERVAL_' + diagnostics.brake_rc_state)),
+                             inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
+ 
+                         def gpio_observer(contact, observed_at):

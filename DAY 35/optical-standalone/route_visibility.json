@@ -1,0 +1,346 @@
+{
+  "model": {
+    "extrinsics": "pose_transform_2d CAMERA_OFFSET/YAW",
+    "height_m": 1.215,
+    "pitch_down_deg": 25.0,
+    "pitch_source": "rover_config/DAY27 (~25\u00b0) \u2014 not stored in pose_transform_2d",
+    "K": {
+      "fx": 1181.45616,
+      "fy": 1178.31835,
+      "cx": 640.843148,
+      "cy": 326.344961
+    },
+    "image": [
+      1280,
+      720
+    ],
+    "hfov_deg": 56.89,
+    "vfov_deg": 33.98,
+    "marker_side_m": 0.283,
+    "marker_facing": "NOT_MODELED",
+    "fisheye": "pinhole approx on rectifying K \u2014 fisheye residual UNKNOWN",
+    "obstacles": "UNKNOWN \u2014 not in OPTICAL-2M-CARD"
+  },
+  "forward": {
+    "0.0": {
+      "rover_xy_yaw": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "camera_xyz_yaw": [
+        -0.482,
+        0.472,
+        1.215,
+        -7.03
+      ],
+      "markers": [
+        {
+          "id": 23,
+          "dist_m": 3.254,
+          "ground_m": 3.019,
+          "Zf": 3.248,
+          "u": 678.7,
+          "v": 263.2,
+          "pix_side": 102.9,
+          "in_fov": true,
+          "margin_u": 600.3,
+          "margin_v": 263.2
+        },
+        {
+          "id": 24,
+          "dist_m": 5.635,
+          "ground_m": 5.503,
+          "Zf": 5.498,
+          "u": 599.2,
+          "v": 64.2,
+          "pix_side": 60.8,
+          "in_fov": true,
+          "margin_u": 599.2,
+          "margin_v": 64.2
+        },
+        {
+          "id": 25,
+          "dist_m": 8.09,
+          "ground_m": 7.998,
+          "Zf": 7.75,
+          "u": 569.2,
+          "v": -19.3,
+          "pix_side": 43.1,
+          "in_fov": false,
+          "margin_u": 569.2,
+          "margin_v": -19.3
+        }
+      ],
+      "visible": [
+        23,
+        24
+      ]
+    },
+    "0.5": {
+      "rover_xy_yaw": [
+        0.5,
+        0.0,
+        0.0
+      ],
+      "camera_xyz_yaw": [
+        0.018,
+        0.472,
+        1.215,
+        -7.03
+      ],
+      "markers": [
+        {
+          "id": 23,
+          "dist_m": 2.803,
+          "ground_m": 2.526,
+          "Zf": 2.798,
+          "u": 710.6,
+          "v": 341.4,
+          "pix_side": 119.5,
+          "in_fov": true,
+          "margin_u": 568.4,
+          "margin_v": 341.4
+        },
+        {
+          "id": 24,
+          "dist_m": 5.15,
+          "ground_m": 5.005,
+          "Zf": 5.048,
+          "u": 609.8,
+          "v": 89.8,
+          "pix_side": 66.2,
+          "in_fov": true,
+          "margin_u": 609.8,
+          "margin_v": 89.8
+        },
+        {
+          "id": 25,
+          "dist_m": 7.597,
+          "ground_m": 7.499,
+          "Zf": 7.3,
+          "u": 574.7,
+          "v": -6.7,
+          "pix_side": 45.8,
+          "in_fov": false,
+          "margin_u": 574.7,
+          "margin_v": -6.7
+        }
+      ],
+      "visible": [
+        23,
+        24
+      ]
+    },
+    "1.0": {
+      "rover_xy_yaw": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "camera_xyz_yaw": [
+        0.518,
+        0.472,
+        1.215,
+        -7.03
+      ],
+      "markers": [
+        {
+          "id": 23,
+          "dist_m": 2.372,
+          "ground_m": 2.037,
+          "Zf": 2.348,
+          "u": 754.7,
+          "v": 449.5,
+          "pix_side": 142.4,
+          "in_fov": true,
+          "margin_u": 524.3,
+          "margin_v": 269.5
+        },
+        {
+          "id": 24,
+          "dist_m": 4.668,
+          "ground_m": 4.507,
+          "Zf": 4.598,
+          "u": 622.5,
+          "v": 120.4,
+          "pix_side": 72.7,
+          "in_fov": true,
+          "margin_u": 622.5,
+          "margin_v": 120.4
+        },
+        {
+          "id": 25,
+          "dist_m": 7.105,
+          "ground_m": 7.0,
+          "Zf": 6.85,
+          "u": 580.9,
+          "v": 7.5,
+          "pix_side": 48.8,
+          "in_fov": false,
+          "margin_u": 580.9,
+          "margin_v": 7.5
+        }
+      ],
+      "visible": [
+        23,
+        24
+      ]
+    },
+    "1.5": {
+      "rover_xy_yaw": [
+        1.5,
+        0.0,
+        0.0
+      ],
+      "camera_xyz_yaw": [
+        1.018,
+        0.472,
+        1.215,
+        -7.03
+      ],
+      "markers": [
+        {
+          "id": 23,
+          "dist_m": 1.974,
+          "ground_m": 1.555,
+          "Zf": 1.899,
+          "u": 819.7,
+          "v": 608.9,
+          "pix_side": 176.1,
+          "in_fov": true,
+          "margin_u": 459.3,
+          "margin_v": 110.1
+        },
+        {
+          "id": 24,
+          "dist_m": 4.191,
+          "ground_m": 4.011,
+          "Zf": 4.148,
+          "u": 637.9,
+          "v": 157.7,
+          "pix_side": 80.6,
+          "in_fov": true,
+          "margin_u": 637.9,
+          "margin_v": 157.7
+        },
+        {
+          "id": 25,
+          "dist_m": 6.614,
+          "ground_m": 6.502,
+          "Zf": 6.4,
+          "u": 588.0,
+          "v": 23.7,
+          "pix_side": 52.2,
+          "in_fov": false,
+          "margin_u": 588.0,
+          "margin_v": 23.7
+        }
+      ],
+      "visible": [
+        23,
+        24
+      ]
+    },
+    "2.0": {
+      "rover_xy_yaw": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "camera_xyz_yaw": [
+        1.518,
+        0.472,
+        1.215,
+        -7.03
+      ],
+      "markers": [
+        {
+          "id": 23,
+          "dist_m": 1.632,
+          "ground_m": 1.089,
+          "Zf": 1.449,
+          "u": 925.2,
+          "v": 867.1,
+          "pix_side": 230.8,
+          "in_fov": false,
+          "margin_u": 353.8,
+          "margin_v": -148.1
+        },
+        {
+          "id": 24,
+          "dist_m": 3.719,
+          "ground_m": 3.515,
+          "Zf": 3.699,
+          "u": 657.1,
+          "v": 204.0,
+          "pix_side": 90.4,
+          "in_fov": true,
+          "margin_u": 621.9,
+          "margin_v": 204.0
+        },
+        {
+          "id": 25,
+          "dist_m": 6.125,
+          "ground_m": 6.004,
+          "Zf": 5.951,
+          "u": 596.2,
+          "v": 42.3,
+          "pix_side": 56.2,
+          "in_fov": true,
+          "margin_u": 596.2,
+          "margin_v": 42.3
+        }
+      ],
+      "visible": [
+        24,
+        25
+      ]
+    }
+  },
+  "reverse": "identical at same X with yaw=0 (no turn)",
+  "sequence": [
+    [
+      0.0,
+      [
+        23,
+        24
+      ]
+    ],
+    [
+      0.5,
+      [
+        23,
+        24
+      ]
+    ],
+    [
+      1.0,
+      [
+        23,
+        24
+      ]
+    ],
+    [
+      1.5,
+      [
+        23,
+        24
+      ]
+    ],
+    [
+      2.0,
+      [
+        24,
+        25
+      ]
+    ]
+  ],
+  "blind_checkpoints_m": [],
+  "id23_not_in_fov_m": [
+    2.0
+  ],
+  "min_marker_distance_m": 1.974,
+  "min_projected_marker_px": 56.2,
+  "live_anchor": "DAY35 absolute/HOME live saw ID23 \u2014 consistent with pitch\u224825\u00b0 pinhole at X\u22480"
+}

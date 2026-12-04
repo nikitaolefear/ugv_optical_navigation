@@ -1,0 +1,82 @@
+{
+  "samples": 1200,
+  "valid_samples": 1200,
+  "valid_fraction": 1.0,
+  "duration_s": 59.950071999999636,
+  "valid_pose_hz": 20.016656527118222,
+  "detected_marker_ids": [
+    23
+  ],
+  "marker_map_ids": [
+    23,
+    24,
+    25
+  ],
+  "map_compliance": true,
+  "mean_xy_yaw": {
+    "x": -0.029628575833333334,
+    "y": 0.083071495,
+    "yaw_deg": -1.7785600141666664
+  },
+  "jitter_peak_to_peak": {
+    "x_m": 0.009911999999999997,
+    "y_m": 0.009625999999999996,
+    "yaw_deg": 0.2688299999999999
+  },
+  "jitter_rms": {
+    "x_m": 0.001460245109305046,
+    "y_m": 0.0011639096492604855,
+    "yaw_deg": 0.03200732371318528
+  },
+  "gaps_over_0_2s": 0,
+  "max_gap_s": 0.0,
+  "jumps_over_0_1m": [],
+  "tx_enabled_end": false,
+  "externalnav_sent_end": 0,
+  "limits_ref": {
+    "along_error_m": 0.1,
+    "cross_track_m": 0.1,
+    "yaw_drift_deg": 5.0,
+    "max_gap_s": 0.2,
+    "same_frame_jump_m": 0.1,
+    "source": "DAY 34/prep/OPTICAL-2M-CARD.json + manual-2m/ACCEPTANCE.md"
+  },
+  "camera_model": "hm2131l",
+  "camera_id": "/base/axi/pcie@1000120000/rp1/i2c@88000/hm2131l@37",
+  "resolution_configured": {
+    "width": 1280,
+    "height": 720
+  },
+  "calibration_file": "camera_calibration_fisheye.npz",
+  "calibration_loaded_by_owner": true,
+  "externalnav_tx": false,
+  "externalnav_sent": 0,
+  "pose_tap_present": false,
+  "pixhawk_dependency": "NONE for this capture \u2014 Owner optical thread + /api/externalnav optical_measurement; TX off",
+  "control_frames": "BLOCKED \u2014 camera held by Owner; no snapshot API; second camera process forbidden",
+  "absolute_accuracy": "UNKNOWN \u2014 no independent physical survey provided this session",
+  "route_checkpoints_m": [
+    0.0,
+    0.5,
+    1.0,
+    1.5,
+    2.0
+  ],
+  "marker_map_home_front_datum": {
+    "23": {
+      "x": 2.5,
+      "y": 0.0,
+      "yaw": -90.0
+    },
+    "24": {
+      "x": 5.0,
+      "y": -0.00822,
+      "yaw": -90.756
+    },
+    "25": {
+      "x": 7.5,
+      "y": -0.03854,
+      "yaw": -91.14683
+    }
+  }
+}

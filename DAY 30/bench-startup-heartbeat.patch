@@ -1,0 +1,18 @@
+diff --git a/production_stop/bench_brake_link.py b/production_stop/bench_brake_link.py
+index 75eeb25..6763411 100644
+--- a/production_stop/bench_brake_link.py
++++ b/production_stop/bench_brake_link.py
+@@ -39,7 +39,12 @@ class BenchBrakeLink(BrakeLink):
+             self.front_at = None
+ 
+     def owner_lost(self):
+-        self.cancel_service('BENCH_OWNER_LOST')
++        if self.phase == 'BENCH_WAIT_APPLY':
++            now = self.reader.clock()
++            if not finite(now) or now >= self.setup_deadline:
++                self.cancel_service('BENCH_WINDOW_EXPIRED')
++        else:
++            self.cancel_service('BENCH_OWNER_LOST')
+         super().owner_lost()
+ 
+     def _heartbeat(self, now):

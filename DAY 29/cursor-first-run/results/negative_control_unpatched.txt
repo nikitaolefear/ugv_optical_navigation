@@ -1,0 +1,535 @@
+EEEEEEEEEEEEEEEE.EEEEEEEEE.EEEEEEusage: python.exe -m unittest [-h] --journal JOURNAL
+                              [--externalnav-observe-only | --externalnav-tx]
+                              [--nav-bench-tx] [--nav-mission-tx]
+                              [--local-ekf-bench-action {origin,src2}]
+                              [--externalnav-bench-profile EXTERNALNAV_BENCH_PROFILE]
+                              [--diagnostic-params]
+                              [--ch6-mode-change {apply,rollback}]
+                              [--dynamic-mission-profile DYNAMIC_MISSION_PROFILE]
+                              [--navigation-readback]
+                              [--navigation-hold-watchdog]
+                              [--diagnostic-brake-params]
+                              [--export-pixhawk-params] [--enable-bench-hold]
+                              [--web-disarm-socket WEB_DISARM_SOCKET]
+                              [--web-disarm-db WEB_DISARM_DB]
+                              [--web-disarm-client-uid WEB_DISARM_CLIENT_UID]
+                              [--web-disarm-client-gid WEB_DISARM_CLIENT_GID]
+                              [--inhibit-file INHIBIT_FILE]
+                              [--web-arm-boot-id WEB_ARM_BOOT_ID]
+                              [--functional-brake-boot-id FUNCTIONAL_BRAKE_BOOT_ID]
+                              [--brake-hold-only]
+                              [--observe-brake-pwm | --brake-pwm-interval-us {500000,0,-1}]
+                              [--stage3-operator-mode {B1,B2}]
+                              [--stage3-bench-approval-file STAGE3_BENCH_APPROVAL_FILE]
+                              [--stage3-lua-attestation-file STAGE3_LUA_ATTESTATION_FILE]
+                              [--stage3-log-approval-file STAGE3_LOG_APPROVAL_FILE]
+                              [--stage3-log-journal-directory STAGE3_LOG_JOURNAL_DIRECTORY]
+                              [--ekf-xy-marker {/run/ugv-stage3-ekf-xy/authorization}]
+python.exe -m unittest: error: unrecognized arguments: --mission-admission-marker /run/ugv-first-run/admission
+E.usage: python.exe -m unittest [-h] --journal JOURNAL
+                              [--externalnav-observe-only | --externalnav-tx]
+                              [--nav-bench-tx] [--nav-mission-tx]
+                              [--local-ekf-bench-action {origin,src2}]
+                              [--externalnav-bench-profile EXTERNALNAV_BENCH_PROFILE]
+                              [--diagnostic-params]
+                              [--ch6-mode-change {apply,rollback}]
+                              [--dynamic-mission-profile DYNAMIC_MISSION_PROFILE]
+                              [--navigation-readback]
+                              [--navigation-hold-watchdog]
+                              [--diagnostic-brake-params]
+                              [--export-pixhawk-params] [--enable-bench-hold]
+                              [--web-disarm-socket WEB_DISARM_SOCKET]
+                              [--web-disarm-db WEB_DISARM_DB]
+                              [--web-disarm-client-uid WEB_DISARM_CLIENT_UID]
+                              [--web-disarm-client-gid WEB_DISARM_CLIENT_GID]
+                              [--inhibit-file INHIBIT_FILE]
+                              [--web-arm-boot-id WEB_ARM_BOOT_ID]
+                              [--functional-brake-boot-id FUNCTIONAL_BRAKE_BOOT_ID]
+                              [--brake-hold-only]
+                              [--observe-brake-pwm | --brake-pwm-interval-us {500000,0,-1}]
+                              [--stage3-operator-mode {B1,B2}]
+                              [--stage3-bench-approval-file STAGE3_BENCH_APPROVAL_FILE]
+                              [--stage3-lua-attestation-file STAGE3_LUA_ATTESTATION_FILE]
+                              [--stage3-log-approval-file STAGE3_LOG_APPROVAL_FILE]
+                              [--stage3-log-journal-directory STAGE3_LOG_JOURNAL_DIRECTORY]
+                              [--ekf-xy-marker {/run/ugv-stage3-ekf-xy/authorization}]
+python.exe -m unittest: error: argument --local-ekf-bench-action: invalid choice: 'home' (choose from origin, src2)
+E...
+======================================================================
+ERROR: test_marker_for_other_boot_or_mission_ignored (test_first_run.Admission.test_marker_for_other_boot_or_mission_ignored)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 434, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.hold_runner' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\hold_runner.py'> does not have the attribute 'root_directory'
+
+======================================================================
+ERROR: test_no_marker_no_admission (test_first_run.Admission.test_no_marker_no_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 434, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.hold_runner' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\hold_runner.py'> does not have the attribute 'root_directory'
+
+======================================================================
+ERROR: test_one_shot_admission (test_first_run.Admission.test_one_shot_admission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 434, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.hold_runner' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\hold_runner.py'> does not have the attribute 'root_directory'
+
+======================================================================
+ERROR: test_only_verified_mission (test_first_run.Admission.test_only_verified_mission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 434, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.hold_runner' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\hold_runner.py'> does not have the attribute 'root_directory'
+
+======================================================================
+ERROR: test_real_mission_owner_gates_are_not_bypassed (test_first_run.Admission.test_real_mission_owner_gates_are_not_bypassed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 434, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.hold_runner' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\hold_runner.py'> does not have the attribute 'root_directory'
+
+======================================================================
+ERROR: test_refusal_is_final (test_first_run.Admission.test_refusal_is_final)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 434, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.hold_runner' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\hold_runner.py'> does not have the attribute 'root_directory'
+
+======================================================================
+ERROR: test_used_claim_refuses_without_call (test_first_run.Admission.test_used_claim_refuses_without_call)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 434, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.hold_runner' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\hold_runner.py'> does not have the attribute 'root_directory'
+
+======================================================================
+ERROR: test_mission_grant_adds_transform_hash (test_first_run.AlignmentStatus.test_mission_grant_adds_transform_hash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 543, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.externalnav' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\externalnav.py'> does not have the attribute 'ALIGNMENT_PATH'
+
+======================================================================
+ERROR: test_reasons (test_first_run.AlignmentStatus.test_reasons)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 543, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.externalnav' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\externalnav.py'> does not have the attribute 'ALIGNMENT_PATH'
+
+======================================================================
+ERROR: test_template_matches_checked_fields (test_first_run.AlignmentStatus.test_template_matches_checked_fields)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 543, in setUp
+    p.start()
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1624, in start
+    result = self.__enter__()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1467, in __enter__
+    original, local = self.get_original()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1437, in get_original
+    raise AttributeError(
+AttributeError: <module 'stop_latch_test.externalnav' from 'C:\\Users\\user\\AppData\\Local\\Temp\\ugv_b2base\\owner\\stop_latch_test\\externalnav.py'> does not have the attribute 'ALIGNMENT_PATH'
+
+======================================================================
+ERROR: test_absent_home_is_set_and_read_back (test_first_run.HomeReplacement.test_absent_home_is_set_and_read_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 150, in test_absent_home_is_set_and_read_back
+    self.to_ack(existing=None)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_ack_for_other_sender_ignored_then_timeout (test_first_run.HomeReplacement.test_ack_for_other_sender_ignored_then_timeout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 173, in test_ack_for_other_sender_ignored_then_timeout
+    self.to_ack()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_guard_loss_before_write_blocks (test_first_run.HomeReplacement.test_guard_loss_before_write_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 216, in test_guard_loss_before_write_blocks
+    self.start(guard=lambda now: safe[0])
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_home_readback_mismatch_blocks (test_first_run.HomeReplacement.test_home_readback_mismatch_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 181, in test_home_readback_mismatch_blocks
+    self.to_ack()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_matching_home_is_not_rewritten_but_read_back (test_first_run.HomeReplacement.test_matching_home_is_not_rewritten_but_read_back)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 155, in test_matching_home_is_not_rewritten_but_read_back
+    self.to_ack(existing=LOCAL_BENCH_ORIGIN_RAW)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_missing_origin_never_sets_origin_or_home (test_first_run.HomeReplacement.test_missing_origin_never_sets_origin_or_home)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 207, in test_missing_origin_never_sets_origin_or_home
+    self.diag.configure_local_ekf('home', lambda now: True, lambda: None)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_origin_changed_after_home_blocks (test_first_run.HomeReplacement.test_origin_changed_after_home_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 188, in test_origin_changed_after_home_blocks
+    self.to_ack()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_origin_mismatch_never_sends_home (test_first_run.HomeReplacement.test_origin_mismatch_never_sends_home)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 198, in test_origin_mismatch_never_sends_home
+    self.diag.configure_local_ekf('home', lambda now: True, lambda: None)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_owner_epoch_change_blocks (test_first_run.HomeReplacement.test_owner_epoch_change_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 244, in test_owner_epoch_change_blocks
+    self.to_ack()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_rejected_ack_blocks (test_first_run.HomeReplacement.test_rejected_ack_blocks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 165, in test_rejected_ack_blocks
+    self.to_ack()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_replaces_existing_different_home_with_independent_readback (test_first_run.HomeReplacement.test_replaces_existing_different_home_with_independent_readback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 125, in test_replaces_existing_different_home_with_independent_readback
+    self.to_ack()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 118, in to_ack
+    self.start()
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 106, in start
+    self.diag.configure_local_ekf('home', guard, counted_claim)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_unsafe_owner_never_claims (test_first_run.HomeReplacement.test_unsafe_owner_never_claims)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 227, in test_unsafe_owner_never_claims
+    self.diag.configure_local_ekf('home', lambda now: False, lambda: claims.append(1))
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_used_claim_blocks_without_writes (test_first_run.HomeReplacement.test_used_claim_blocks_without_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 238, in test_used_claim_blocks_without_writes
+    self.diag.configure_local_ekf('home', lambda now: True, used)
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\diagnostics.py", line 292, in configure_local_ekf
+    raise ValueError('Local EKF action requires navigation readback')
+ValueError: Local EKF action requires navigation readback
+
+======================================================================
+ERROR: test_ack_timeout_no_retry (test_first_run.LocalPositionInterval.test_ack_timeout_no_retry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 292, in test_ack_timeout_no_retry
+    self.make(local_position_interval=100000)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_constructor_rejects_unsupported (test_first_run.LocalPositionInterval.test_constructor_rejects_unsupported)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 329, in test_constructor_rejects_unsupported
+    self.make(local_position_interval=50000)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_not_sent_while_armed_or_command_pending (test_first_run.LocalPositionInterval.test_not_sent_while_armed_or_command_pending)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 284, in test_not_sent_while_armed_or_command_pending
+    self.make(local_position_interval=100000)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_rate_from_autopilot_timestamps (test_first_run.LocalPositionInterval.test_rate_from_autopilot_timestamps)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 307, in test_rate_from_autopilot_timestamps
+    self.make(local_position_interval=100000)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_rejected_ack (test_first_run.LocalPositionInterval.test_rejected_ack)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 301, in test_rejected_ack
+    self.make(local_position_interval=100000)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_restore_default_rate (test_first_run.LocalPositionInterval.test_restore_default_rate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 279, in test_restore_default_rate
+    self.make(local_position_interval=0)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_single_request_and_ack (test_first_run.LocalPositionInterval.test_single_request_and_ack)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 268, in test_single_request_and_ack
+    self.make(local_position_interval=100000)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_waits_for_local_ekf_action (test_first_run.LocalPositionInterval.test_waits_for_local_ekf_action)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 319, in test_waits_for_local_ekf_action
+    self.make(local_position_interval=100000)
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 65, in make
+    self.diag = Diagnostics(self.reader, encoder, write=write, **kwargs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Diagnostics.__init__() got an unexpected keyword argument 'local_position_interval'
+
+======================================================================
+ERROR: test_admission_requires_mission_profile_and_fixed_marker (test_first_run.Parser.test_admission_requires_mission_profile_and_fixed_marker)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 397, in test_admission_requires_mission_profile_and_fixed_marker
+    args = self.hr.parse_args(HOLD_ONLY + ['--dynamic-mission-profile', 'p', '--nav-mission-tx',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\hold_runner.py", line 63, in parse_args
+    args = parser.parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1908, in parse_args
+    self.error(msg)
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2650, in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2637, in exit
+    _sys.exit(status)
+SystemExit: 2
+
+======================================================================
+ERROR: test_home_action_profile (test_first_run.Parser.test_home_action_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1943, in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2184, in _parse_known_args
+    start_index = consume_optional(start_index)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2113, in consume_optional
+    take_action(action, args, option_string)
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2003, in take_action
+    argument_values = self._get_values(action, argument_strings)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2514, in _get_values
+    self._check_value(action, value)
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2573, in _check_value
+    raise ArgumentError(action, msg % args)
+argparse.ArgumentError: argument --local-ekf-bench-action: invalid choice: 'home' (choose from origin, src2)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-MVP\first-run-20261129\test_first_run.py", line 378, in test_home_action_profile
+    args = self.hr.parse_args(HOLD_ONLY + ['--local-ekf-bench-action', 'home',
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Temp\ugv_b2base\owner\stop_latch_test\hold_runner.py", line 63, in parse_args
+    args = parser.parse_args(argv)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1904, in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1914, in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1945, in _parse_known_args2
+    self.error(str(err))
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2650, in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2637, in exit
+    _sys.exit(status)
+SystemExit: 2
+
+----------------------------------------------------------------------
+Ran 39 tests in 0.045s
+
+FAILED (errors=33)

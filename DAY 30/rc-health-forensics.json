@@ -1,0 +1,33 @@
+{
+  "params": {
+    "RC_OPTIONS": 34.0,
+    "RC_PROTOCOLS": 1.0,
+    "RSSI_TYPE": 0.0,
+    "FS_THR_ENABLE": 1.0,
+    "FS_THR_VALUE": 910.0,
+    "FS_ACTION": 0.0,
+    "FS_OPTIONS": 0.0
+  },
+  "sys_samples": [
+    {
+      "present_rc": true,
+      "enabled_rc": true,
+      "health_rc": false,
+      "present": 322034831,
+      "enabled": 270631055,
+      "health": 53510415
+    }
+  ],
+  "heartbeat": {
+    "base_mode": 1,
+    "custom_mode": 4,
+    "system_status": 3,
+    "armed": false
+  },
+  "rc_options_bits": {
+    "ignore_rc_receiver": false,
+    "ignore_mavlink_overrides": true,
+    "ignore_receiver_failsafe_bit": false,
+    "raw": 34
+  }
+}

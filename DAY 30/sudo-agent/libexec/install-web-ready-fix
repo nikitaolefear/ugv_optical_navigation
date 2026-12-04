@@ -1,0 +1,12 @@
+#!/bin/bash
+# Root-owned wrapper. Forwards only "" or --rollback to the sealed installer copy.
+set -euo pipefail
+INSTALLER=/usr/local/libexec/ugv-day30/sealed/install-web-ready-fix.sh
+if [ "$#" -eq 0 ]; then
+  exec /bin/bash "$INSTALLER"
+elif [ "$#" -eq 1 ] && [ "$1" = --rollback ]; then
+  exec /bin/bash "$INSTALLER" --rollback
+else
+  echo "REFUSED: allowed argv: (none) | --rollback" >&2
+  exit 2
+fi

@@ -1,0 +1,43 @@
+# DRAFT ONLY — do not install without operator approval.
+# Install target (after review): /etc/sudoers.d/ugv-day30-agent
+# Validate: sudo visudo -cf /etc/sudoers.d/ugv-day30-agent
+#
+# Principles (same family as ugv-pixhawk-owners):
+# - absolute paths only
+# - root:root mode 0755 executables under /usr/local/libexec/ugv-day30/
+# - NOSETENV
+# - empty argv "" where possible (prevents argument smuggling)
+# - NO NOPASSWD: ALL
+# - does NOT authorize physical RELEASE, ARM, traction, or optical changes
+
+Defaults:ugvs2 timestamp_type=global
+
+# Refresh / check timestamp without a command body (still needs prior auth unless NOPASSWD below applies).
+# Note: sudo -v itself is covered by the rules that allow any listed command; keep using passworded sudo -v
+# for the first unlock of a work window when relying on cache only.
+
+# --- HOLD-only Owner lifecycle (routine) ---
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/systemctl start ugv-hmi.service
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/systemctl stop ugv-hmi.service
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/systemctl restart ugv-hmi.service
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/systemctl is-active ugv-hmi.service
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/systemctl status ugv-hmi.service
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/systemctl cat ugv-hmi.service
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/systemctl daemon-reload
+
+# --- Stale Owner IPC socket (EADDRINUSE recovery) ---
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/clear-backend-sock ""
+
+# --- Agreed install / rollback wrappers (root-owned; no user-writable path) ---
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/install-web-ready-fix ""
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/install-web-ready-fix --rollback
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/install-rc-receiver-blocker ""
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/install-rc-receiver-blocker --rollback
+
+# --- BENCH_READY probe without physical RELEASE (wrapper enforces ready|prepare|restore only) ---
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/bench-ready-only ready
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/bench-ready-only prepare
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/ugv-day30/bench-ready-only restore
+
+# --- Read-only journal slice for ugv-hmi (no vacuum/edit) ---
+ugvs2 ALL=(root) NOPASSWD: NOSETENV: /usr/bin/journalctl -u ugv-hmi.service --no-pager -n 200

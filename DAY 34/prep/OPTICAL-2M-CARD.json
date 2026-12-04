@@ -1,0 +1,46 @@
+{
+  "title": "Optical / manual 2 m (observe-first)",
+  "route": "LOCAL_HOME_NORTH · HOME → 2.00 m · DO_SET_REVERSE=0 · max 0.10 m/s",
+  "checkpoints_m": [
+    0.0,
+    0.5,
+    1.0,
+    1.5,
+    2.0
+  ],
+  "limits": {
+    "along_error_m": 0.1,
+    "cross_track_m": 0.1,
+    "yaw_drift_deg": 5.0,
+    "max_gap_s": 0.2,
+    "same_frame_jump_m": 0.1
+  },
+  "tools": {
+    "analyzer": "C:\\Users\\user\\UGV-Day30\\wt\\DAY 34\\prep\\vendor\\manual-2m\\analyze_manual_2m.py",
+    "acceptance": "C:\\Users\\user\\UGV-Day30\\wt\\DAY 34\\prep\\vendor\\manual-2m\\ACCEPTANCE.md",
+    "dynamic_doc": "C:\\Users\\user\\UGV-Day30\\wt\\DAY 34\\prep\\vendor\\manual-2m\\DYNAMIC-2M.md",
+    "unittest": "C:\\Users\\user\\UGV-Day30\\wt\\DAY 34\\prep\\vendor\\manual-2m\\test_manual_2m.py",
+    "day32_readiness": "DAY 32/OPTICAL-2M-READINESS.md",
+    "day27_scenario": "DAY 27/mvp-ekf3-xy/first-run/SCENARIO-2M.md"
+  },
+  "preconditions": [
+    "POST-HARDWARE-RECOVERY physical confirm complete",
+    "Stage A HOLD-only ready=true (check_hold_only)",
+    "VESC C/D isolation confirmed",
+    "Pose-tap / Owner optical observe-only: tx_enabled=false, sent=0",
+    "Separate operator admission for any rolling / brake release"
+  ],
+  "operator_steps": [
+    "Mark physical refs 0 / 0.5 / 1.0 / 1.5 / 2.0 m along corridor",
+    "Start optical record (Owner pose.csv fields rover_world_x/y/yaw)",
+    "Operator checkpoints.csv at each mark",
+    "Stop record; run analyze_manual_2m → SECTION_CANDIDATE or FAIL",
+    "Do not open confirmed_sections without operator decision"
+  ],
+  "forbidden": [
+    "ARM",
+    "ExternalNav TX on",
+    "rewrite ArUco/EKF",
+    "install on Pi from this prep package"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "physical": {
+    "x": 0.03,
+    "y": 0.0,
+    "yaw": 0.0
+  },
+  "optical_mean_fresh": {
+    "x": -0.03559628,
+    "y": 0.09334437,
+    "yaw": -3.53175663
+  },
+  "error_optical_minus_physical": {
+    "x_m": -0.06559628,
+    "y_m": 0.09334437,
+    "yaw_deg": -3.5317566299999896,
+    "horizontal_m": 0.11408787560707448
+  },
+  "abs_error": {
+    "x_m": 0.06559628,
+    "y_m": 0.09334437,
+    "yaw_deg": 3.5317566299999896,
+    "horizontal_m": 0.11408787560707448
+  },
+  "thresholds_m_deg": {
+    "x": 0.1,
+    "y": 0.1,
+    "yaw": 5.0
+  },
+  "x_acceptance": "PASS",
+  "y_acceptance": "PASS",
+  "yaw_acceptance": "PASS",
+  "measurement_uncertainty": "NOT_CONFIRMED_BY_OPERATOR",
+  "marker_map_physical_verification": "UNKNOWN \u2014 ID23 distance 2.47 m calculated only, not independently taped",
+  "absolute_accuracy": "PASS",
+  "note_horizontal": "Horizontal hypot reported; acceptance gates are per-axis X/Y/YAW as tasked"
+}

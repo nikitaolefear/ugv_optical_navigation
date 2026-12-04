@@ -1,0 +1,31 @@
+--- a/gpio17_stop_candidate/owner_externalnav/owner/stop_latch_test/diagnostics.py
++++ b/gpio17_stop_candidate/owner_externalnav/owner/stop_latch_test/diagnostics.py
+@@ -105,8 +105,17 @@
+             return current and row is not None and _finite(row['age_s']) and 0 <= row['age_s'] < 3
+ 
+         rc_fresh, servo_fresh = fresh(rc), fresh(servo)
++        command = 'UNKNOWN'
++        if servo_fresh:
++            pair = (servo['servo5_raw_us'], servo['servo6_raw_us'])
++            if pair == (999, 999):
++                command = 'APPLY'
++            elif pair == (2000, 2000):
++                command = 'RELEASE'
+         return {
+             'source': 'PIXHAWK_REPORTED_PWM',
++            'brake_command': command,
++            'mechanical_brake_state': 'UNCONFIRMED',
+             'rc_state': 'FRESH' if rc_fresh else 'STALE' if rc else 'NOT_RECEIVED',
+             'servo_state': 'FRESH' if servo_fresh else 'STALE' if servo else 'NOT_RECEIVED',
+             'rc8_us': rc8 if rc_fresh and type(rc8) is int and 800 <= rc8 <= 2200 else None,
+--- a/gpio17_stop_candidate/owner_externalnav/production_stop/hardwired_interlock.py
++++ b/gpio17_stop_candidate/owner_externalnav/production_stop/hardwired_interlock.py
+@@ -1,5 +1,8 @@
+ """Adapter for reviewed, isolated I/O on an independent traction interlock.
+ 
++This contract applies to powered traction. The isolated brake bench is a
++separate one-cycle service path. Brake command PWM is never interlock feedback.
++
+ This module defines the signal contract. It cannot select a pin, energize
+ a contactor, release a brake, or reset the safety controller.
+ """

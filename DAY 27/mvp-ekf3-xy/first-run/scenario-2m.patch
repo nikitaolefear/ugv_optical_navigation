@@ -1,0 +1,132 @@
+diff --git a/navigation/dynamic_mission.py b/navigation/dynamic_mission.py
+index e164d03..dd65319 100644
+--- a/navigation/dynamic_mission.py
++++ b/navigation/dynamic_mission.py
+@@ -249,6 +249,18 @@ def ground_location(config, along, lateral=0):
+     ))
+ 
+ 
++# Fixed FIRST-RUN preset. Shared by the request guard and the mission compiler.
++FIRST_RUN_DISTANCE_M = 2.0
++
++
++def compile_first_run(config, evidence):
++    if (config.get('survey', {}).get('reference') != 'LOCAL_HOME_NORTH'
++            or config.get('stop_at_endpoint_s') != 2):
++        raise Blocked('FIRST_RUN_REQUIRES_LOCAL_HOME_AND_TERMINAL_STOP')
++    return compile_leg(dict(start_m=0, target_m=FIRST_RUN_DISTANCE_M, reverse=False),
++                       config, evidence)
++
++
+ def compile_leg(route, config, evidence):
+     survey = config['survey']
+     try:
+@@ -298,12 +310,13 @@ def compile_leg(route, config, evidence):
+ class MissionSession:
+     """Candidate lifecycle driven by trusted events from the single owner."""
+     def __init__(self, config, marker_map, owner_evidence, clock=time.monotonic, *,
+-                 request_hold=None, catalog=None, storage_without_coverage=False):
++                 request_hold=None, catalog=None, storage_without_coverage=False, first_run=False):
+         self.config, self.marker_map, self.owner_evidence = config, marker_map, owner_evidence
+         self.clock, self.lock = clock, RLock()
+         self.request_hold = request_hold
+         self.catalog = catalog
+         self.storage_without_coverage = storage_without_coverage
++        self.first_run = first_run
+         self.execution_coverage_confirmed = False
+         self.state, self.stop, self.items = 'IDLE', None, None
+         self.request = self.hold_since = None
+@@ -319,7 +332,15 @@ class MissionSession:
+             evidence = self.owner_evidence()
+             route = self.preview(request, evidence, now)
+             try:
+-                items = compile_leg(route, self.config, evidence)
++                if self.first_run:
++                    if not route['execution_coverage_confirmed']:
++                        raise Blocked('FIRST_RUN_CONTINUOUS_COVERAGE_REQUIRED')
++                    if (route['start_m'] != 0 or route['target_m'] != FIRST_RUN_DISTANCE_M
++                            or route['reverse'] or route['round_trip']):
++                        raise Blocked('FIRST_RUN_FORWARD_SECTION_REQUIRED')
++                    items = compile_first_run(self.config, evidence)
++                else:
++                    items = compile_leg(route, self.config, evidence)
+             except Blocked as exc:
+                 if create:
+                     raise
+diff --git a/navigation/mission-survey/marker-catalog.json b/navigation/mission-survey/marker-catalog.json
+index 0098f2c..094e147 100644
+--- a/navigation/mission-survey/marker-catalog.json
++++ b/navigation/mission-survey/marker-catalog.json
+@@ -6,6 +6,11 @@
+   "spacing_m": 2.5,
+   "legacy_map_reference": "../nav_bench/marker_map.json",
+   "confirmed_sections": [],
++  "first_run_section": {
++    "from_m": 0.0,
++    "to_m": 2.0,
++    "status": "PENDING_COVERAGE_AND_CORRIDOR_EVIDENCE"
++  },
+   "markers": [
+     {
+       "id": 23,
+diff --git a/navigation/mission_owner.py b/navigation/mission_owner.py
+index dc5a833..a982dc1 100644
+--- a/navigation/mission_owner.py
++++ b/navigation/mission_owner.py
+@@ -6,14 +6,15 @@ import math
+ from pathlib import Path
+ import re
+ 
+-from .dynamic_mission import Blocked, MissionSession, OwnerEvidence, Pose, check_stopped, compile_leg
++from .dynamic_mission import (FIRST_RUN_DISTANCE_M, Blocked, MissionSession, OwnerEvidence, Pose,
++                              check_stopped, compile_first_run, compile_leg)
+ from .mission_transfer import MissionTransfer, TARGET
+ 
+ HOLD = 4
+ AUTO = 10
+ OPERATIONS = ('MISSION_PREVIEW', 'MISSION_REQUEST', 'MISSION_STATUS')
+ FIRST_RUN_REQUEST = {'start': 'home', 'target_type': 'distance',
+-                     'distance_from': 'home', 'distance_m': 0.5}
++                     'distance_from': 'home', 'distance_m': FIRST_RUN_DISTANCE_M}
+ FIRST_RUN_SPEED_MPS = 0.10
+ 
+ 
+@@ -37,7 +38,8 @@ class MissionOwner:
+         self.transfer = MissionTransfer(encoder, directory, **({'write': write} if write is not None else {}))
+         self.samples = deque(maxlen=64)
+         self.session = MissionSession(config, marker_map, self._evidence, reader.clock,
+-                                      request_hold=self._queue_hold, catalog=catalog, storage_without_coverage=True)
++                                      request_hold=self._queue_hold, catalog=catalog, storage_without_coverage=True,
++                                      first_run=first_run)
+         self.state, self.reason = 'DRAFT', None
+         self.pending = None
+         self.epoch = None
+@@ -167,8 +169,7 @@ class MissionOwner:
+         if not isinstance(origin, dict):
+             return False
+         try:
+-            expected = compile_leg({'start_m': 0, 'target_m': 0.5, 'reverse': False},
+-                                   config, OwnerEvidence(home=origin, origin=origin))
++            expected = compile_first_run(config, OwnerEvidence(home=origin, origin=origin))
+         except Blocked:
+             return False
+         return self.transfer.expected == expected
+@@ -218,7 +219,7 @@ class MissionOwner:
+             try:
+                 if self.first_run and (payload != FIRST_RUN_REQUEST or
+                                        type(payload.get('distance_m')) not in (int, float)):
+-                    raise Blocked('FIRST_RUN_REQUIRES_HOME_TO_0_50_M')
++                    raise Blocked('FIRST_RUN_REQUIRES_HOME_TO_2_00_M')
+                 if self.isolated_auto_phase != 'CLOSED' or self.pending or self.execution_admitted or self.state in ('RUNNING', 'HOLD'):
+                     raise Blocked('Незавершена місія або HOLD')
+                 if self.state == 'FAILED':
+@@ -360,7 +361,8 @@ class MissionOwner:
+                 try:
+                     evidence = self._evidence()
+                     route = self.session.preview(self.pending, evidence, now)
+-                    if compile_leg(route, self.session.config, evidence) != self.transfer.expected:
++                    if ((self.first_run and not route['execution_coverage_confirmed'])
++                            or compile_leg(route, self.session.config, evidence) != self.transfer.expected):
+                         raise Blocked('Route changed')
+                 except Blocked:
+                     self._fail('UPLOAD_ROUTE_EVIDENCE_LOST')

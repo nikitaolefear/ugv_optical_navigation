@@ -1,0 +1,24 @@
+<section id="linear-mission">
+  <h2>Лінійний маршрут · DEMO</h2>
+  <p>Лише прямолінійний рух FORWARD/REVERSE без розвороту. Реальних команд VESC/Pixhawk немає. Ліміт тяги ±2%.</p>
+  <label for="waypoints">Цільові координати s (м), через кому</label>
+  <input id="waypoints" type="text" value="0, 8, 3, 10, 0" inputmode="decimal" autocomplete="off" disabled>
+  <label><input id="cyclic" type="checkbox" disabled> Цикл A→B→A</label>
+  <div class="buttons">
+    <button id="apply-route" disabled>Застосувати маршрут</button>
+    <button id="linear-start" disabled>START</button>
+    <button id="linear-stop" class="stop">STOP</button>
+    <button id="linear-reset" disabled>RESET</button>
+  </div>
+  <p>Стан: <strong id="linear-state">—</strong> · Фаза: <b id="linear-phase">—</b> · Ціль: <b id="linear-goal">—</b></p>
+  <div class="metrics">
+    <p>Поточна s: <b id="linear-position">—</b></p>
+    <p>Ціль s: <b id="linear-target">—</b></p>
+    <p>Відстань: <b id="linear-remaining">—</b></p>
+    <p>Напрямок: <b id="linear-direction">—</b></p>
+    <p>Прогрес: <b id="linear-progress">—</b></p>
+    <p>Duty (mock ±2%): <b id="linear-duty">—</b></p>
+  </div>
+  <progress id="linear-bar" max="100" value="0" aria-label="Прогрес місії"></progress>
+  <p id="linear-notice" role="status" aria-live="polite"></p>
+</section>

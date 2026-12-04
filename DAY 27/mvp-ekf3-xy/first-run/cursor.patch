@@ -1,0 +1,431 @@
+diff --git a/owner/stop_latch_test/diagnostics.py b/owner/stop_latch_test/diagnostics.py
+index 579fb3d..0832852 100644
+--- a/owner/stop_latch_test/diagnostics.py
++++ b/owner/stop_latch_test/diagnostics.py
+@@ -53,10 +53,23 @@ NAVIGATION_READBACK = MODE_READBACK + ('AHRS_EKF_TYPE', 'EK3_ENABLE', 'VISO_TYPE
+ 
+ LOCAL_BENCH_ORIGIN_RAW = (450000000, 150000000, 0)
+ SRC2 = 42007
++# HOME follows the confirmed origin; an existing different HOME is replaced only
++# after the origin readback and is confirmed by separate HOME and origin reads.
++HOME_SENDS = {
++    'HOME_ORIGIN_CONFIRMED': (mav.MAVLINK_MSG_ID_HOME_POSITION, 'PROBING_HOME'),
++    'HOME_REQUEST_READBACK': (mav.MAVLINK_MSG_ID_HOME_POSITION, 'WAIT_HOME_POSITION'),
++    'HOME_ORIGIN_REREAD': (mav.MAVLINK_MSG_ID_GPS_GLOBAL_ORIGIN, 'WAIT_HOME_ORIGIN'),
++}
++HOME_STATES = tuple(HOME_SENDS) + ('PROBING_HOME', 'WAIT_HOME_ACK', 'WAIT_HOME_POSITION', 'WAIT_HOME_ORIGIN')
++LOCAL_EKF_PENDING = ('PROBING_ORIGIN', 'WAIT_ID49', 'SRC2_ORIGIN_CONFIRMED', 'WAIT_SRC2_ACK') + HOME_STATES
++LOCAL_POSITION_INTERVALS = (100000, 0)
+ 
+ 
+ class Diagnostics:
+-    def __init__(self,reader,encoder,query=False,write=os.write,*,brake_query=False,export_params=False, pwm_observe=False, pwm_interval=None, manual_readback=False, ch8_readback=False, navigation_readback=False):
++    def __init__(self,reader,encoder,query=False,write=os.write,*,brake_query=False,export_params=False, pwm_observe=False, pwm_interval=None, manual_readback=False, ch8_readback=False, navigation_readback=False, local_position_interval=None):
++        if local_position_interval is not None and (local_position_interval not in LOCAL_POSITION_INTERVALS
++                                                    or not navigation_readback):
++            raise ValueError('LOCAL_POSITION_NED interval requires navigation readback')
+         self.reader,self.encoder,self.query,self.write=reader,encoder,query,write
+         self.texts=deque(maxlen=100);self.rc=None;self.sys=None;self.params={}
+         self.overrides=deque(maxlen=20)
+@@ -72,6 +85,11 @@ class Diagnostics:
+         self.local_ekf_state = 'DISABLED'
+         self.local_ekf_started = self.local_ekf_deadline = None
+         self.local_ekf_guard = self.local_ekf_claim = None
++        self.local_home_before = None
++        self.lpn_interval = local_position_interval
++        self.lpn_request_state = 'WAITING' if local_position_interval is not None else 'DISABLED'
++        self.lpn_deadline = None
++        self.lpn_samples = deque(maxlen=21)
+         if manual_readback:
+             self.requested += MANUAL_READBACK
+         if ch8_readback:
+@@ -134,6 +152,37 @@ class Diagnostics:
+         except OSError:
+             self.pwm_request_state = 'IO_ERROR'
+ 
++    def _tick_local_position(self, fd, command_pending):
++        now = self.reader.clock()
++        if self.lpn_request_state == 'SENT' and now >= self.lpn_deadline:
++            self.lpn_request_state = 'ACK_TIMEOUT'
++        if self.lpn_request_state != 'WAITING':
++            return
++        heartbeat = self.reader.messages.get('HEARTBEAT')
++        if (command_pending or self.reader.state != 'READING' or self.reader.source != (1, 1) or
++                heartbeat is None or not 0 <= now - heartbeat[0] < 1.5 or heartbeat[1].base_mode & 128):
++            return
++        packet = mav.MAVLink_command_long_message(
++            1, 1, mav.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
++            mav.MAVLINK_MSG_ID_LOCAL_POSITION_NED, self.lpn_interval, 0, 0, 0, 0, 0,
++        ).pack(self.encoder)
++        try:
++            if self.write(fd, packet) != len(packet):
++                raise OSError('Partial telemetry interval request')
++            self.encoder.seq = (self.encoder.seq + 1) % 256
++            self.lpn_request_state, self.lpn_deadline = 'SENT', now + 3
++        except OSError:
++            self.lpn_request_state = 'IO_ERROR'
++
++    def _local_position_rate(self, now):
++        samples = list(self.lpn_samples)
++        fresh = bool(samples) and _finite(now) and 0 <= now - samples[-1][0] < 1
++        span_ms = samples[-1][1] - samples[0][1] if len(samples) > 1 else 0
++        return dict(interval_us=self.lpn_interval, request=self.lpn_request_state,
++                    samples=len(samples), fresh=fresh,
++                    autopilot_rate_hz=(len(samples) - 1) * 1000 / span_ms if fresh and span_ms > 0 else None,
++                    rate_source='LOCAL_POSITION_NED.time_boot_ms')
++
+     def _pwm_snapshot(self, aged):
+         servo = aged(self.servo_pwm)
+         rc = aged(self.rc)
+@@ -240,7 +289,8 @@ class Diagnostics:
+         self.readback_epoch = self.reader.heartbeat_safety_serial
+         self.firmware = self.origin = self.home = self.rc = self.sys = self.servo_pwm = self.last_query = None
+         self.local_position = None
+-        if self.local_ekf_state in ('PROBING_ORIGIN', 'WAIT_ID49', 'SRC2_ORIGIN_CONFIRMED', 'WAIT_SRC2_ACK'):
++        self.lpn_samples.clear()
++        if self.local_ekf_state in LOCAL_EKF_PENDING:
+             self.local_ekf_state = 'BLOCKED_OWNER_EPOCH_CHANGED'
+         self.params.clear()
+         self.attempted.clear()
+@@ -258,6 +308,10 @@ class Diagnostics:
+             if self.navigation_readback and self.reader.source == (1, 1):
+                 self._observe_local_ekf(k, msg, now)
+             self._observe_pwm(k, msg, now)
++            if (k == 'COMMAND_ACK' and self.lpn_request_state == 'SENT' and
++                    msg.command == mav.MAV_CMD_SET_MESSAGE_INTERVAL and
++                    (msg.target_system, msg.target_component) in ((0, 0), (255, 190))):
++                self.lpn_request_state = 'ACK_ACCEPTED' if msg.result == mav.MAV_RESULT_ACCEPTED else 'ACK_REJECTED'
+             if k == 'PARAM_VALUE':
+                 self._export_observe(msg, now)
+             if k in ('GPS_GLOBAL_ORIGIN', 'HOME_POSITION') and self.navigation_readback and self.reader.source == (1, 1):
+@@ -288,9 +342,10 @@ class Diagnostics:
+                 if math.isfinite(value):self.params[str(msg.param_id)]=dict(value=value,at=now)
+ 
+     def configure_local_ekf(self, action, guard, claim):
+-        if not self.navigation_readback or action not in ('origin', 'src2'):
++        if not self.navigation_readback or action not in ('origin', 'src2', 'home'):
+             raise ValueError('Local EKF action requires navigation readback')
+         self.local_ekf_action = action
++        self.local_home_before = None
+         self.local_ekf_guard, self.local_ekf_claim = guard, claim
+         self.local_ekf_deadline = self.reader.clock() + 90
+         self.local_ekf_state = 'WAIT_SAFE_OWNER'
+@@ -299,16 +354,35 @@ class Diagnostics:
+         if kind == 'LOCAL_POSITION_NED' and all(_finite(v) for v in (msg.x, msg.y, msg.z)):
+             self.local_position = dict(at=now, time_boot_ms=msg.time_boot_ms,
+                                        north_m=msg.x, east_m=msg.y, down_m=msg.z)
++            if self.lpn_samples and msg.time_boot_ms <= self.lpn_samples[-1][1]:
++                self.lpn_samples.clear()  # Autopilot reboot or reordered stream.
++            self.lpn_samples.append((now, msg.time_boot_ms))
+         if self.local_ekf_started is None or not self.local_ekf_started < now <= self.local_ekf_deadline:
+             return
+         state = self.local_ekf_state
++        point = (getattr(msg, 'latitude', None), getattr(msg, 'longitude', None), getattr(msg, 'altitude', None))
+         if kind == 'GPS_GLOBAL_ORIGIN' and state in ('PROBING_ORIGIN', 'WAIT_ID49'):
+-            if (msg.latitude, msg.longitude, msg.altitude) != LOCAL_BENCH_ORIGIN_RAW:
++            if point != LOCAL_BENCH_ORIGIN_RAW:
+                 self.local_ekf_state = 'BLOCKED_ORIGIN_MISMATCH'
+             elif state == 'WAIT_ID49' or self.local_ekf_action == 'origin':
+                 self.local_ekf_state = 'ORIGIN_CONFIRMED'
++            elif self.local_ekf_action == 'home':
++                self.local_ekf_state = 'HOME_ORIGIN_CONFIRMED'
+             else:
+                 self.local_ekf_state = 'SRC2_ORIGIN_CONFIRMED'
++        if kind == 'HOME_POSITION' and state == 'PROBING_HOME':
++            self.local_home_before = point
++        if (kind == 'COMMAND_ACK' and state == 'WAIT_HOME_ACK' and msg.command == mav.MAV_CMD_DO_SET_HOME
++                and (msg.target_system, msg.target_component) ==
++                (self.encoder.srcSystem, self.encoder.srcComponent)):
++            self.local_ekf_state = ('HOME_REQUEST_READBACK' if msg.result == mav.MAV_RESULT_ACCEPTED
++                                    else f'BLOCKED_HOME_ACK_{msg.result}')
++        if kind == 'HOME_POSITION' and state == 'WAIT_HOME_POSITION':
++            self.local_ekf_state = ('HOME_ORIGIN_REREAD' if point == LOCAL_BENCH_ORIGIN_RAW
++                                    else 'BLOCKED_HOME_MISMATCH')
++        if kind == 'GPS_GLOBAL_ORIGIN' and state == 'WAIT_HOME_ORIGIN':
++            self.local_ekf_state = ('HOME_CONFIRMED' if point == LOCAL_BENCH_ORIGIN_RAW
++                                    else 'BLOCKED_ORIGIN_CHANGED')
+         if (kind == 'COMMAND_ACK' and state == 'WAIT_SRC2_ACK' and msg.command == SRC2
+                 and (msg.target_system, msg.target_component) ==
+                 (self.encoder.srcSystem, self.encoder.srcComponent)):
+@@ -329,8 +403,7 @@ class Diagnostics:
+ 
+     def _tick_local_ekf(self, fd, command_pending):
+         state = self.local_ekf_state
+-        if state not in ('WAIT_SAFE_OWNER', 'PROBING_ORIGIN', 'WAIT_ID49',
+-                         'SRC2_ORIGIN_CONFIRMED', 'WAIT_SRC2_ACK'):
++        if state not in ('WAIT_SAFE_OWNER',) + LOCAL_EKF_PENDING:
+             return False
+         now = self.reader.clock()
+         safe = not command_pending and self.local_ekf_guard(now)
+@@ -356,6 +429,18 @@ class Diagnostics:
+             else:
+                 self._local_ekf_send(fd, mav.MAVLink_set_gps_global_origin_message(
+                     1, *LOCAL_BENCH_ORIGIN_RAW), 'WAIT_ID49', now)
++        elif state == 'PROBING_HOME' and now >= self.local_ekf_deadline:
++            if self.local_home_before == LOCAL_BENCH_ORIGIN_RAW:
++                self.local_ekf_state = 'HOME_REQUEST_READBACK'
++            else:
++                lat, lon, alt = LOCAL_BENCH_ORIGIN_RAW
++                self._local_ekf_send(fd, mav.MAVLink_command_int_message(
++                    1, 1, mav.MAV_FRAME_GLOBAL, mav.MAV_CMD_DO_SET_HOME,
++                    0, 0, 0, 0, 0, 0, lat, lon, alt / 1000), 'WAIT_HOME_ACK', now)
++        elif state in HOME_SENDS:
++            message_id, waiting = HOME_SENDS[state]
++            self._local_ekf_send(fd, mav.MAVLink_command_long_message(
++                1, 1, mav.MAV_CMD_REQUEST_MESSAGE, 0, message_id, 0, 0, 0, 0, 0, 0), waiting, now)
+         elif now >= self.local_ekf_deadline:
+             self.local_ekf_state = 'BLOCKED_EKF_CONFIRMATION_TIMEOUT'
+         elif state == 'SRC2_ORIGIN_CONFIRMED':
+@@ -369,6 +454,8 @@ class Diagnostics:
+             if self._tick_local_ekf(fd, command_pending):
+                 return
+             self._tick_pwm(fd, command_pending)
++            if self.pwm_request_state != 'SENT' or self.lpn_request_state != 'WAITING':
++                self._tick_local_position(fd, command_pending)
+             if self.export_state != 'DISABLED':
+                 self._export_tick(fd, command_pending)
+                 return
+@@ -493,6 +580,11 @@ class Diagnostics:
+                 result['home_position'] = aged(self.home)
+                 result['local_position_ned'] = aged(self.local_position)
+                 result['local_ekf_setup'] = self.local_ekf_state
++                if self.local_ekf_action == 'home':
++                    result['local_ekf_home_before_raw'] = (list(self.local_home_before)
++                                                           if self.local_home_before else None)
++                if self.lpn_interval is not None:
++                    result['local_position_rate'] = self._local_position_rate(now)
+             if self.pwm_observe:
+                 result['brake_pwm'] = self._pwm_snapshot(aged)
+             return result
+diff --git a/owner/stop_latch_test/externalnav.py b/owner/stop_latch_test/externalnav.py
+index 334a1c1..2d05282 100644
+--- a/owner/stop_latch_test/externalnav.py
++++ b/owner/stop_latch_test/externalnav.py
+@@ -27,24 +27,39 @@ def planar_vision_message(*, acquired_at, now, north_m, east_m, yaw_ned_rad):
+         [float('nan')] + [0.] * 20, 0)
+ 
+ 
+-def alignment_record():
++ALIGNMENT_PATH = Path('/etc/ugv-externalnav/alignment-verified.json')
++
++
++def alignment_status():
++    """Return (record or False, reason). The reason is diagnostic only."""
++    stage = 'RECORD_MISSING_OR_UNREADABLE'
+     try:
+-        p=Path('/etc/ugv-externalnav/alignment-verified.json')
++        p=ALIGNMENT_PATH
+         for item in (p.parent,p):
+             info=item.lstat()
+-            if item.is_symlink() or info.st_uid!=0 or info.st_mode&0o022:return False
++            if item.is_symlink() or info.st_uid!=0 or info.st_mode&0o022:return False, 'RECORD_NOT_ROOT_PROTECTED'
++        stage = 'RECORD_INVALID'
+         d=json.loads(p.read_text())
+-        if not isinstance(d, dict) or not isinstance(d.get('sha256'), dict):return False
+-        if d.get('camera_mount_verified') is not True or d.get('mapped_markers_verified') is not True:return False
+-        if d.get('boot_id')!=Path('/proc/sys/kernel/random/boot_id').read_text().strip():return False
++        if not isinstance(d, dict) or not isinstance(d.get('sha256'), dict):return False, stage
++        if d.get('camera_mount_verified') is not True or d.get('mapped_markers_verified') is not True:
++            return False, 'RECORD_FACTS_NOT_VERIFIED'
++        stage = 'BOOT_ID_UNREADABLE'
++        if d.get('boot_id')!=Path('/proc/sys/kernel/random/boot_id').read_text().strip():
++            return False, 'RECORD_BOOT_MISMATCH'
+         optical=Path(__file__).resolve().parents[2]/'optical'
+         assets = ('camera_calibration_fisheye.npz', 'rover_config.json', 'marker_map.json')
+         if 'nav_mission' in d:
+             assets += ('pose_transform_2d.py',)
+         for name in assets:
+-            if d.get('sha256',{}).get(name)!=hashlib.sha256((optical/name).read_bytes()).hexdigest():return False
+-        return d
+-    except (OSError,ValueError,TypeError):return False
++            stage = 'ASSET_UNREADABLE_' + name
++            if d.get('sha256',{}).get(name)!=hashlib.sha256((optical/name).read_bytes()).hexdigest():
++                return False, 'ASSET_HASH_MISMATCH_' + name
++        return d, 'VERIFIED'
++    except (OSError,ValueError,TypeError):return False, stage
++
++
++def alignment_record():
++    return alignment_status()[0]
+ 
+ 
+ def alignment_verified():
+diff --git a/owner/stop_latch_test/hold_runner.py b/owner/stop_latch_test/hold_runner.py
+index da2556c..4de5d37 100644
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -15,6 +15,62 @@ from stop_latch_test.stop_latch import monitor
+ from stop_latch_test.server import create_app
+ 
+ 
++def root_attested(path, expected):
++    import stat
++    if not path:
++        return False
++    try:
++        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
++        with os.fdopen(os.open(path, flags), 'rb') as approval:
++            info = os.fstat(approval.fileno())
++            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
++                return False
++            return approval.read(256) == (expected + '\n').encode()
++    except OSError:
++        return False
++
++
++def root_directory(path):
++    import stat
++    try:
++        meta = os.lstat(os.path.dirname(path))
++    except OSError:
++        return False
++    return stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022
++
++
++def mission_admission(mission, marker, pi_boot, claim_directory, blocked):
++    """One-shot Owner-local admission of the verified mission; never retried."""
++    status = dict(state='CLOSED', reason=None, request_id=None)
++
++    def tick():
++        if status['state'] != 'CLOSED' or mission.state != 'VERIFIED' or mission.execution_admitted:
++            return
++        request_id = getattr(mission.transfer, 'request_id', None)
++        if not request_id or not root_directory(marker) or not root_attested(
++                marker, f'FIRST-RUN {pi_boot} {request_id}'):
++            return
++        status['request_id'] = request_id
++        claim = os.path.join(claim_directory, f'mission-admission-{request_id}')
++        try:
++            fd = os.open(claim, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
++            try:
++                os.fsync(fd)
++            finally:
++                os.close(fd)
++        except OSError:
++            status.update(state='REFUSED', reason='ADMISSION_ALREADY_USED_OR_UNAVAILABLE')
++            return
++        try:
++            mission.admit_execution()
++        except blocked as exc:
++            status.update(state='REFUSED', reason=str(exc))
++            return
++        status['state'] = 'ADMITTED'
++
++    return status, tick
++
++
+ def parse_args(argv=None):
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument('--journal', required=True)
+@@ -25,7 +81,7 @@ def parse_args(argv=None):
+                         help='Opt in to bounded planar TX with HOLD-only and a verified alignment record')
+     parser.add_argument('--nav-mission-tx', action='store_true',
+                         help='Planar ExternalNav and mission storage for an isolated HOLD-only mission session')
+-    parser.add_argument('--local-ekf-bench-action', choices=('origin', 'src2'),
++    parser.add_argument('--local-ekf-bench-action', choices=('origin', 'src2', 'home'),
+                         help='Separately approved one-shot local EKF action with VESC physically isolated')
+     parser.add_argument('--externalnav-bench-profile',
+                         help='Measured ID24 6DoF profile; OBSERVE_ONLY, never TX')
+@@ -60,7 +116,15 @@ def parse_args(argv=None):
+     parser.add_argument('--stage3-log-approval-file')
+     parser.add_argument('--stage3-log-journal-directory')
+     parser.add_argument('--ekf-xy-marker', choices=('/run/ugv-stage3-ekf-xy/authorization',))
++    parser.add_argument('--local-position-interval-us', type=int, choices=(100000, 0),
++                        help='One telemetry-only LOCAL_POSITION_NED interval request while DISARMED')
++    parser.add_argument('--mission-admission-marker', choices=('/run/ugv-first-run/admission',),
++                        help='Root-owned one-shot admission of the verified mission for this boot')
+     args = parser.parse_args(argv)
++    if args.local_position_interval_us is not None and not (args.brake_hold_only and args.navigation_readback):
++        parser.error('LOCAL_POSITION_NED interval requires the HOLD-only navigation readback owner')
++    if args.mission_admission_marker and not args.dynamic_mission_profile:
++        parser.error('Mission admission requires the mission storage profile')
+     if args.ekf_xy_marker and (not args.stage3_log_approval_file
+             or not args.stage3_lua_attestation_file or not args.externalnav_observe_only
+             or args.dynamic_mission_profile or args.externalnav_bench_profile):
+@@ -73,7 +137,8 @@ def parse_args(argv=None):
+     if args.stage3_operator_mode and (not args.brake_hold_only or not args.navigation_readback
+             or args.nav_bench_tx or args.nav_mission_tx or args.externalnav_tx
+             or args.web_arm_boot_id or args.local_ekf_bench_action or args.ch6_mode_change
+-            or args.enable_bench_hold or args.brake_pwm_interval_us):
++            or args.enable_bench_hold or args.brake_pwm_interval_us
++            or args.local_position_interval_us is not None or args.mission_admission_marker):
+         parser.error('operator profile requires observe-only HOLD-only; no TX or write actions')
+     if bool(args.stage3_bench_approval_file) != (args.stage3_operator_mode == 'B2'):
+         parser.error('B2 requires an independent physical isolation approval file')
+@@ -160,7 +225,8 @@ def main(*, interlock_io=None, native_interlock=None):
+                             pwm_interval=args.brake_pwm_interval_us,
+                             manual_readback=args.brake_hold_only,
+                             ch8_readback=bool(args.functional_brake_boot_id and not args.brake_hold_only),
+-                            navigation_readback=args.navigation_readback)
++                            navigation_readback=args.navigation_readback,
++                            local_position_interval=args.local_position_interval_us)
+     nav=None
+     if args.externalnav_observe_only or args.externalnav_tx:
+         from stop_latch_test.externalnav import ExternalNav
+@@ -183,6 +249,7 @@ def main(*, interlock_io=None, native_interlock=None):
+     production = None
+     mode_change = None
+     mission = None
++    admission = admission_tick = None
+     arm = None
+     operator = None
+     log_queue = None
+@@ -252,6 +319,12 @@ def main(*, interlock_io=None, native_interlock=None):
+                 brake.owner_lost()
+                 mission.owner_lost()
+             reader.owner_lost = mission_owner_lost
++            if args.mission_admission_marker:
++                from navigation.dynamic_mission import Blocked
++                admission, admission_tick = mission_admission(
++                    mission, args.mission_admission_marker,
++                    Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
++                    str(Path(args.web_disarm_db).parent), Blocked)
+         if args.local_ekf_bench_action:
+             def local_ekf_safe(now):
+                 hb = reader.messages.get('HEARTBEAT')
+@@ -352,19 +425,6 @@ def main(*, interlock_io=None, native_interlock=None):
+             from disarm_control.stage3_operator import BenchOperator, PARAMETERS
+             pi_boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+ 
+-            def root_attested(path, expected):
+-                if not path:
+-                    return False
+-                try:
+-                    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+-                    with os.fdopen(os.open(path, flags), 'rb') as approval:
+-                        info = os.fstat(approval.fileno())
+-                        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+-                            return False
+-                        return approval.read(256) == (expected + '\n').encode()
+-                except OSError:
+-                    return False
+-
+             def approved_isolation():
+                 return root_attested(args.stage3_bench_approval_file, 'B2 ISOLATED ' + pi_boot)
+ 
+@@ -587,6 +647,8 @@ def main(*, interlock_io=None, native_interlock=None):
+                 nav.tick(fd,command_pending=bench.disarm_pending())
+             if mission is not None:
+                 mission.tick(fd, command_pending=bench.disarm_pending())
++            if admission_tick is not None and not bench.disarm_pending():
++                admission_tick()
+ 
+         reader.bench_tick = owner_tick
+         stop_operations = {'STOP_STATUS': production.status}
+@@ -621,7 +683,16 @@ def main(*, interlock_io=None, native_interlock=None):
+             lambda: jsonify(production.status(0, 'diagnostic', '')), methods=['GET'])
+     if nav is not None:
+         page_app.add_url_rule('/api/externalnav','externalnav',lambda:jsonify(nav.snapshot()),methods=['GET'])
++        from stop_latch_test.externalnav import alignment_status
++
++        def alignment_reason():
++            record, reason = alignment_status()
++            return jsonify(alignment_verified=bool(record), reason=reason)
++        page_app.add_url_rule('/api/alignment-status', 'alignment_status', alignment_reason, methods=['GET'])
+         nav.start()
++    if admission is not None:
++        page_app.add_url_rule('/api/mission-admission', 'mission_admission',
++                              lambda: jsonify(dict(admission, mission_state=mission.state)), methods=['GET'])
+     if xy_window is not None:
+         def xy_status():
+             with operator.lock:

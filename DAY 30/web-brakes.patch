@@ -1,0 +1,418 @@
+diff --git a/frontend/auth/web_hmi/access_control.py b/frontend/auth/web_hmi/access_control.py
+index 01a1173..50b1eb3 100644
+--- a/frontend/auth/web_hmi/access_control.py
++++ b/frontend/auth/web_hmi/access_control.py
+@@ -1,5 +1,6 @@
+ """Closed permission vocabulary and initial role policy, independent of hardware."""
+ PERMISSIONS = {
++    'pixhawk.brakes': 'Сервісне керування гальмами APPLY та RELEASE',
+     'pixhawk.disarm': 'Штатний DISARM реального Pixhawk',
+     'status.view': 'Перегляд стану DEMO',
+     'telemetry.view': 'Перегляд телеметрії',
+@@ -13,8 +14,8 @@ PERMISSIONS = {
+ }
+ READ_PERMISSIONS = ('status.view', 'telemetry.view', 'audit.view', 'statistics.view')
+ DEFAULT_ROLES = {
+-    'superadmin': (1000, tuple(p for p in PERMISSIONS if p != 'pixhawk.disarm')),
+-    'admin': (300, tuple(p for p in PERMISSIONS if p != 'pixhawk.disarm')),
++    'superadmin': (1000, tuple(p for p in PERMISSIONS if p not in ('pixhawk.disarm', 'pixhawk.brakes'))),
++    'admin': (300, tuple(p for p in PERMISSIONS if p not in ('pixhawk.disarm', 'pixhawk.brakes'))),
+     'operator': (200, (*READ_PERMISSIONS, 'demo.control')),
+     'observer': (100, READ_PERMISSIONS),
+ }
+diff --git a/frontend/auth/web_hmi/app.py b/frontend/auth/web_hmi/app.py
+index 5d13725..746201e 100644
+--- a/frontend/auth/web_hmi/app.py
++++ b/frontend/auth/web_hmi/app.py
+@@ -61,7 +61,7 @@ def create_app(simulator=None, telemetry=None, *, config=None, auth_store=None,
+     sim = simulator if simulator is not None else Simulator()
+     reader = telemetry if telemetry is not None else PixhawkTelemetry()
+     bridge = TelemetryBridge()
+-    from disarm_control.ipc import OwnerClient, SocketPolicy
++    from disarm_control.ipc import OwnerClient, SocketPolicy, brake_reply_valid
+     from disarm_control.engine import UUID, finite
+     if disarm_client is not None:
+         disarm = disarm_client
+@@ -103,6 +103,7 @@ def create_app(simulator=None, telemetry=None, *, config=None, auth_store=None,
+         'command': 'demo.control', 'users': 'users.manage', 'create_user': 'users.manage',
+         'update_user': 'users.manage', 'roles': 'roles.manage', 'create_role': 'roles.manage',
+         'update_role': 'roles.manage',
++        'brake_status': 'status.view', 'pixhawk_brakes': 'pixhawk.brakes',
+         'pixhawk_disarm': 'pixhawk.disarm', 'pixhawk_disarm_status': 'pixhawk.disarm',
+     }
+ 
+@@ -509,6 +510,50 @@ def create_app(simulator=None, telemetry=None, *, config=None, auth_store=None,
+     def pixhawk_disarm_status(request_id):
+         return disarm_request('STATUS', request_id)
+ 
++    @app.get('/api/pixhawk/brakes/status')
++    def brake_status():
++        status = bridge.brakes()
++        if 'pixhawk.brakes' not in g.user['permissions']:
++            status.update(apply_available=False, release_blocker='BRAKE_PERMISSION_REQUIRED')
++        elif disarm is None:
++            status.update(apply_available=False, release_blocker='BRAKE_CONTROL_UNAVAILABLE')
++        return jsonify(status)
++
++    @app.post('/api/pixhawk/brakes/<action>')
++    def pixhawk_brakes(action):
++        operation = {'apply': 'BRAKE_APPLY', 'release': 'BRAKE_RELEASE'}.get(action)
++        if operation is None:
++            return jsonify(state='BLOCKED'), 404
++        if disarm is None:
++            return jsonify(state='UNKNOWN', reason='BRAKE_CONTROL_UNAVAILABLE'), 503
++        body = request.get_json(silent=True)
++        required = {'request_id'} if action == 'apply' else {'request_id', 'confirmed'}
++        if (type(body) is not dict or set(body) != required or
++                type(body['request_id']) is not str or not UUID.fullmatch(body['request_id']) or
++                (action != 'apply' and body['confirmed'] is not True)):
++            return jsonify(state='BLOCKED'), 400
++        request_id = body['request_id']
++        if action == 'release':
++            blocker = bridge.brakes()['release_blocker']
++            if blocker is not None:
++                store.audit(g.user, 'pixhawk.brake.release', 'BLOCKED', request_id)
++                return jsonify(state='BLOCKED', request_id=request_id, reason=blocker), 409
++        event = store.audit(g.user, 'pixhawk.brake.' + action, 'PENDING', request_id)
++        result = dict(state='UNKNOWN', request_id=request_id)
++        try:
++            reply = disarm.call(operation, g.user, request_id)
++            if type(reply) is dict and reply.get('ok') is True:
++                command = reply.get('command')
++                if brake_reply_valid(command, g.user['id'], request_id):
++                    result['state'] = command['state']
++                    if 'reason' in command:
++                        result['reason'] = command['reason']
++        except (OSError, ValueError, RuntimeError):
++            pass
++        state = result['state']
++        store.finish_event(event, state)
++        return jsonify(result), {'BLOCKED': 409, 'UNKNOWN': 503}.get(state, 202)
++
+     return app
+ 
+ 
+diff --git a/frontend/auth/web_hmi/static/brakes.js b/frontend/auth/web_hmi/static/brakes.js
+new file mode 100644
+index 0000000..55c33d9
+--- /dev/null
++++ b/frontend/auth/web_hmi/static/brakes.js
+@@ -0,0 +1,113 @@
++'use strict';
++(() => {
++  const panel = document.getElementById('brake-panel');
++  if (!panel) return;
++  const apply = document.getElementById('brake-apply');
++  const release = document.getElementById('brake-release');
++  const status = document.getElementById('brake-status');
++  const command = document.getElementById('brake-command');
++  const pwm = document.getElementById('brake-pwm');
++  const mode = document.getElementById('brake-mode');
++  const blocker = document.getElementById('brake-blocker');
++  const modes = { UNKNOWN: 'Невідомо', UNAVAILABLE: 'Недоступний', INACTIVE: 'Неактивний',
++                  CH8: 'CH8', WEB_CH8: 'WEB із підтвердженням CH8' };
++  const reasons = {
++    BRAKE_PERMISSION_REQUIRED: 'Потрібен дозвіл «Сервісне керування гальмами».',
++    BRAKE_SERVICE_REQUIRED: 'Owner не запущений у сервісному режимі.',
++    BRAKE_CONTROL_UNAVAILABLE: 'Стан Owner недоступний.',
++    BRAKE_SERVICE_CH8_ONLY: 'У цьому циклі RELEASE доступний через CH8.',
++    BRAKE_CH8_APPLY_REQUIRED: 'Переведіть CH8 угору в APPLY.',
++    BRAKE_HOLD_LEASE_UNAVAILABLE: 'Сервісний цикл ще не готовий або дозвіл Owner сплив.',
++    BRAKE_RELEASE_ALREADY_REQUESTED: 'Запит уже прийнято. Потрібне підтвердження через CH8.',
++    BRAKE_PWM_UNCONFIRMED: 'Потрібна свіжа узгоджена команда APPLY.',
++    BRAKE_RC_LINK_UNAVAILABLE: 'Немає свіжого валідного сигналу ELRS.',
++    BRAKE_RC_CHANNEL_INVALID: 'Некоректні дані RC.',
++    BRAKE_CH8_POSITION_INVALID: 'Невизначене положення CH8.',
++    BRAKE_RC_PROFILE_UNVERIFIED: 'Профіль RC або Pixhawk не підтверджено.',
++    BRAKE_THROTTLE_NOT_NEUTRAL: 'CH3 поза нейтраллю.',
++    BRAKE_OWNER_LINK_UNAVAILABLE: 'Немає свіжого зв’язку з Pixhawk.',
++    BRAKE_OWNER_LEASE_LOST: 'Дозвіл Owner сплив.',
++    BRAKE_STORAGE_FAULT: 'Журнал Owner недоступний.',
++    BENCH_WINDOW_EXPIRED: 'Вікно сервісного циклу завершено.',
++    BENCH_GPIO_UNAVAILABLE: 'Немає свіжого сигналу GPIO17.',
++    BENCH_GPIO_STOP: 'Сервісний цикл зупинено через GPIO17.',
++    BENCH_GPIO_UNKNOWN: 'Втрачено сигнал GPIO17.',
++    BENCH_PRECONDITION_LOST: 'Втрачено умову ізольованого сервісу.',
++    BENCH_STOP: 'Сервісний цикл скасовано командою APPLY або STOP.',
++    BENCH_CH8_LEFT_RELEASE: 'CH8 вийшов із положення RELEASE.',
++    BENCH_HEARTBEAT_LOST: 'Втрачено heartbeat Pixhawk.',
++    BENCH_OWNER_LOST: 'Втрачено зв’язок з Owner.',
++    BENCH_DISARM_REQUEST: 'Сервісний цикл скасовано запитом DISARM.'
++  };
++  let applying = false;
++  let releasing = false;
++  let sequence = 0;
++  let current = null;
++
++  function reason(code) {
++    return Object.hasOwn(reasons, code) ? reasons[code] : (code || 'Причина недоступна.');
++  }
++
++  function render(data) {
++    current = data;
++    command.textContent = data?.command || 'UNKNOWN';
++    pwm.textContent = data?.pwm ? `(${data.pwm.join('/')} мкс)` : '';
++    mode.textContent = modes[data?.service_mode] || modes.UNKNOWN;
++    blocker.textContent = data?.release_blocker === null ? 'RELEASE доступний із підтвердженням CH8.'
++      : `RELEASE заблоковано. ${reason(data?.release_blocker || 'BRAKE_CONTROL_UNAVAILABLE')}`;
++    if (apply) apply.disabled = applying || !data?.apply_available;
++    if (release) release.disabled = applying || releasing || data?.release_blocker !== null;
++  }
++
++  async function refresh() {
++    try {
++      const reply = await hmiFetch('/api/pixhawk/brakes/status', {signal: AbortSignal.timeout(1800)});
++      render(reply.ok ? await reply.json() : null);
++    } catch (_) {
++      render(null);
++    } finally {
++      window.setTimeout(refresh, 500);
++    }
++  }
++
++  async function send(action) {
++    const order = ++sequence;
++    const label = action.toUpperCase();
++    status.textContent = `${label} · очікуємо відповідь Owner`;
++    let message = 'Приймання запиту не підтверджено.';
++    try {
++      const body = {request_id: crypto.randomUUID()};
++      if (action === 'release') body.confirmed = true;
++      const reply = await hmiFetch(`/api/pixhawk/brakes/${action}`, {
++        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
++        signal: AbortSignal.timeout(2000)
++      });
++      const result = await reply.json();
++      if (result.request_id === body.request_id && reply.status === 202 && result.state === 'REQUESTED') {
++        message = action === 'release' ? 'Запит прийнято. Переведіть CH8 униз протягом 3 с.'
++          : 'Owner прийняв команду APPLY. Перевірте обидва механізми.';
++      } else if (result.reason) {
++        message = reason(result.reason);
++      }
++    } catch (_) {}
++    if (order === sequence) status.textContent = `${label} · ${message}`;
++  }
++
++  apply?.addEventListener('click', async () => {
++    applying = true;
++    render(current);
++    await send('apply');
++    applying = false;
++    render(current);
++  });
++  release?.addEventListener('click', async () => {
++    if (current?.release_blocker !== null ||
++        !window.confirm('Запитати RELEASE? Для відпускання потрібне перемикання CH8.')) return;
++    releasing = true;
++    render(current);
++    await send('release');
++    releasing = false;
++    render(current);
++  });
++  refresh();
++})();
+diff --git a/frontend/auth/web_hmi/static/style.css b/frontend/auth/web_hmi/static/style.css
+index 0bbd14e..ba6c6ac 100644
+--- a/frontend/auth/web_hmi/static/style.css
++++ b/frontend/auth/web_hmi/static/style.css
+@@ -45,3 +45,7 @@ nav{padding:16px;background:#1e2c42;border-radius:12px}nav form{display:inline-b
+ #disarm-notice:empty {display:none;}
+ #disarm-recheck {margin-top:10px;min-height:48px;max-width:100%;font-size:1rem;}
+ @media(max-width:480px){.pixhawk-actions{gap:10px;}.pixhawk-actions .pixhawk-action{min-height:60px;font-size:1.1rem;}}
++
++.brake-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
++.brake-actions button { min-height: 4rem; width: 100%; font-weight: 700; white-space: normal; }
++#brake-apply:not(:disabled) { background: #9c2222; color: white; }
+diff --git a/frontend/auth/web_hmi/telemetry_bridge.py b/frontend/auth/web_hmi/telemetry_bridge.py
+index d083759..9b3eaf8 100644
+--- a/frontend/auth/web_hmi/telemetry_bridge.py
++++ b/frontend/auth/web_hmi/telemetry_bridge.py
+@@ -68,6 +68,35 @@ class TelemetryBridge:
+             raise ValueError('Oversized telemetry')
+         return json.loads(raw)
+ 
++    def brakes(self):
++        result = dict(command='UNKNOWN', pwm=None, service_mode='UNKNOWN', apply_available=False,
++                      release_blocker='BRAKE_CONTROL_UNAVAILABLE')
++        opener = build_opener(ProxyHandler({}), NoRedirect())
++
++        def read(route):
++            with opener.open('http://127.0.0.1:8084/api/' + route, timeout=TIMEOUT) as response:
++                return json.loads(response.read(262145))
++
++        started = time.monotonic()
++        try:
++            pwm = read('owner-diagnostics')['brake_pwm']
++            service = read('production-stop')['web_brake']
++            age = pwm['servo_age_s']
++            if pwm['servo_state'] == 'FRESH' and number(age) and fresh(age + time.monotonic() - started):
++                pair = (pwm['servo5_raw_us'], pwm['servo6_raw_us'])
++                if all(type(value) is int and 800 <= value <= 2200 for value in pair):
++                    result['pwm'] = list(pair)
++                    result['command'] = {(999, 999): 'APPLY', (2000, 2000): 'RELEASE'}.get(pair, 'UNKNOWN')
++
++            blocker = service['release_blocker']
++            if blocker is None and result['command'] != 'APPLY':
++                blocker = 'BRAKE_PWM_UNCONFIRMED'
++            result.update(service_mode=service['mode'], apply_available=service['apply_available'] is True,
++                          release_blocker=blocker)
++        except (OSError, ValueError, KeyError, TypeError):
++            pass
++        return result
++
+     def snapshot(self):
+         started = time.monotonic()
+         try:
+diff --git a/frontend/auth/web_hmi/templates/index.html b/frontend/auth/web_hmi/templates/index.html
+index 903d9ba..d87ef6c 100644
+--- a/frontend/auth/web_hmi/templates/index.html
++++ b/frontend/auth/web_hmi/templates/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+-<meta name="csrf-token" content="{{ csrf }}"><title>UGV №1 — HMI v0.3</title><link rel="stylesheet" href="/static/style.css?v=pixhawk-actions-20261117"><script src="/static/account.js" defer></script><script src="/static/disarm.js?v=pixhawk-actions-20261117" defer></script><script src="/static/app.js?v=telemetry-no-freshness-20261116" defer></script></head>
++<meta name="csrf-token" content="{{ csrf }}"><title>UGV №1 — HMI v0.3</title><link rel="stylesheet" href="/static/style.css?v=pixhawk-actions-20261117"><script src="/static/account.js" defer></script><script src="/static/brakes.js?v=day30" defer></script><script src="/static/disarm.js?v=pixhawk-actions-20261117" defer></script><script src="/static/app.js?v=telemetry-no-freshness-20261116" defer></script></head>
+ <body data-control="{{ 'yes' if can('demo.control') else 'no' }}" data-status="{{ 'yes' if can('status.view') else 'no' }}" data-telemetry="{{ 'yes' if can('telemetry.view') else 'no' }}"><main>{% include 'account.html' %}<h1>UGV №1 <small>HMI v0.3</small></h1>
+ <aside><strong>DEMO · телеметрія Pixhawk · DISARM</strong><p>Фізичний E-STOP незалежний від Web HMI. Вебкнопка DISARM не замінює його.</p></aside>
+ <section><h2>Pixhawk 6C</h2>
+@@ -13,7 +13,20 @@
+ </div>
+ <p id="disarm-notice" role="status" aria-live="assertive">{% if not can('pixhawk.disarm') %}DISARM: немає дозволу.{% elif not disarm_enabled %}DISARM вимкнено.{% endif %}</p>
+ {% if can('pixhawk.disarm') %}<button id="disarm-recheck" type="button" hidden>Перевірено · новий запит</button>{% endif %}
+-</div></section>
++</div>
++<section id="brake-panel" aria-labelledby="brake-title">
++<h3 id="brake-title">Механічні гальма</h3>
++<p>Команда SERVO5/6 <strong id="brake-command">UNKNOWN</strong> <span id="brake-pwm"></span></p>
++<p>Сервісний режим <strong id="brake-mode">Невідомо</strong></p>
++<p id="brake-blocker" role="status"></p>
++{% if can('pixhawk.brakes') %}
++<div class="brake-actions">
++<button id="brake-apply" class="pixhawk-action" type="button" disabled>ЗАТИСНУТИ ГАЛЬМА / APPLY</button>
++<button id="brake-release" class="pixhawk-action" type="button" disabled>ВІДПУСТИТИ ГАЛЬМА / RELEASE</button>
++</div>
++<p id="brake-status" role="status" aria-live="polite"></p>
++{% endif %}
++</section></section>
+ {% if not can('demo.control') %}<p role="status">Режим перегляду. Керування DEMO недоступне.</p>{% endif %}<section><h2>Місія симулятора</h2><label for="mission">Оберіть маршрут</label><select id="mission" disabled><option value="1">№1 · A → B · уперед</option><option value="2">№2 · B → A · назад без розвороту</option></select>
+ <p>Умовний маршрут: 10 м. Напрямок корпусу незмінний: 0°.</p>
+ <p>Стан симулятора: <strong id="state">Очікування сервера</strong></p><progress id="progress" max="100" value="0" aria-label="Прогрес місії"></progress>
+diff --git a/frontend/disarm_control/gateway.py b/frontend/disarm_control/gateway.py
+index 7b390c8..73b47b2 100644
+--- a/frontend/disarm_control/gateway.py
++++ b/frontend/disarm_control/gateway.py
+@@ -10,11 +10,12 @@ import logging
+ import os
+ import re
+ import signal
++from functools import partial
+ from threading import Event
+ import time
+ 
+ from .engine import Rejected, UUID, finite
+-from .ipc import OwnerClient, OwnerServer, SocketPolicy
++from .ipc import BRAKE_OPERATIONS, OwnerClient, OwnerServer, SocketPolicy, brake_reply_valid
+ from .inhibit import InhibitLatch
+ 
+ LOG = logging.getLogger(__name__)
+@@ -80,6 +81,20 @@ class CommandGateway:
+             unknown_observation(result, 'GATEWAY_DISABLED_OR_INHIBITED')
+         return result
+ 
++    def brake_request(self, operation, actor_id, actor, request_id):
++        validate_actor(actor_id, actor, request_id)
++        result = dict(id=request_id, actor_id=actor_id, state='UNKNOWN')
++        # The Owner verifies the inhibit as a prerequisite of the isolated service cycle.
++        try:
++            reply = self.backend.call(operation, {'id': actor_id, 'username': actor}, request_id)
++        except (OSError, ValueError, RuntimeError):
++            return result
++        if type(reply) is dict and reply.get('ok') is True:
++            command = reply.get('command')
++            if brake_reply_valid(command, actor_id, request_id):
++                return command
++        return result
++
+     def _forward(self, operation, actor_id, actor, request_id):
+         try:
+             started = self.clock()
+@@ -159,6 +174,7 @@ def main(argv=None):
+         policy=SocketPolicy(args.owner_uid, args.backend_gid, 0o710, 0o660), timeout=.5)
+     gateway = CommandGateway(backend, enabled=args.enable_disarm, inhibit_file=args.inhibit_file)
+     server = OwnerServer(gateway, args.socket, allowed_uid=args.frontend_uid,
++        brake_operations={op: partial(gateway.brake_request, op) for op in BRAKE_OPERATIONS},
+         policy=SocketPolicy(os.getuid(), args.ingress_gid, 0o710, 0o660))
+     stop = Event()
+     for number in (signal.SIGTERM, signal.SIGINT):
+diff --git a/frontend/disarm_control/ipc.py b/frontend/disarm_control/ipc.py
+index a20a660..df79e76 100644
+--- a/frontend/disarm_control/ipc.py
++++ b/frontend/disarm_control/ipc.py
+@@ -98,9 +98,27 @@ def peer_uid(stream):
+         socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i')))[1]
+ 
+ 
++BRAKE_OPERATIONS = ('BRAKE_APPLY', 'BRAKE_RELEASE')
++
++BRAKE_STATES = ('REQUESTED', 'BLOCKED', 'UNKNOWN')
++
++
++def brake_reply_valid(reply, actor_id, request_id):
++    return (type(reply) is dict and {'id', 'actor_id', 'state'} <= reply.keys() <= {'id', 'actor_id', 'state', 'reason'} and
++            reply['id'] == request_id and type(reply['actor_id']) is int and
++            reply['actor_id'] == actor_id and reply['state'] in BRAKE_STATES and
++            ('reason' not in reply or
++             (reply['state'] != 'REQUESTED' and type(reply['reason']) is str and
++              0 < len(reply['reason']) <= 96 and reply['reason'].isascii() and
++              reply['reason'].replace('_', '').isalnum() and reply['reason'].isupper())))
++
++
+ class OwnerServer:
+     """Explicit start only, one bounded request at a time, no unlink-on-start."""
+-    def __init__(self, engine, path, *, allowed_uid=None, policy=None):
++    def __init__(self, engine, path, *, allowed_uid=None, policy=None, brake_operations=None):
++        self.brake_operations = brake_operations or {}
++        if set(self.brake_operations) - set(BRAKE_OPERATIONS):
++            raise ValueError('Invalid brake operations')
+         self.engine, self.path = engine, Path(path)
+         self.allowed_uid = os.getuid() if allowed_uid is None else allowed_uid
+         if type(self.allowed_uid) is not int or self.allowed_uid < 0:
+@@ -131,6 +149,8 @@ class OwnerServer:
+                         value = owner.engine.request(body['actor_id'], body['actor'], body['request_id'])
+                     elif body['op'] == 'STATUS':
+                         value = owner.engine.status(body['actor_id'], body['request_id'])
++                    elif type(body['op']) is str and body['op'] in owner.brake_operations:
++                        value = owner.brake_operations[body['op']](body['actor_id'], body['actor'], body['request_id'])
+                     else:
+                         raise Rejected('UNKNOWN_OPERATION')
+                     response = {'ok': True, 'command': value}
+diff --git a/owner/production_stop/owner_bridge.py b/owner/production_stop/owner_bridge.py
+index ee247e9..6822d6a 100644
+--- a/owner/production_stop/owner_bridge.py
++++ b/owner/production_stop/owner_bridge.py
+@@ -138,6 +138,7 @@ class OwnerProductionStop:
+             blocker = self.brake.reset_blocker(now)
+             if blocker:
+                 reasons.append(blocker)
++        result['web_brake'] = self._web_brake_status(now)
+         if self.storage_fault:reasons.append('RESET_STORAGE_FAULT')
+         result['blocking_reasons'] = reasons
+         result['reset_available'] = state.stop_latch and not reasons
+@@ -196,6 +197,17 @@ class OwnerProductionStop:
+         self._record_state(self.core.snapshot(), event,
+                            {'request_id': request_id, 'reason': reason})
+ 
++    def _web_brake_status(self, now):
++        brake = self.brake
++        if brake is None:
++            mode, blocker = 'UNAVAILABLE', 'BRAKE_CONTROL_UNAVAILABLE'
++        elif not brake.isolated_service:
++            mode, blocker = 'INACTIVE', 'BRAKE_SERVICE_REQUIRED'
++        else:
++            mode = 'WEB_CH8' if brake.web_confirm else 'CH8'
++            blocker = brake.fault_reason or brake.web_release_blocker(now)
++        return dict(mode=mode, release_blocker=blocker, apply_available=brake is not None)
++
+     def web_brake(self, operation, actor_id, actor, request_id):
+         if (type(actor_id) is not int or actor_id <= 0 or type(actor) is not str or
+                 not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', actor) or

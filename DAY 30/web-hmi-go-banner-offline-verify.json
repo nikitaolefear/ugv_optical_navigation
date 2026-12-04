@@ -1,0 +1,17 @@
+{
+  "package": "web-hmi-go-banner",
+  "offline_unittest": "PASS",
+  "unittest_count": 11,
+  "node_check_brakes_js": "PASS",
+  "chromium_browser_states": "GO_BANNER_PASS",
+  "chromium_summary": "6/6",
+  "live_install": "PENDING_OPERATOR_APPROVAL",
+  "physical_release": false,
+  "arm": false,
+  "traction": false,
+  "lease_s": 0.35,
+  "release_window_s": 15,
+  "phase_file": "/run/ugv-day30-brake-test.json",
+  "go_blocker": "BRAKE_TEST_GO_CLOSED",
+  "apply_independent_of_go": true
+}

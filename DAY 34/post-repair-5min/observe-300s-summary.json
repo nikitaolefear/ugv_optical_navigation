@@ -1,0 +1,57 @@
+{
+  "samples": 204,
+  "ok": 204,
+  "event_counts": {},
+  "first": {
+    "utc": "2026-12-03T15:09:30.454Z",
+    "ok": true,
+    "owner_pid": 956,
+    "fc_time_boot_ms": 8540659,
+    "heartbeat_age_s": 0.3388905129995692,
+    "pixhawk_mode": 0,
+    "pixhawk_disarmed": true,
+    "tty_acm": "/dev/ttyACM0|/dev/ttyACM1|",
+    "stop_latch": true,
+    "movement_allowed": false,
+    "brake_release": "HOLD",
+    "tx_enabled": false,
+    "sent": 0,
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "servo_state": "FRESH",
+    "inhibit": "444 root:root",
+    "pi_boot_id": "fdfc3397-3b85-4891-9666-3d5422eecc4f",
+    "error": null
+  },
+  "last": {
+    "utc": "2026-12-03T15:14:29.955Z",
+    "ok": true,
+    "owner_pid": 956,
+    "fc_time_boot_ms": 8839660,
+    "heartbeat_age_s": 0.8128480690011202,
+    "pixhawk_mode": 0,
+    "pixhawk_disarmed": true,
+    "tty_acm": "/dev/ttyACM0|/dev/ttyACM1|",
+    "stop_latch": true,
+    "movement_allowed": false,
+    "brake_release": "HOLD",
+    "tx_enabled": false,
+    "sent": 0,
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "servo_state": "FRESH",
+    "inhibit": "444 root:root",
+    "pi_boot_id": "fdfc3397-3b85-4891-9666-3d5422eecc4f",
+    "error": null
+  },
+  "hb_min_max": [
+    0.006166043000121135,
+    1.000479553000332
+  ],
+  "fc_start_end": [
+    8540659,
+    8839660
+  ],
+  "fc_decreases": 0,
+  "duration_wall_s": 299.501
+}

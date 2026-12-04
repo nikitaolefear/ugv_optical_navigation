@@ -1,0 +1,11 @@
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -782,6 +782,8 @@
+                     and status['disarmed'] and status['inhibit'] and status['stop_latch']
+                     and (not status['tx_enabled'] or auto_bench_tick_ok) and not diagnostics.fault
+                     and not production.storage_fault and not bench.disarm_pending())
++                if sent_at is not None:
++                    heartbeat_sent_at = sent_at
+         reader.bench_tick = owner_tick
+         stop_operations = {'STOP_STATUS': production.status}
+         if not args.brake_hold_only:

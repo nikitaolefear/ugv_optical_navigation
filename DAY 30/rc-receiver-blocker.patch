@@ -1,0 +1,24 @@
+diff --git a/production_stop/brake_link.py b/production_stop/brake_link.py
+index b3544be..ebaf11b 100644
+--- a/production_stop/brake_link.py
++++ b/production_stop/brake_link.py
+@@ -36,10 +36,15 @@ class BrakeLink:
+         rc = self.rc_snapshot()
+         health = self.rc_health()
+         receiver = 1 << 16  # MAV_SYS_STATUS_SENSOR_RC_RECEIVER
+-        if (not rc or not finite(rc.get('at')) or not 0 <= now - rc['at'] < .5 or
+-                not health or not finite(health.get('at')) or not 0 <= now - health['at'] < 1.5 or
+-                not all(health[field] & receiver for field in ('present', 'enabled', 'health'))):
+-            return None, 'BRAKE_RC_LINK_UNAVAILABLE'
++        if not rc or not finite(rc.get('at')) or not 0 <= now - rc['at'] < .5:
++            return None, 'BRAKE_RC_SNAPSHOT_UNAVAILABLE'
++        if not health or not finite(health.get('at')) or not 0 <= now - health['at'] < 1.5:
++            return None, 'BRAKE_RC_SYS_STATUS_UNAVAILABLE'
++        missing = [field for field in ('present', 'enabled', 'health')
++                   if not (health.get(field, 0) & receiver)]
++        if missing:
++            # Same gate as before; name the SYS_STATUS RC_RECEIVER bit(s) that fail.
++            return None, 'BRAKE_RC_RECEIVER_' + '_'.join(f.upper() for f in missing)
+         params = self.parameters()
+ 
+         def value(name):

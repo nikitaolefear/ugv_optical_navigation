@@ -1,0 +1,32 @@
+{
+  "when_utc": "2026-11-30T16:42:00Z",
+  "commit": "e4b6b28",
+  "backup": "/var/lib/ugv-day30-4e59f5a/web-hmi-timing-1827-backup-20261130T163855Z",
+  "installed": {
+    "bench_brake_link": "1b84d71e4766c57aa8ca95534930199001e7db1674ff0ab5f199ebe8047600af",
+    "owner_bridge": "ca6fd5701848db2475879db881165f2d23a95001d4532d30ba9220b720058d87",
+    "brakes_js": "362c3b6be939d6a3c6f5091fa6c9d65b1ec21edb8c39ee4a9e81e3439dfa3697",
+    "telemetry_bridge": "1b448256a41615aa6d21fb256f3bd8a06073fdbab53db0b693eee8ba2ff0053e",
+    "recorder": "185932847b11e7960675033de356a1139ca1746ab2b9e3520b1012f7d50ea295"
+  },
+  "hold": "OK",
+  "ready_probe": "PASS",
+  "setup_remaining_at_ready_s": 29.978,
+  "min_setup_remain_required_s": 20.0,
+  "https_login": 200,
+  "https_brakes_status_unauth": 401,
+  "js_served_hash_match": true,
+  "js_cache_bust": "day30-hmi-timing-1827",
+  "csrf_apply_without_token": 403,
+  "hold_disabled_reasons": {
+    "RELEASE": "BRAKE_SERVICE_REQUIRED",
+    "APPLY": null
+  },
+  "safety_independent_of_browser": true,
+  "apply_not_gated_by_release": true,
+  "physical_release": false,
+  "physical_test_scheduled": false,
+  "tablet_confirm_pending": true,
+  "lease_s": 0.35,
+  "web_release_s": 15.0
+}

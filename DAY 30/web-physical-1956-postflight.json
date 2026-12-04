@@ -1,0 +1,41 @@
+{
+  "unix": 1796061389.3107846,
+  "inhibit": true,
+  "servo5": 999,
+  "servo6": 999,
+  "servo_state": "FRESH",
+  "brake_command": "APPLY",
+  "stop_latch": true,
+  "movement_allowed": false,
+  "brake_release": "HOLD",
+  "brake_fault": null,
+  "web_brake": {
+    "apply_available": true,
+    "apply_blocker": null,
+    "go_remaining_s": null,
+    "mode": "INACTIVE",
+    "record_remaining_s": null,
+    "release_blocker": "BRAKE_SERVICE_REQUIRED",
+    "release_remaining_s": null,
+    "setup_remaining_s": null,
+    "test_id": null,
+    "test_phase": null,
+    "test_reason": null
+  },
+  "armed": {
+    "state": "FRESH",
+    "value": "DISARMED"
+  },
+  "flight_mode": {
+    "state": "FRESH",
+    "value": {
+      "autopilot": 3,
+      "base_mode": 1,
+      "custom_mode": 4,
+      "vehicle_type": 10
+    }
+  },
+  "connection": "CONNECTED",
+  "status_file": "PWM_PASS — 999→2000→999; 10s; source=WEB_APPLY\n",
+  "brake_test_phase": null
+}
