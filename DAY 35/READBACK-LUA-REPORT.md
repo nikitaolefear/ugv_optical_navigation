@@ -1,12 +1,12 @@
 # ЗВІТ CURSOR | DAY 35 — OPERATOR-ASSISTED READBACK
 
-**When:** 2026-12-04T09:56:09Z stop → 09:56:56Z exclusive readback → 09:57:11Z start attempt  
+**When:** 2026-12-04T09:56:09Z stop → 09:56:56Z exclusive readback → 09:57:11Z start fail → restore-only 10:00:28Z  
 **Baseline prior:** `4edf29a670551510fdafcbbf890810e13b351cd3`  
 **Accepted Stage B (not installed):** `58236aa3f0f9617b8a7638d08e29a661df0b56cf`
 
-## RESULT: FAIL (Owner restore ABORT)
+## RESULT: PASS (readback + restore-only)
 
-Exclusive Readback/Lua **succeeded**. Staff Owner **did not** return to active after operator `systemctl start` — stale Unix socket. Testing stopped. Keep physical C/D isolation, fixation, APPLY brakes, STOP ready.
+Exclusive Readback/Lua **PASS**. First `systemctl start` failed on stale `backend.sock` (interim ABORT). Operator cleared socket and restarted. Restore-only recheck **PASS**. `check_hold_only` executed: `ready=false` solely because flight mode is MANUAL (not HOLD); all other checks **true**. No second param/Lua readback. 35-min HOLD not started.
 
 ## Operator admission / physical safety
 
@@ -19,8 +19,8 @@ Exclusive Readback/Lua **succeeded**. Staff Owner **did not** return to active a
 |---|---|
 | Owner stop | **OK** — `inactive`, MainPID=0 @ ~09:56:09Z |
 | Exclusive serial | **OK** — if02 owners=`[]` before/after readback |
-| Window duration | **~47 s** stop→readback done (well under 5 min); start @ 09:57:11Z |
-| Tools | pymavlink/`mavftp` on `/dev/ttyACM1` (same stack as `web-direct-lua-install.py` read path); temp `/tmp` script removed |
+| Window duration | **~47 s** stop→readback done (under 5 min) |
+| Tools | pymavlink/`mavftp` on `/dev/ttyACM1`; temp `/tmp` artifacts removed |
 
 ## Fresh exclusive parameters (not Owner cache)
 
@@ -32,8 +32,6 @@ Exclusive Readback/Lua **succeeded**. Staff Owner **did not** return to active a
 | `MODE_CH` | **6.0** | document | documented |
 | `FS_ACTION` | **0.0** | document | documented |
 
-Heartbeat during window: Rover DISARMED, `custom_mode=0` (MANUAL).
-
 ## Lua
 
 | Item | Value |
@@ -41,52 +39,40 @@ Heartbeat during window: Rover DISARMED, `custom_mode=0` (MANUAL).
 | Path | `/APM/scripts/ugv_brake.lua` |
 | Bytes | 11126 |
 | SHA256 | `b28b96418fbd8fd42ea688d2047123a1053da149b60b5f7e11144cb60c2787bf` |
-| HOLD-only ref match | **YES** (`DAY 30` / Stage B *reference*) |
-| Stage B *candidate* match | **NO** (`e94c97c5…` not installed — correct for this gate) |
-| Lua compliance | **PASS** vs current HOLD-only profile |
-| Parameter compliance | **PASS** APPLY_ONLY=1 / SERVICE=0 |
+| HOLD-only ref match | **YES** |
+| Stage B candidate match | **NO** (expected — Stage B not installed) |
+| Lua / parameter compliance | **PASS** |
 
 ## Detected discrepancies
 
-1. **Blocking restore:** `ugv-hmi.service` start → `OSError: [Errno 98] Address already in use` on `/run/ugv-pixhawk-control/backend.sock` (stale socket left after stop; still present, owned by ugvs2, no listener).  
-2. After failed start: `ActiveState=failed`, MainPID=0, serial owners=[], API :8084 refused.  
-3. `check_hold_only` **not run** — Owner not active.
+1. Interim: first start hit stale `/run/ugv-pixhawk-control/backend.sock` (`Address already in use`) — cleared by operator.  
+2. Flight mode remains **MANUAL** (`pixhawk_mode=0`); `check_hold_only.hold_disarmed` false until separate HOLD admission.
 
-## Owner restore
+## Owner restore (first attempt — historical)
+
+Failed @ 09:57:11Z — see journal `Address already in use`. PID 959 → 0.
+
+## Restore-only recheck (2026-12-04T10:00:28Z)
 
 | Check | Value |
 |---|---|
-| Owner restored | **NO** (`failed`) |
-| Owner PID before/after | **959 → 0** |
-| Sole serial ownership | N/A (no Owner); if02 owners=`[]` |
-| Heartbeat | **unavailable** (API down) |
-| MANUAL/DISARMED | last exclusive HB: MANUAL/DISARMED; post-start unverified via Owner |
-| Brake PWM | unverified post-start (API down) |
-| STOP/Inhibit | inhibit still `444 root:root`; STOP latch via Owner unverified |
-| Movement allowed | unverified |
-| ExternalNav TX | unverified |
-| USB faults | none observed in window |
-| FC reboot | none observed in window |
-| check_hold_only | **NOT RUN** |
-
-## Operator recovery (do not skip physical isolation)
-
-```bash
-ls -l /run/ugv-pixhawk-control/backend.sock
-rm -f /run/ugv-pixhawk-control/backend.sock
-sudo systemctl start ugv-hmi.service
-systemctl show ugv-hmi.service -p ActiveState,MainPID --no-pager
-```
-
-Then reply **OWNER START CONFIRMED** for a restore-only recheck (separate from new stages).
-
-## Ready for 35-min HOLD
-
-**NO** — Owner not restored; HOLD gate closed.
+| Owner restored | **YES** — active, PID **33490**, Result=success, NRestarts=0 |
+| Sole serial ownership | **YES** — if02 owners=[33490] |
+| Heartbeat | **FRESH** (~0.77 s) |
+| MANUAL/DISARMED | **YES** |
+| Brake PWM | **999/999** FRESH APPLY; `brake_release=HOLD` |
+| STOP/Inhibit | STOP latched; reset_available=false; inhibit 444 root:root |
+| Movement allowed | **false** |
+| ExternalNav TX | **OFF**, sent=0 |
+| USB faults | **0** |
+| FC reboot | **0** |
+| check_hold_only | `--operator-apply-only-readback 1` (prior exclusive APPLY_ONLY=1) |
+| check_hold_only ready | **false** (`hold_disarmed` only) |
+| other checks | all **true** (incl. `fc_apply_only`, fixed boot HOLD-only profile) |
+| Ready for 35-min HOLD | **NO** (needs separate HOLD admission) |
 
 ## GitHub
 
-- GitHub push: DONE
-- Remote commit SHA: 7052b653834dcede0a1f56a6a4c080c0894e962d  
+- Push / SHA: filled after publish  
 
 КІНЕЦЬ ЗВІТУ CURSOR
