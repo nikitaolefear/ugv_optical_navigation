@@ -1,16 +1,16 @@
 # ЗВІТ CURSOR | DAY 35 FINAL — 04.12.2026
 
 - Original main SHA: `69e4eec71db3a28427c5c1b738226d2e14569c47`
-- Final main SHA: `b71d9d26f08c4bb5940dc6a3b190ac6954947839` (DAY 35 closeout tip; SHA-stamp commit may follow for this file)
+- Final main SHA: `649f46abebff7bb5b3b8c2f37c72212a66fbc50c` (authoritative tip is `origin/main` after this verification commit lands)
 - Main integration: **PASS**
-- Origin/main verification: `PASS — local main == origin/main at closeout tip b71d9d26f08c4bb5940dc6a3b190ac6954947839`
+- Origin/main verification: **PASS** at backup push (`649f46abebff7bb5b3b8c2f37c72212a66fbc50c`); re-confirm with `git rev-parse origin/main`
 - Accepted Stage B SHA: `98d8643150f17bb1a747a0b94ae258f7cfe5bab9` (pin `58236aa3f0f9617b8a7638d08e29a661df0b56cf`; main tip is NOT a new acceptance)
 - Accepted payload integrity: **PASS** (package-member blobs matched zip; brakes.js/ipc/bundle/SUMS OK)
 - Final installation source package: `DAY 35/stage-b-final-package/ugv-stage-b-final-source-9f84da1.zip` (147639 bytes)
 - Package SHA256 verification: **PASS** `cfa7b0c66730c1fbbea82bf9af1a8268a2ca721e209df56ddfa7243ed876afaf`
 - Backup branch: `backup/ugv-day35-20261204-cursor` (also pre-integration `backup/ugv-day35-pre-main-integration` @ `69e4eec…`)
-- Backup commit SHA: `b71d9d26f08c4bb5940dc6a3b190ac6954947839`
-- Remote backup verified: `PENDING_BACKUP_PUSH`
+- Backup commit SHA: `649f46abebff7bb5b3b8c2f37c72212a66fbc50c`
+- Remote backup verified: **PASS** — `origin/backup/ugv-day35-20261204-cursor` == `649f46abebff7bb5b3b8c2f37c72212a66fbc50c`
 - Feature/fix branches preserved: **YES** (`feature/ugv-day34-autonomous-prep`, `fix/ugv-day35-stage-b-stale-socket`, `feature/ugv-day35-optical-acceptance`)
 - Windows private backup: **PASS** `C:\Users\user\Documents\UGV-Day35-secure-20261204\` (INVENTORY.txt updated)
 - Saved files: hold-35min recorder/summary/events/journals; optical-standalone pose/plots; absolute accuracy pose; route_visibility.json; scripts
