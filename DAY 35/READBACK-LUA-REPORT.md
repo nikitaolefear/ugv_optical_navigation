@@ -73,6 +73,7 @@ Failed @ 09:57:11Z — see journal `Address already in use`. PID 959 → 0.
 
 ## GitHub
 
-- Push / SHA: filled after publish  
+- GitHub push: DONE
+- Remote commit SHA: 448ee4dc78958bc044b38c6db38e04fab719cb5d  
 
 КІНЕЦЬ ЗВІТУ CURSOR
