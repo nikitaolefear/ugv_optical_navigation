@@ -1,0 +1,33 @@
+--- a/owner/web_hmi/pixhawk_telemetry.py
++++ b/owner/web_hmi/pixhawk_telemetry.py
+@@ -184,6 +184,29 @@
+         self.heartbeat_safety_serial = 0
+-
++        from .fc_boot_guard import BootGuard
++        self._fc_boot_guard = BootGuard(reorder_slack_ms=0)
++
++    def _observe_fc_uptime(self, msg):
++        source = (msg.get_srcSystem(), msg.get_srcComponent())
++        with self.lock:
++            if self.source != source:
++                return
++            observed = self._fc_boot_guard.observe(
++                msg.time_boot_ms, sysid=source[0], compid=source[1],
++                expected_sysid=self.source[0])
++            # A rollover cannot prove that the control epoch survived.
++            if not observed['reboot'] and observed['reason'] != 'uint32_wrap':
++                return
++            self.heartbeat_safety_serial += 1
++            self.messages.clear()
++            self.received_unix_s.clear()
++            self.esc_messages.clear()
++            if self.owner_lost is not None:
++                self.owner_lost()
++
+     def ingest(self, msg):
+         kind = msg.get_type()
++        if kind == 'RC_CHANNELS':
++            # Advance the safety epoch before Diagnostics observes this packet.
++            self._observe_fc_uptime(msg)
+         if self.command_observer is not None:
+             self.command_observer(msg)
