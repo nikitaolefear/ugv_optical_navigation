@@ -86,6 +86,7 @@ Then reply **OWNER START CONFIRMED** for a restore-only recheck (separate from n
 
 ## GitHub
 
-- Push / SHA: filled after publish  
+- GitHub push: DONE
+- Remote commit SHA: 7052b653834dcede0a1f56a6a4c080c0894e962d  
 
 КІНЕЦЬ ЗВІТУ CURSOR
