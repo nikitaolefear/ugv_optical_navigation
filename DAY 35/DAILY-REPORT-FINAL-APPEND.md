@@ -27,8 +27,8 @@ Coordinates **X / Y / YAW** are for **internal navigation and diagnostics** only
 ### Main integration
 - Sources merged: `feature/ugv-day34-autonomous-prep`, `fix/ugv-day35-stage-b-stale-socket`, `feature/ugv-day35-optical-acceptance`.
 - Pre-integration backup: `backup/ugv-day35-pre-main-integration` @ `69e4eec71db3a28427c5c1b738226d2e14569c47`.
-- Final backup: `backup/ugv-day35-20261204-cursor` @ `FINAL_MAIN_SHA_PLACEHOLDER`.
-- **Final main SHA:** `FINAL_MAIN_SHA_PLACEHOLDER`.
+- Final backup: `backup/ugv-day35-20261204-cursor` @ `b71d9d26f08c4bb5940dc6a3b190ac6954947839`.
+- **Final main SHA:** `b71d9d26f08c4bb5940dc6a3b190ac6954947839`.
 - Accepted Stage B SHA (unchanged designation): `98d8643150f17bb1a747a0b94ae258f7cfe5bab9`.
 - Final package: `ugv-stage-b-final-source-9f84da1.zip` (147639 B), SHA256 `cfa7b0c66730c1fbbea82bf9af1a8268a2ca721e209df56ddfa7243ed876afaf` — verified.
 - Main tip is **not** a new accepted Stage B SHA.
