@@ -63,6 +63,7 @@ Safety criteria violated during the continuous window (USB reconnect / FC reboot
 
 ## GitHub
 
-- Push / SHA: filled after publish  
+- GitHub push: DONE
+- Remote commit SHA: df7e4cd3368a35b4b417a4ce22c7aecc811f44af  
 
 КІНЕЦЬ ЗВІТУ CURSOR
