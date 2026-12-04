@@ -37,6 +37,8 @@ def verify(package):
         'acceptance/hmi_web_manual.py': payload.parent / 'hmi_web_manual.py',
         'candidate/frontend/auth/web_hmi/static/brakes.js': payload / 'frontend/brakes.js',
         'candidate/owner/owner/web_hmi/fc_boot_guard.py': bundle.FC_REBOOT / 'fc_boot_guard.py',
+        'candidate/owner/disarm_control/ipc.py': bundle.STALE_SOCKET / 'ipc.py',
+        'original/owner/disarm_control/ipc.py': bundle.STALE_SOCKET / 'ipc.baseline.py',
         'candidate/pixhawk/ugv_brake.lua': payload / 'pixhawk/ugv_brake.lua',
         'candidate/pixhawk/modules/web_manual_command.lua': payload / 'pixhawk/web_manual_command.lua',
         'candidate/pixhawk/modules/rc_arbiter.lua': bundle.DAY / 'rc_arbiter.lua',
