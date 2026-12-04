@@ -39,7 +39,7 @@
 **Ready for Readback/Lua:** YES (requires **separate** operator admission; not started here)
 
 **GitHub push:** PENDING — awaiting operator trust/permission for `nikitaolefear/ugv_optical_navigation`  
-**Commit SHA:** _(filled after local commit)_
+**Commit SHA (local):** d1e3face9fa4a241ad06132014577dfb2fa8413b
 
 ## Constraints honored
 
