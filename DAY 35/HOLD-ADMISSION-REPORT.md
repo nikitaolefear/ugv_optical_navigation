@@ -91,6 +91,7 @@ Approved historical path (“one staff `SET_MODE` HOLD via `hold_sender`”) con
 
 ## GitHub
 
-- Push / SHA: filled after publish  
+- GitHub push: DONE
+- Remote commit SHA: 79aa37d744e831e963ab4f1b7cbe4ac0360c3405  
 
 КІНЕЦЬ ЗВІТУ CURSOR
