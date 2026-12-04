@@ -58,6 +58,7 @@ Ready for 35-min HOLD: **YES** (separate operator admission still required to st
 
 ## GitHub
 
-- Push / SHA: filled after publish  
+- GitHub push: DONE
+- Remote commit SHA: 68c8a10df1c0370412aa8431828fa6cbf3d458f4  
 
 КІНЕЦЬ ЗВІТУ CURSOR
