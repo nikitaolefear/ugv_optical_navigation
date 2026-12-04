@@ -65,18 +65,90 @@ local function init_gate()
     mavlink:register_rx_msgid(252)
 end
 
+-- WEB MANUAL receives only the Owner's dedicated wire. Legacy profiles retain
+-- their original state machine and the diagnostic window.
+local function web_manual_update(link)
+    local function apply_outputs(apply, left, right)
+        SRV_Channels:set_output_pwm(94, apply and la or left)
+        SRV_Channels:set_output_pwm(95, apply and ra or right)
+    end
+    apply_outputs(true)
+    local ready, arbiter, command = pcall(function()
+        return require("rc_arbiter").new(), require("web_manual_command")
+    end)
+    local step = configured("STEP")
+    assert(link <= 31 and step > 0 and step <= 1000, "Invalid WEB MANUAL link or ramp")
+    assert(configured("CH_APPLY") == 999 and configured("CH_RELEASE") == 2000
+           and la == 999 and ra == 999 and lr == 2000 and rr == 2000,
+           "Invalid WEB MANUAL endpoints")
+    local last_hold, last_permit
+    local left, right = la, ra
+    local function fresh(now, previous)
+        if not previous then return false end
+        local age = (now - previous):toint()
+        return age >= 0 and age < lease
+    end
+    local function update()
+        if not ready or param:get("UGVB_SERVICE") ~= 3
+           or param:get("UGVB_APPLY_ONLY") ~= 0 or arming:is_armed()
+           or vehicle:get_mode() ~= 4 then
+            ready = false
+            apply_outputs(true)
+            return update, period
+        end
+        local now = millis()
+        if not fresh(now, last_permit) then
+            last_permit = nil
+            arbiter:hold()
+        end
+        if not fresh(now, last_hold) then last_hold = nil end
+        local hold, reset, keep
+        for _ = 1, 4 do
+            local bytes, channel, received = mavlink:receive_chan()
+            if not bytes then break end
+            if channel == link and fresh(now, received) then
+                local state = gate_packet(bytes, "UGVWEBMAN1")
+                if state == HOLD then hold = received
+                elseif state == RESET_RELEASE then reset = received
+                elseif state == KEEP then keep = received end
+            end
+        end
+
+        local apply = true
+        if hold then
+            -- HOLD/APPLY wins over every RELEASE/KEEP in this tick.
+            arbiter:hold()
+            last_hold, last_permit = hold, nil
+        elseif reset and not last_permit and fresh(reset, last_hold) then
+            arbiter:update(command({stop = false, fresh = true, brake = "APPLY", reset = true}))
+            apply = arbiter:update(command({stop = false, fresh = true, brake = "RELEASE"})).apply
+            last_hold, last_permit = nil, not apply and reset or nil
+        elseif last_permit then
+            if keep then last_permit = keep end
+            apply = arbiter:update(command({stop = false, fresh = true, brake = "RELEASE"})).apply
+            if apply then last_permit = nil end
+        end
+        left = apply and la or math.min(left + step, lr)
+        right = apply and ra or math.min(right + step, rr)
+        apply_outputs(apply, left, right)
+        return update, period
+    end
+    if ready then
+        arbiter:update(command({stop = true}))
+        init_gate()
+    end
+    return update()
+end
+
 local function functional_update(link, report_hold, fallback, profile)
     local ch_apply, ch_release = configured("CH_APPLY"), configured("CH_RELEASE")
     local step = configured("STEP")
     assert(link <= 31 and step > 0 and step <= 1000, "Invalid brake link or ramp")
     assert(ch_apply >= 800 and ch_apply <= 2200 and ch_release >= 800 and ch_release <= 2200
            and math.abs(ch_apply - ch_release) >= 200, "Invalid CH8 switch points")
-    -- Profile 3 is WEB manual service: Owner wire authority, no 15 s diagnostic window.
-    -- CH8 is not read. Profile 2 keeps the one-shot diagnostic window.
-    local manual = profile == 3
-    local direct = profile == 2 or manual
+    local direct = profile == 2
     local service = profile == 1 or direct
-    local wire_name = manual and "UGVWEBMAN1" or direct and "UGVWEBBR01" or service and "UGVBENCH01" or "UGVBRAKE03"
+    local wire_name = direct and "UGVWEBBR01" or service and "UGVBENCH01" or "UGVBRAKE03"
     local trim, deadzone
     if service then
         trim, deadzone = param:get("RC3_TRIM"), param:get("RC3_DZ")
@@ -110,7 +182,7 @@ local function functional_update(link, report_hold, fallback, profile)
         end
         local now = millis()
         if last_permit and ((now - last_permit):toint() >= lease
-                or ((not manual) and web_started and (now - web_started):toint() >= web_window - period)) then
+                or (web_started and (now - web_started):toint() >= web_window - period)) then
             last_permit, last_apply_hold, authorized = nil, nil, false
         end
         local rc_valid = rc:has_valid_input()
@@ -150,8 +222,8 @@ local function functional_update(link, report_hold, fallback, profile)
                     authorized = hold_age ~= nil and hold_age >= 0 and hold_age < lease
                                  and (manual_apply or manual_release)
                                  and (not service or (manual_release and not hold_received))
-                                 and (manual or not direct or not web_started)
-                    if direct and not manual and authorized then web_started = received end
+                                 and (not direct or not web_started)
+                    if direct and authorized then web_started = received end
                     last_apply_hold = nil
                     last_permit = authorized and received or nil
                 elseif not fallback and state == KEEP and last_permit then
@@ -232,6 +304,7 @@ end
 local link = configured("LINK")
 local service = configured("SERVICE")
 assert(service == 0 or service == 1 or service == 2 or service == 3, "Invalid UGVB_SERVICE")
+if service == 3 then return web_manual_update(link) end
 local update = functional_update(link, nil, nil, service)
 init_gate()
 return update()

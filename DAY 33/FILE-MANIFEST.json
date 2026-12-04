@@ -1,0 +1,26 @@
+{
+  "original": {
+    "owner/owner/web_hmi/pixhawk_telemetry.py": "59c34de14bf7fcc705ee1f2e5ad37734faefe56610bf8bfb503533e380d6b6a9",
+    "owner/owner/web_hmi/fc_boot_guard.py": null,
+    "owner/owner/stop_latch_test/hold_runner.py": "554a77f44eb28eea20862460b8e9354bdc33c55573f6de9117f59b35f3f1f3b3",
+    "owner/production_stop/owner_bridge.py": "f62201088ef44847fe7afc78e53ef563538bc7993b24711f191192247504aef8",
+    "owner/production_stop/control_authority.py": null,
+    "owner/production_stop/web_manual_link.py": null,
+    "owner/disarm_control/ipc.py": "f012923ac0b892f19f331bc3dc2fb01744c0bd5eec6e9f662420cf7de1f360b9",
+    "frontend/auth/web_hmi/telemetry_bridge.py": "28f60e8a1b1aef48a36451b048f0e5c0b73d5f00a391afd1b14e447862d8d785",
+    "frontend/auth/web_hmi/static/brakes.js": "656aa2cbc5e84bb9cabb2a13031625c30757fa81b0455248be70cecacbb0da83",
+    "frontend/auth/web_hmi/templates/index.html": "d024e30a6d986e41dc0184e1be9f526a9e5f85383654e39905f3fb202c53c4d3"
+  },
+  "candidate": {
+    "owner/owner/web_hmi/pixhawk_telemetry.py": "4466012cde00d879b486e522b21045380541d75b4151067796b431fb8eec5b71",
+    "owner/owner/web_hmi/fc_boot_guard.py": "f6630fcbd5d150acd7b1a38a29ad5634b0fb7d1d2d757933b52861f1b691acf2",
+    "owner/owner/stop_latch_test/hold_runner.py": "ed9f67fdf45eee4e725edb46e11e58296882c5ebd17d09bda91f221c65f19488",
+    "owner/production_stop/owner_bridge.py": "b9135d9d6448feb079bd8179de6c3a6aa48a6953c4875cfb766de4860c6accdd",
+    "owner/production_stop/control_authority.py": "22ab653978888c99bc0286fabec801f4ff3a581bebcb92a775b8e794d03139bb",
+    "owner/production_stop/web_manual_link.py": "329f8e4d842b1906e22f4cd3a66bdc6ee89ef726a026eec81300b6029955b9b1",
+    "owner/disarm_control/ipc.py": "c119bccd32d0326679482a519476613cb51f004ea9cc588b6b24333dd7bdd7bf",
+    "frontend/auth/web_hmi/telemetry_bridge.py": "c0d42266fb63ba1684b0bf780b70da4803a4c546be5e150882e43934ccffce12",
+    "frontend/auth/web_hmi/static/brakes.js": "454ce5964ebf399c2042b38a440dab6acd7184eb7ad066cded840f476a4d9d99",
+    "frontend/auth/web_hmi/templates/index.html": "84a60aca93bdf63a9fcd10b091540717568a4ff26c349ccf49a08913390dc8da"
+  }
+}

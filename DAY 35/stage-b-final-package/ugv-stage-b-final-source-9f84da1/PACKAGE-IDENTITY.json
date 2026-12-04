@@ -1,0 +1,8 @@
+{
+  "package_kind": "stage_b_final_source",
+  "original_accepted_sha": "58236aa3f0f9617b8a7638d08e29a661df0b56cf",
+  "final_candidate_sha": "9f84da15a53db004148df1110a4a2f2b4f1400e6",
+  "socket_fix_commit": "1afe34ae118b027355d00fa1041d34d0f7722c40",
+  "staged_bundle": "NOT_INCLUDED \u2014 requires Pi live baseline for bundle.py stage",
+  "authority_sums": "DAY 33/STAGE-B-SHA256SUMS (35 entries)"
+}

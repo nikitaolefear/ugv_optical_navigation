@@ -184,7 +184,8 @@
   }
 
   function ownerAvailable(data) {
-    if (!data || data.owner_available === false) return false;
+    if (!data) return false;
+    if (typeof data.owner_available === 'boolean') return data.owner_available;
     const blocker = data.release_blocker || data.apply_blocker;
     if (!data.service_mode || data.service_mode === 'UNKNOWN' || data.service_mode === 'UNAVAILABLE'
         || OWNER_DOWN.has(blocker)) return false;
@@ -276,7 +277,7 @@
     blocker.textContent = [releaseLine, applyLine, clock].filter(Boolean).join(' ');
     const reached = serverReached;
     const ownerUp = reached && ownerAvailable(data);
-    if ((!reached || !ownerUp) && grant != null) dropGrant();
+    if (!reached || !ownerUp || data?.pixhawk_available === false || !telemetryFresh(data)) dropGrant();
     const serial = sessionSerial(data);
     if (serial != null && seenSession != null && serial !== seenSession) dropGrant();
     if (serial != null) seenSession = serial;
@@ -301,9 +302,9 @@
       : (data.heartbeat_fresh === false || data.telemetry_fresh === false || !fresh
         ? 'Heartbeat: STALE' : 'Heartbeat: FRESH');
     let fc = 'UNKNOWN';
-    const rawMode = data?.flight_mode || data?.custom_mode_name;
+    const rawMode = data?.flight_mode ?? data?.custom_mode_name;
     const modeVal = (rawMode && typeof rawMode === 'object')
-      ? (rawMode.value || rawMode.name) : rawMode;
+      ? (rawMode.value ?? rawMode.name) : rawMode;
     if (modeVal === 4 || modeVal === '4' || modeVal === 'HOLD' || modeVal === 'Mode(HOLD)') fc = 'HOLD';
     else if (modeVal === 0 || modeVal === '0' || modeVal === 'MANUAL' || modeVal === 'Mode(MANUAL)') fc = 'MANUAL';
     else if (modeVal != null && modeVal !== '' && modeVal !== 'UNKNOWN') fc = String(modeVal);
@@ -362,15 +363,15 @@
     const order = ++pollSeq;
     try {
       const reply = await hmiFetch('/api/pixhawk/brakes/status', {signal: abortSignal(1800)});
-      if (order !== pollSeq) return;
-      lastHttp = String(reply.status);
-      serverReached = true;
       let body = null;
       try {
         body = await reply.json();
       } catch (_) {
         body = null;
       }
+      if (order !== pollSeq) return;
+      lastHttp = String(reply.status);
+      serverReached = true;
       if (!reply.ok || !body || typeof body !== 'object') {
         lastErr = reply.ok ? 'empty' : `status ${reply.status}`;
         paintDiag();
@@ -391,23 +392,30 @@
       dropGrant();
       render(null);
     } finally {
-      if (order === pollSeq) window.setTimeout(refresh, 500);
+      if (order === pollSeq) window.setTimeout(() => {
+        if (order === pollSeq) void refresh();
+      }, 500);
+    }
+  }
+
+  async function renewLease(requestId) {
+    try {
+      const reply = await hmiFetch('/api/pixhawk/brakes/keep', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({request_id: requestId}), signal: abortSignal(250)
+      });
+      return reply.status === 202;
+    } catch (_) {
+      return false;
     }
   }
 
   async function keep(expected) {
     if (grant !== expected || document.hidden) return;
-    try {
-      const reply = await hmiFetch('/api/pixhawk/brakes/keep', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({request_id: expected}), signal: abortSignal(250)
-      });
-      if (reply.status !== 202) throw new Error('Grant expired');
-    } catch (_) {
-      if (grant === expected) grant = null;
-      return;
-    }
-    if (grant === expected) window.setTimeout(() => keep(expected), 85);
+    const renewed = await renewLease(expected);
+    if (grant !== expected) return;
+    if (renewed) window.setTimeout(() => keep(expected), 85);
+    else dropGrant();
   }
 
   function dropGrant() {
@@ -420,6 +428,7 @@
   // Close, screen lock and tab discard. A later pageshow or online event must not RELEASE.
   window.addEventListener('pagehide', dropGrant);
   window.addEventListener('offline', () => {
+    pollSeq += 1;
     dropGrant();
     serverReached = false;
     lastHttp = 'ERR';
@@ -431,7 +440,7 @@
     // Reload and return from the lock screen only resume the status poll.
   });
   window.addEventListener('online', () => {
-    // Wi-Fi return does not send RELEASE. The next poll stays APPLY until a new tap.
+    void refresh();
   });
 
   async function send(action) {
@@ -457,9 +466,12 @@
             ? 'Запит прийнято. Дозвіл тримається, поки сторінка видима. APPLY затискає одразу. Перевірте обидва механізми.'
             : 'Запит прийнято. До 15 с для WEB APPLY. Перевірте обидва механізми.';
           // KEEP only after this explicit 202. Reload and a restored link do not send RELEASE.
-          if (!document.hidden) {
+          const renewed = !document.hidden && await renewLease(body.request_id);
+          if (order !== sequence || epoch !== grantEpoch || !renewed || document.hidden) {
+            message = 'Застаріла відповідь попередньої сесії відхилена.';
+          } else {
             grant = body.request_id;
-            void keep(grant);
+            window.setTimeout(() => keep(body.request_id), 85);
           }
         } else {
           message = action === 'release' ? 'Запит прийнято. Переведіть CH8 униз протягом 3 с.'

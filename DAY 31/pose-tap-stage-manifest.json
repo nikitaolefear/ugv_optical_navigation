@@ -1,0 +1,11 @@
+{
+  "payload": "/var/lib/ugv-day30-4e59f5a/payload",
+  "original": {
+    "owner/stop_latch_test/externalnav.py": "1b83eb6e0efda2306dcebede5a8c1499b4ca5b8554646ac27aa9668f0e559392",
+    "optical/owner_optical_worker.py": "5fa85822f4a0d51874bef7dc6ca26988dfb8ce7e25d7b135570d8d5a2793c1d9"
+  },
+  "candidate": {
+    "owner/stop_latch_test/externalnav.py": "7c459108c0e8810b2324d4a9a690b54ffe1423705585d5492fe7f42e97459c94",
+    "optical/owner_optical_worker.py": "aa586318a38518ed1ac5e75744a69d35676afdfa2ae1909524cb9d9066ab53da"
+  }
+}

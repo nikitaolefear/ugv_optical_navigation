@@ -1,5 +1,6 @@
 """Offline DAY 31 checks. No Pixhawk, GPIO, ARM, or traction."""
 import importlib.util
+import os
 import sys
 import types
 import unittest
@@ -14,7 +15,7 @@ PAYLOAD = REPO / 'DAY 31' / 'patches' / 'web-manual-service' / 'payload'
 SRC = DAY30 / 'src'
 # Full package (state, disarm_control). DAY 30/src has no state module.
 # Brake modules under test are overlaid from DAY 30/src afterwards.
-PACKAGE = REPO.parent / 'web-ready' / 'payload'
+PACKAGE = Path(os.environ.get('DAY31_OWNER_FIXTURE', REPO.parent / 'web-ready' / 'payload'))
 
 # disarm_control.engine imports fcntl at load. The tests only need Rejected/finite.
 sys.modules.setdefault('fcntl', types.ModuleType('fcntl'))
@@ -144,6 +145,24 @@ class DiagnosticPreserved(unittest.TestCase):
 
 
 class WebManualPermit(unittest.TestCase):
+    def test_owner_restart_and_mode_change_revoke_permit(self):
+        link = _link()
+        _ready(link)
+        self.assertTrue(link.accept_web_release('req-1', 7))
+        link.tick(None)
+        link.owner_lost()
+        self.assertIsNone(link.permit_id)
+        self.assertFalse(link.keep_web_release('req-1', 7, link._clock['now']))
+        restarted = _link()
+        _ready(restarted)
+        self.assertFalse(restarted.keep_web_release('req-1', 7, restarted._clock['now']))
+        self.assertTrue(restarted.accept_web_release('req-2', 7))
+        restarted.disarm._heartbeat.side_effect = lambda t: (
+            t, SimpleNamespace(base_mode=0, custom_mode=0), (1, 1), 1, 0)
+        restarted.tick(None)
+        self.assertIsNone(restarted.permit_id)
+        self.assertEqual(restarted.last_state, restarted.HOLD)
+
     def test_ready_without_elrs_and_without_fifteen_second_window(self):
         link = _link()
         _ready(link)
@@ -320,7 +339,7 @@ class AuthorityContract(unittest.TestCase):
         self.assertIn("mode = 'WEB_MANUAL'", text)
         lua = (PAYLOAD / 'pixhawk' / 'ugv_brake.lua').read_text(encoding='utf-8')
         self.assertIn('local web_window = 15000', lua)
-        self.assertIn('if direct and not manual and authorized then web_started = received end', lua)
+        self.assertIn('if direct and authorized then web_started = received end', lua)
         self.assertIn('or service == 3', lua)
 
 

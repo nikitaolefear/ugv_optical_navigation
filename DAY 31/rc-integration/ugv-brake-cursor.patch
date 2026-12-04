@@ -1,0 +1,47 @@
+--- a/DAY 30/pixhawk/ugv_brake.lua
++++ b/DAY 30/pixhawk/ugv_brake.lua
+@@ -225,8 +225,43 @@
+     end
+     return apply()
+ end
+-local link = configured("LINK")
+ local service = configured("SERVICE")
++if service == 3 then
++    -- Separate, disarmed integration bench. The hardware adapter is required.
++    local function write_brakes(apply)
++        SRV_Channels:set_output_pwm(94, apply and la or lr)
++        SRV_Channels:set_output_pwm(95, apply and ra or rr)
++    end
++    write_brakes(true)
++    local function build()
++        assert(param:get("RCMAP_THROTTLE") == 3 and param:get("MODE_CH") ~= 8
++               and param:get("RC8_OPTION") == 0, "Conflicting RC input mapping")
++        local reversed = param:get("RC3_REVERSED")
++        assert(reversed == 0 or reversed == 1, "Missing RC3 reversal readback")
++        return require("ugv_rc_bench")(require("ugv_local_safety").read, rc, {
++            min = param:get("RC3_MIN"), neutral = param:get("RC3_TRIM"),
++            max = param:get("RC3_MAX"), deadband = math.min(param:get("RC3_DZ"), 50),
++            apply = configured("CH_APPLY"), release = configured("CH_RELEASE"),
++            tolerance = 75, reverse = reversed == 1,
++        }, millis)
++    end
++    local loaded, tick = pcall(build)
++    local function bench()
++        local apply = true
++        if loaded and not arming:is_armed() and param:get("UGVB_SERVICE") == 3
++           and vehicle:get_mode() == 4 and param:get("UGVB_APPLY_ONLY") == 0 then
++            local ok, result = pcall(tick)
++            apply = not ok or result ~= false
++            if not ok then loaded = false end
++        else
++            loaded = false -- Runtime profile/arming/mode change requires restart.
++        end
++        write_brakes(apply)
++        return bench, period
++    end
++    return bench()
++end
++local link = configured("LINK")
+ assert(service == 0 or service == 1 or service == 2, "Invalid UGVB_SERVICE")
+ local update = functional_update(link, nil, nil, service)
+ init_gate()

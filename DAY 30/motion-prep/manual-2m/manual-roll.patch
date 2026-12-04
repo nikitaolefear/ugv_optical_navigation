@@ -1,0 +1,59 @@
+diff --git a/owner/stop_latch_test/hold_runner.py b/owner/stop_latch_test/hold_runner.py
+index 3d2d956..e8c12cb 100644
+--- a/owner/stop_latch_test/hold_runner.py
++++ b/owner/stop_latch_test/hold_runner.py
+@@ -127,7 +127,8 @@ def parse_args(argv=None):
+     parser.add_argument('--functional-brake-boot-id', help='Bench-approved functional brake lease for this boot')
+     parser.add_argument('--brake-hold-only', action='store_true',
+                         help='Bench GPIO17 verification with HOLD as the only brake message')
+-    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM'),
++    parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM',
++                                                           'VESC_ISOLATED_MANUAL_ROLL'),
+                         help='One explicitly approved stationary brake service cycle')
+     pwm = parser.add_mutually_exclusive_group()
+     pwm.add_argument('--observe-brake-pwm', action='store_true')
+@@ -206,8 +207,11 @@ def parse_args(argv=None):
+         parser.error('Functional brakes allow only passive PWM observation')
+     if args.functional_brake_boot_id and (args.web_arm_boot_id or args.externalnav_tx):
+         parser.error('Functional brake bench excludes Web ARM and ExternalNav TX')
+-    if args.brake_hold_only and not (args.functional_brake_boot_id and
+-                                     args.observe_brake_pwm and args.externalnav_observe_only):
++    manual_roll = args.isolated_brake_cycle == 'VESC_ISOLATED_MANUAL_ROLL'
++    if manual_roll and args.externalnav_observe_only:
++        parser.error('Manual roll leaves the camera to the external pose recorder')
++    if args.brake_hold_only and not (args.functional_brake_boot_id and args.observe_brake_pwm
++                                     and (args.externalnav_observe_only or manual_roll)):
+         parser.error('Brake HOLD-only requires the functional owner and passive observations')
+     if planar_tx and (not (args.brake_hold_only and args.navigation_readback)
+             or args.externalnav_bench_profile or args.ch6_mode_change
+@@ -352,6 +356,7 @@ def main(*, interlock_io=None, native_interlock=None):
+                             rc_health=lambda: diagnostics.sys,
+                             parameters=lambda: diagnostics.params,
+                             web_confirm=args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_CONFIRM',
++                            manual_roll=args.isolated_brake_cycle == 'VESC_ISOLATED_MANUAL_ROLL',
+                             inhibited=lambda: os.path.isfile(args.inhibit_file) and guarded.policy.blocked())
+ 
+                         def gpio_observer(contact, observed_at):
+diff --git a/production_stop/bench_brake_link.py b/production_stop/bench_brake_link.py
+index 6763411..4f2839d 100644
+--- a/production_stop/bench_brake_link.py
++++ b/production_stop/bench_brake_link.py
+@@ -9,10 +9,17 @@ class BenchBrakeLink(BrakeLink):
+     wire_name = b'UGVBENCH01'
+     setup_s = 30.0
+     release_s = 3.0
++    # Manual 2 m roll with traction isolated: CH8 RELEASE stays the dead-man control.
++    manual_roll_s = 60.0
+ 
+-    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, web_confirm=False, **kwargs):
++    def __init__(self, reader, disarm, stop, encoder, rc_snapshot, *, inhibited, web_confirm=False,
++                 manual_roll=False, **kwargs):
+         super().__init__(reader, disarm, stop, encoder, rc_snapshot,
+                          hold_only=True, **kwargs)
++        if manual_roll and web_confirm:
++            raise ValueError('Manual roll is CH8-only')
++        if manual_roll:
++            self.release_s = self.manual_roll_s
+         self.inhibited = inhibited
+         self.web_confirm = web_confirm
+         self.confirm_deadline = None

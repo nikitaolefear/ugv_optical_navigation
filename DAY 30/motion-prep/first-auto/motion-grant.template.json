@@ -1,0 +1,13 @@
+{
+  "profile": "FIRST_RUN_MOTION_2M",
+  "boot_id": "<cat /proc/sys/kernel/random/boot_id>",
+  "issued_at_unix": 0,
+  "expires_at_unix": 0,
+  "operator_confirmed": {
+    "estop_in_hand": false,
+    "helper_at_estop": false,
+    "area_clear": false,
+    "no_payload": false,
+    "ch8_deadman_operator": false
+  }
+}

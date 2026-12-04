@@ -1,0 +1,105 @@
+diff --git a/optical/owner_optical_worker.py b/optical/owner_optical_worker.py
+index e462e1d..ee25bc4 100644
+--- a/optical/owner_optical_worker.py
++++ b/optical/owner_optical_worker.py
+@@ -192,6 +192,7 @@ def run(on_pose, stop_event):
+             legacy = {}
+             shadow = {}
+             raw_optical_measurements = {}
++            reprojection = {}
+ 
+             for mid in v8.MARKER_IDS:
+ 
+@@ -268,6 +269,13 @@ def run(on_pose, stop_event):
+                     shadow[mid] = camera_pose
+                     raw_optical_measurements[mid] = camera_marker.copy()
+ 
++                    # Diagnostic only. The selected pose and v8 decision ignore this residual.
++                    projected, _ = cv2.projectPoints(v8.object_points, srvec, stvec, new_K, zero_dist)
++                    residual = projected.reshape(-1, 2) - refined.reshape(-1, 2)
++                    rms = float(np.sqrt(np.mean(np.sum(residual * residual, axis=1))))
++                    if math.isfinite(rms):
++                        reprojection[mid] = rms
++
+                 except (ValueError, TypeError, cv2.error):
+                     pass
+ 
+@@ -305,6 +313,7 @@ def run(on_pose, stop_event):
+                         yaw_flu
+                     )
+ 
++                    previous_source = last_source
+                     last_flu = rover_flu
+                     last_frd = (
+                         x_frd,
+@@ -323,6 +332,12 @@ def run(on_pose, stop_event):
+                     if acquired_at is not None:
+                         on_pose(dict(acquired_at=acquired_at, source_marker=int(source),
+                                      x=x_frd, y=y_frd, z=0.0, q=q,
++                                     tap=dict(sensor_ns=sensor_ns, active_marker=int(active),
++                                              detected_ids=sorted(frame_ids), event=event,
++                                              comparison_source=previous_source,
++                                              comparison_pose=(list(camera_to_rover_pose(*shadow[previous_source]))
++                                                               if previous_source != source and previous_source in shadow else None),
++                                              quality=dict(reprojection_rmse_px=reprojection.get(source))),
+                                      optical_measurement=optical_measurement(
+                                          raw_optical_measurements[source], source, acquired_at, v8.MARKER_SIZE)))
+                         published = True
+diff --git a/owner/stop_latch_test/externalnav.py b/owner/stop_latch_test/externalnav.py
+index 2d05282..20c6621 100644
+--- a/owner/stop_latch_test/externalnav.py
++++ b/owner/stop_latch_test/externalnav.py
+@@ -2,6 +2,7 @@
+ import math
+ import os
+ import threading
++import uuid
+ import hashlib
+ import json
+ from pathlib import Path
+@@ -127,6 +128,7 @@ class ExternalNav:
+         self.last_sent = None
+         self.last_frame = None
+         self.last_pose = None
++        self.tap_epoch = uuid.uuid4().hex
+         self.last_reason = 'NO_VALID_POSE'
+         self.bench_image_diagnostics = None
+         self.fault = False
+@@ -230,6 +232,27 @@ class ExternalNav:
+                 return None
+             return dict(self.pending, q=list(self.pending['q']))
+ 
++    def _pose_tap(self, fresh):
++        # Caller holds the existing snapshot lock. Published coordinates use the
++        # analyzer's world FLU convention, the inverse of the worker FRD mapping.
++        sample = dict(epoch=self.tap_epoch, sequence=self.sequence, pose_valid=False,
++                      reason=self.last_reason)
++        if not fresh:
++            return sample
++        pose = self.last_pose
++        meta = pose.get('tap') or {}
++        w, x, y, z = pose['q']
++        yaw = -math.degrees(math.atan2(2 * (w*z + x*y), 1 - 2 * (y*y + z*z)))
++        yaw = (yaw + 180) % 360 - 180
++        sample.update(pose_valid=True, x_m=pose['x'], y_m=-pose['y'], yaw_deg=yaw,
++                      source=pose['source_marker'], acquired_at=pose['acquired_at'],
++                      sensor_ns=meta.get('sensor_ns'), active_marker=meta.get('active_marker'),
++                      detected_ids=meta.get('detected_ids', []), event=meta.get('event', 'NONE'),
++                      comparison_source=meta.get('comparison_source'),
++                      comparison_pose=meta.get('comparison_pose'),
++                      quality=meta.get('quality'))
++        return sample
++
+     def snapshot(self):
+         with self.lock:
+             now=self.reader.clock()
+@@ -243,7 +266,8 @@ class ExternalNav:
+                 image=dict(self.bench_image_diagnostics,age_s=image_age,
+                            frame_age_s=frame_age,
+                            fresh=frame_age is not None and 0 <= frame_age <= .2)
+-            return dict(tx_enabled=False if self.bench_profile is not None else (
++            return dict(pose_tap=self._pose_tap(fresh), snapshot_monotonic_s=now,
++                        tx_enabled=False if self.bench_profile is not None else (
+                             self.tx or (self.static_enabled and not self.static_revoked and not self.fault)),
+                         nav_bench_tx=self.static_writer is not None,
+                         alignment_verified=False if self.bench_profile is not None else self.alignment_check(),

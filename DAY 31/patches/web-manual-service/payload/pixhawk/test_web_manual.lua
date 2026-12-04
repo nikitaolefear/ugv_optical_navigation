@@ -1,6 +1,9 @@
 -- Offline profile 3. No Pixhawk, serial, or PWM hardware.
 -- Run from the payload directory: lua pixhawk/test_web_manual.lua
 local now, pwm, rc_valid, throttle, armed, queue = 0, 999, false, 1500, false, {}
+package.path = "./pixhawk/?.lua;" .. package.path
+local mode = 4
+vehicle = {get_mode = function() return mode end}
 local left, right, ch8_reads = nil, nil, 0
 local config = {
     UGVB_LINK = 0, UGVB_CH_APPLY = 999, UGVB_CH_RELEASE = 2000,
@@ -79,6 +82,15 @@ rx(0); tick(); read(999, 999) -- WEB HOLD/APPLY is immediate
 release()
 armed = true; rx(1); tick(); read(999, 999)
 armed = false; rx(1); tick(); read(999, 999) -- arming clear does not re-release
+update = dofile("pixhawk/ugv_brake.lua")
+rx(1); rx(2); tick(); read(999, 999) -- no permit across Lua restart
+rx(0); rx(2); tick(); read(999, 999) -- APPLY wins same callback
+release()
+rx(0); rx(1); rx(2); tick(); read(999, 999)
+release()
+mode = 0; rx(1); tick(); read(999, 999)
+mode = 4; rx(0); tick(); rx(2); tick(); read(999, 999)
+
 config.UGVB_SERVICE = 1
 rx(2); tick(); read(999, 999) -- profile change forces APPLY
 config.UGVB_SERVICE = 4

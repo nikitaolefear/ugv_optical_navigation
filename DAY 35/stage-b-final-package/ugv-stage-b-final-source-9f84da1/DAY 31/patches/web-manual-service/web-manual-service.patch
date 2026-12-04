@@ -1,0 +1,591 @@
+﻿# DAY 31 offline patch. DO NOT APPLY to the live Pi or Pixhawk without a separate approval.
+# Lua base: DAY 30/pixhawk/ugv_brake.lua
+# Owner base: DAY 30/patches/web-hmi-go-banner/payload/production_stop/owner_bridge.py
+# New files are included as additions. No process flag is added, so this does not select the mode.
+diff --git "a/DAY 30\\pixhawk\\ugv_brake.lua" "b/DAY 31\\patches\\web-manual-service\\payload\\pixhawk\\ugv_brake.lua"
+index a90d7f1..d8deaf9 100644
+--- "a/DAY 30\\pixhawk\\ugv_brake.lua"	
++++ "b/DAY 31\\patches\\web-manual-service\\payload\\pixhawk\\ugv_brake.lua"	
+@@ -71,8 +71,12 @@ local function functional_update(link, report_hold, fallback, profile)
+     assert(link <= 31 and step > 0 and step <= 1000, "Invalid brake link or ramp")
+     assert(ch_apply >= 800 and ch_apply <= 2200 and ch_release >= 800 and ch_release <= 2200
+            and math.abs(ch_apply - ch_release) >= 200, "Invalid CH8 switch points")
+-    local service, direct = profile == 1 or profile == 2, profile == 2
+-    local wire_name = direct and "UGVWEBBR01" or service and "UGVBENCH01" or "UGVBRAKE03"
++    -- Profile 3 is WEB manual service: Owner wire authority, no 15 s diagnostic window.
++    -- CH8 is not read. Profile 2 keeps the one-shot diagnostic window.
++    local manual = profile == 3
++    local direct = profile == 2 or manual
++    local service = profile == 1 or direct
++    local wire_name = manual and "UGVWEBMAN1" or direct and "UGVWEBBR01" or service and "UGVBENCH01" or "UGVBRAKE03"
+     local trim, deadzone
+     if service then
+         trim, deadzone = param:get("RC3_TRIM"), param:get("RC3_DZ")
+@@ -106,7 +110,7 @@ local function functional_update(link, report_hold, fallback, profile)
+         end
+         local now = millis()
+         if last_permit and ((now - last_permit):toint() >= lease
+-                or (web_started and (now - web_started):toint() >= web_window - period)) then
++                or ((not manual) and web_started and (now - web_started):toint() >= web_window - period)) then
+             last_permit, last_apply_hold, authorized = nil, nil, false
+         end
+         local rc_valid = rc:has_valid_input()
+@@ -146,8 +150,8 @@ local function functional_update(link, report_hold, fallback, profile)
+                     authorized = hold_age ~= nil and hold_age >= 0 and hold_age < lease
+                                  and (manual_apply or manual_release)
+                                  and (not service or (manual_release and not hold_received))
+-                                 and (not direct or not web_started)
+-                    if direct and authorized then web_started = received end
++                                 and (manual or not direct or not web_started)
++                    if direct and not manual and authorized then web_started = received end
+                     last_apply_hold = nil
+                     last_permit = authorized and received or nil
+                 elseif not fallback and state == KEEP and last_permit then
+@@ -227,7 +231,7 @@ if apply_only == 1 then
+ end
+ local link = configured("LINK")
+ local service = configured("SERVICE")
+-assert(service == 0 or service == 1 or service == 2, "Invalid UGVB_SERVICE")
++assert(service == 0 or service == 1 or service == 2 or service == 3, "Invalid UGVB_SERVICE")
+ local update = functional_update(link, nil, nil, service)
+ init_gate()
+ return update()
+
+diff --git "a/DAY 30\\patches\\web-hmi-go-banner\\payload\\production_stop\\owner_bridge.py" "b/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\owner_bridge.py"
+index f72e84c..24d128f 100644
+--- "a/DAY 30\\patches\\web-hmi-go-banner\\payload\\production_stop\\owner_bridge.py"	
++++ "b/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\owner_bridge.py"	
+@@ -11,9 +11,13 @@ from .stop_journal import StopJournal
+ from .state import StopController, ResetConditions, Zone, Contact
+ from .interfaces import snapshot_payload
+ try:
+-    from .brake_test_phase import go_release_blocker, enrich_web_brake
++    from .brake_test_phase import go_release_blocker, enrich_web_brake, read_armed
+ except ImportError:  # pragma: no cover - flat layout / offline tests
+-    from brake_test_phase import go_release_blocker, enrich_web_brake
++    from brake_test_phase import go_release_blocker, enrich_web_brake, read_armed
++try:
++    from .control_authority import manual_release_gate
++except ImportError:  # pragma: no cover - flat layout / offline tests
++    from control_authority import manual_release_gate
+ 
+ UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+ 
+@@ -208,7 +212,14 @@ class OwnerProductionStop:
+         elif not brake.isolated_service:
+             mode, blocker = 'INACTIVE', 'BRAKE_SERVICE_REQUIRED'
+         else:
+-            mode = 'WEB' if brake.web_direct else 'WEB_CH8' if brake.web_confirm else 'CH8'
++            if getattr(brake, 'manual_service', False):
++                mode = 'WEB_MANUAL'
++            elif brake.web_direct:
++                mode = 'WEB'
++            elif brake.web_confirm:
++                mode = 'WEB_CH8'
++            else:
++                mode = 'CH8'
+             blocker = brake.fault_reason or brake.web_release_blocker(now)
+         apply_ok = brake is not None
+         status = dict(mode=mode, release_blocker=blocker, apply_available=apply_ok,
+@@ -218,11 +229,17 @@ class OwnerProductionStop:
+             status['permit'] = brake.phase
+             status['ready_blocker'] = (brake.wait_reason
+                                        if brake.phase == 'BENCH_WAIT_APPLY' else None)
+-            if brake.phase != 'BENCH_FINISHED' and finite(getattr(brake, 'setup_deadline', float('nan'))):
+-                status['setup_remaining_s'] = round(max(0.0, brake.setup_deadline - now), 3)
+-            if (brake.release_deadline is not None and brake.phase in ('BENCH_READY', 'BENCH_RELEASE')
+-                    and finite(brake.release_deadline)):
+-                status['release_remaining_s'] = round(max(0.0, brake.release_deadline - now), 3)
++            if getattr(brake, 'manual_service', False):
++                # No GO countdown and no 15 s diagnostic window in tablet manual service.
++                status['setup_remaining_s'] = None
++                status['release_remaining_s'] = None
++                status['diagnostic_cycle'] = False
++            else:
++                if brake.phase != 'BENCH_FINISHED' and finite(getattr(brake, 'setup_deadline', float('nan'))):
++                    status['setup_remaining_s'] = round(max(0.0, brake.setup_deadline - now), 3)
++                if (brake.release_deadline is not None and brake.phase in ('BENCH_READY', 'BENCH_RELEASE')
++                        and finite(brake.release_deadline)):
++                    status['release_remaining_s'] = round(max(0.0, brake.release_deadline - now), 3)
+         # Scheduled physical-test GO gate (armed+fresh test_id); absent armed = no gate.
+         return enrich_web_brake(status, now=now)
+ 
+@@ -257,7 +274,14 @@ class OwnerProductionStop:
+             if operation != 'BRAKE_RELEASE':
+                 raise Rejected('INVALID_REQUEST')
+             go_block = go_release_blocker(self.reader.clock())
+-            if go_block:
++            if getattr(self.brake, 'manual_service', False):
++                # Armed DAY 30 diagnostic still blocks. Unarmed service does not require GO.
++                gate = manual_release_gate(
++                    manual=True, diagnostic_armed=read_armed() is not None,
++                    go_blocker=go_block, link_blocker=None)
++                if gate:
++                    return reply(state='BLOCKED', reason=gate)
++            elif go_block:
+                 return reply(state='BLOCKED', reason=go_block)
+             blocker = self.brake.web_release_blocker(self.reader.clock())
+             if blocker:
+
+diff --git "a/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\control_authority.py" "b/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\control_authority.py"
+new file mode 100644
+index 0000000..e0de822
+--- /dev/null
++++ "b/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\control_authority.py"	
+@@ -0,0 +1,161 @@
++"""Exclusive command authority for DAY 31. Policy only: no PWM, ARM, or traction.
++
++ELRS loss is a safe stop only while RC is the selected authority.
++Selecting an authority never releases the brakes.
++"""
++
++AUTHORITIES = ('WEB_MANUAL', 'RC', 'AUTO', 'DIAGNOSTIC_WEB')
++
++# Reviewed evidence required before anyone may call the Pi-independent RC path verified.
++# Absence of any item stays UNVERIFIED. This module never supplies the evidence.
++PI_INDEPENDENCE_FLAGS = (
++    'receiver_wired_to_pixhawk_rcin',
++    'raspberry_pi_not_in_command_path',
++    'ch3_traction_without_pi',
++    'ch8_brakes_without_pi',
++    'rc_failsafe_applies_without_pi',
++    'no_web_wifi_required',
++)
++
++_GO_BLOCKS = frozenset({None, 'BRAKE_TEST_GO_CLOSED', 'BRAKE_TEST_PHASE_INVALID'})
++
++
++def _known(authority):
++    if authority not in AUTHORITIES:
++        raise ValueError('unknown authority')
++    return authority
++
++
++def elrs_loss_effect(authority):
++    """What an ELRS loss does while this authority is selected."""
++    _known(authority)
++    if authority == 'RC':
++        return 'SAFE_STOP'
++    return 'IGNORE'
++
++
++def source_loss_effect(authority):
++    """Loss of the selected command source. Never a switch to another source."""
++    _known(authority)
++    return 'SAFE_STOP'
++
++
++def auto_failsafe_causes():
++    """AUTO stops on its own contract. ELRS is not one of the causes."""
++    return ('OWNER_LOST', 'NAV_INTEGRITY_LOST', 'ADMISSION_LOST')
++
++
++def _safe_gates(*, explicit, disarmed, brakes_applied, release_active, motion):
++    if not explicit:
++        return 'AUTHORITY_SWITCH_NOT_EXPLICIT'
++    if not disarmed:
++        return 'AUTHORITY_SWITCH_ARMED'
++    if release_active or not brakes_applied:
++        return 'AUTHORITY_SWITCH_NOT_APPLIED'
++    if motion:
++        return 'AUTHORITY_SWITCH_MOTION'
++    return None
++
++
++def switch_authority(*, current, target, explicit, disarmed, brakes_applied,
++                     release_active, motion):
++    if target not in AUTHORITIES:
++        return False, 'AUTHORITY_TARGET_INVALID'
++    if current == target:
++        return False, 'AUTHORITY_UNCHANGED'
++    reason = _safe_gates(explicit=explicit, disarmed=disarmed, brakes_applied=brakes_applied,
++                         release_active=release_active, motion=motion)
++    if reason:
++        return False, reason
++    return True, None
++
++
++class AuthorityLatch:
++    """One active source. Restoration does not switch and does not release."""
++
++    def __init__(self):
++        self.current = None
++        self.release_permitted = False
++
++    def engage(self, target, *, explicit, disarmed, brakes_applied, release_active, motion):
++        if target not in AUTHORITIES:
++            return False, 'AUTHORITY_TARGET_INVALID'
++        reason = _safe_gates(explicit=explicit, disarmed=disarmed, brakes_applied=brakes_applied,
++                             release_active=release_active, motion=motion)
++        if reason:
++            return False, reason
++        if self.current == target:
++            return False, 'AUTHORITY_UNCHANGED'
++        self.current = target
++        self.release_permitted = False
++        return True, None
++
++    def accepts_release(self, source):
++        return (self.release_permitted and source == self.current
++                and source in ('WEB_MANUAL', 'RC', 'DIAGNOSTIC_WEB'))
++
++    def note_explicit_release(self, source):
++        """Record an operator request. Does not command PWM."""
++        if source != self.current or source not in ('WEB_MANUAL', 'RC', 'DIAGNOSTIC_WEB'):
++            return False
++        self.release_permitted = True
++        return True
++
++    def accepts_motion(self, source):
++        # This patch does not command traction from any source.
++        # WEB manual reposition is unpowered. RC-without-Pi is still unverified.
++        del source
++        return False
++
++    def on_source_lost(self):
++        self.release_permitted = False
++
++    def on_link_restored(self):
++        """Link return keeps the same source and does not permit RELEASE."""
++        return self.current, self.release_permitted
++
++
++def manual_release_gate(*, manual, diagnostic_armed, go_blocker, link_blocker):
++    """RELEASE gate only. APPLY and STOP must not call this.
++
++    Diagnostic WEB keeps the DAY 30 GO blocker.
++    WEB manual ignores GO when no diagnostic is armed, and stays blocked while one is.
++    """
++    if not manual:
++        return go_blocker or link_blocker
++    if diagnostic_armed or go_blocker is not None:
++        if go_blocker not in _GO_BLOCKS:
++            return go_blocker
++        return 'BRAKE_DIAGNOSTIC_ARMED'
++    return link_blocker
++
++
++def pi_independence_status(evidence):
++    """RC independence from the Raspberry Pi. Default is UNVERIFIED."""
++    if not isinstance(evidence, dict):
++        return 'UNVERIFIED', ['EVIDENCE_ABSENT']
++    missing = [name for name in PI_INDEPENDENCE_FLAGS if evidence.get(name) is not True]
++    reviewer = evidence.get('reviewed_by')
++    if not isinstance(reviewer, str) or not reviewer.strip():
++        missing.append('reviewed_by')
++    if missing:
++        return 'UNVERIFIED', missing
++    return 'VERIFIED', []
++
++
++def web_elrs_coexistence(*, service, servo5_function, servo6_function, rc_options, wire_name):
++    """Static check: ELRS receiver back on Pixhawk RCIN while WEB manual owns the brakes.
++
++    Possible means the brake outputs are Lua-owned and CH8 is not the wire.
++    It is not a physical test and does not change FS_* or RC_OPTIONS.
++    """
++    reasons = []
++    if service != 3:
++        reasons.append('UGVB_SERVICE_NOT_WEB_MANUAL')
++    if servo5_function != 94 or servo6_function != 95:
++        reasons.append('BRAKE_OUTPUT_NOT_EXCLUSIVE_LUA')
++    if not isinstance(rc_options, int) or (rc_options & 2) == 0:
++        reasons.append('MAVLINK_RC_OVERRIDE_NOT_BANNED')
++    if wire_name not in (b'UGVWEBMAN1', 'UGVWEBMAN1'):
++        reasons.append('WIRE_NOT_WEB_MANUAL')
++    return (not reasons), reasons
+
+diff --git "a/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\web_manual_link.py" "b/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\web_manual_link.py"
+new file mode 100644
+index 0000000..6b343ef
+--- /dev/null
++++ "b/DAY 31\\patches\\web-manual-service\\payload\\production_stop\\web_manual_link.py"	
+@@ -0,0 +1,193 @@
++"""Tablet brake permit for unpowered reposition. Not the DAY 30 GO/15 s cycle.
++
++Lease stays 350 ms. APPLY, STOP, and loss of this permit command HOLD.
++ELRS presence, CH8, and ELRS loss are not inputs. Traction stays closed.
++A restored KEEP does not release; only a new explicit RELEASE does.
++"""
++import math
++
++from production_stop.brake_link import BrakeLink
++
++
++class _Rejected(ValueError):
++    pass
++
++
++def _finite(value):
++    try:
++        return type(value) in (int, float) and math.isfinite(value)
++    except (OverflowError, ValueError):
++        return False
++
++
++class WebManualBrakeLink(BrakeLink):
++    isolated_service = True
++    manual_service = True
++    wire_name = b'UGVWEBMAN1'
++    SERVICE = 3
++
++    def __init__(self, reader, disarm, stop, encoder, *, inhibited,
++                 diagnostic_armed=lambda: False, **kwargs):
++        kwargs.pop('web_confirm', None)
++        kwargs.pop('web_direct', None)
++        rc_snapshot = kwargs.pop('rc_snapshot', lambda: None)
++        super().__init__(reader, disarm, stop, encoder, rc_snapshot,
++                         hold_only=True, **kwargs)
++        self.inhibited = inhibited
++        self.diagnostic_armed = diagnostic_armed
++        self.web_actor_id = None
++        self.web_keep_at = None
++        self.permit_id = None
++        self.front_at = None
++        self.ready_epoch = None
++        self.phase = 'BENCH_WAIT_APPLY'
++        self.wait_reason = 'BENCH_WAITING_FIRST_HEARTBEAT'
++        self.release_deadline = None
++        self.setup_deadline = None
++        self.confirm_deadline = None
++
++    def cancel_permit(self, reason):
++        self.permit_id = None
++        self.web_actor_id = None
++        self.web_keep_at = None
++        self.confirm_deadline = None
++        self.release_deadline = None
++        self.fault_reason = reason
++
++    def cancel_service(self, reason):
++        # APPLY/STOP end the permit and stay eligible for a later explicit RELEASE.
++        # They do not finish the process the way the diagnostic cycle does.
++        self.cancel_permit(reason)
++        if self.phase == 'BENCH_RELEASE':
++            self.phase = 'BENCH_READY'
++
++    def observe_front(self, contact, observed_at):
++        if contact == 'RELEASED':
++            self.front_at = observed_at
++            return
++        self.front_at = None
++        if self.permit_id is not None or self.phase == 'BENCH_RELEASE':
++            self.cancel_service('BENCH_GPIO_STOP' if contact == 'PRESSED' else 'BENCH_GPIO_UNKNOWN')
++
++    def owner_lost(self):
++        self.cancel_permit('BENCH_OWNER_LOST')
++        if self.phase != 'BENCH_WAIT_APPLY':
++            self.phase = 'BENCH_WAIT_APPLY'
++            self.wait_reason = 'BRAKE_HEARTBEAT_UNAVAILABLE'
++        super().owner_lost()
++
++    def _fail(self, reason):
++        self.cancel_permit(reason)
++        self.phase = 'BENCH_WAIT_APPLY'
++        self.wait_reason = reason
++        self.stop.latch_for_brake()
++
++    def _profile(self, now, hb):
++        if (hb.base_mode & 128 or not self.inhibited() or self.stop.storage_fault or
++                not self.stop.committed_latch or not self.stop.core.snapshot().stop_latch or
++                self.stop.bench.disarm_pending()):
++            return None, 'BENCH_PRECONDITION_LOST'
++        if self.front_at is None or not _finite(self.front_at) or not 0 <= now - self.front_at < .5:
++            return None, 'BENCH_GPIO_UNAVAILABLE'
++        params = self.parameters()
++        service = params.get('UGVB_SERVICE', {}).get('value')
++        if service is None:
++            return None, 'BRAKE_UGVB_SERVICE_UNREAD'
++        if service != self.SERVICE:
++            return None, 'BRAKE_UGVB_SERVICE_MISMATCH'
++        for name, expected in (('UGVB_CH_APPLY', 999), ('UGVB_CH_RELEASE', 2000)):
++            if params.get(name, {}).get('value') != expected:
++                return None, 'BRAKE_RC_PROFILE_UNVERIFIED'
++        options = params.get('RC_OPTIONS', {}).get('value')
++        if (params.get('UGVB_APPLY_ONLY', {}).get('value') != 0 or
++                not _finite(options) or options < 0 or not int(options) & 2):
++            return None, 'BRAKE_WEB_PROFILE_UNVERIFIED'
++        # Intentionally do not read rc_snapshot, rc_health, CH3, or CH8.
++        return self.HOLD, None
++
++    def _fresh_hold(self, now):
++        return (self.last_state == self.HOLD and self.last_sent is not None
++                and 0 <= now - self.last_sent < self.LEASE)
++
++    def web_release_blocker(self, now):
++        if self.diagnostic_armed():
++            return 'BRAKE_DIAGNOSTIC_ARMED'
++        if self.phase == 'BENCH_RELEASE' or self.permit_id is not None:
++            return 'BRAKE_RELEASE_ALREADY_REQUESTED'
++        if self.phase != 'BENCH_READY' or not self._fresh_hold(now):
++            return 'BRAKE_HOLD_LEASE_UNAVAILABLE'
++        if self.ready_epoch != self.reader.heartbeat_safety_serial:
++            return 'BRAKE_HOLD_LEASE_UNAVAILABLE'
++        try:
++            request, reason = self._profile(now, self._heartbeat(now))
++        except Exception as exc:
++            # BrakeLink raises disarm_control.engine.Rejected. Do not import that
++            # module here: on Windows its import pulls fcntl. Any heartbeat
++            # refusal blocks RELEASE.
++            if exc.__class__.__name__ != 'Rejected':
++                raise
++            return 'BRAKE_OWNER_LINK_UNAVAILABLE'
++        return reason if reason or request != self.HOLD else None
++
++    def accept_web_release(self, request_id, actor_id=None):
++        if self.web_release_blocker(self.reader.clock()):
++            return False
++        now = self.reader.clock()
++        self.permit_id = request_id
++        self.request_id = request_id
++        self.web_actor_id = actor_id
++        self.web_keep_at = now
++        self.release_deadline = None
++        self.fault_reason = None
++        return True
++
++    def keep_web_release(self, request_id, actor_id, now):
++        if (self.phase not in ('BENCH_READY', 'BENCH_RELEASE') or request_id != self.permit_id
++                or actor_id != self.web_actor_id or self.web_keep_at is None):
++            return False
++        if (not _finite(now) or not 0 <= now - self.web_keep_at < self.LEASE
++                or self.ready_epoch != self.reader.heartbeat_safety_serial):
++            self.cancel_service('BENCH_WEB_LEASE_LOST')
++            return False
++        self.web_keep_at = now
++        return True
++
++    def _state(self, now, hb):
++        if self.diagnostic_armed():
++            self.cancel_service('BRAKE_DIAGNOSTIC_ARMED')
++            return self.HOLD
++        request, reason = self._profile(now, hb)
++        if self.phase == 'BENCH_WAIT_APPLY':
++            if reason is None and request == self.HOLD:
++                self.phase = 'BENCH_READY'
++                self.ready_epoch = self.reader.heartbeat_safety_serial
++                self.wait_reason = None
++                self.fault_reason = None
++            else:
++                self.wait_reason = reason or 'BENCH_READY_CONDITION_UNMET'
++            return self.HOLD
++        if reason:
++            self.cancel_permit(reason)
++            self.phase = 'BENCH_WAIT_APPLY'
++            self.wait_reason = reason
++            return self.HOLD
++        if (self.ready_epoch != self.reader.heartbeat_safety_serial or self.last_sent is None
++                or not 0 <= now - self.last_sent < self.LEASE):
++            self.cancel_permit('BRAKE_OWNER_LEASE_LOST')
++            self.phase = 'BENCH_WAIT_APPLY'
++            self.wait_reason = 'BRAKE_OWNER_LEASE_LOST'
++            return self.HOLD
++        if reason is None and self.permit_id is None:
++            self.fault_reason = None
++        if self.permit_id is None or self.web_keep_at is None:
++            return self.HOLD
++        if not 0 <= now - self.web_keep_at < self.LEASE:
++            self.cancel_service('BENCH_WEB_LEASE_LOST')
++            return self.HOLD
++        if self.phase == 'BENCH_READY':
++            self.phase = 'BENCH_RELEASE'
++            return self.RELEASE
++        return self.KEEP
++
++    def traction_ready(self):
++        return False
+
+diff --git "a/DAY 31\\patches\\web-manual-service\\payload\\pixhawk\\test_web_manual.lua" "b/DAY 31\\patches\\web-manual-service\\payload\\pixhawk\\test_web_manual.lua"
+new file mode 100644
+index 0000000..f5259d4
+--- /dev/null
++++ "b/DAY 31\\patches\\web-manual-service\\payload\\pixhawk\\test_web_manual.lua"	
+@@ -0,0 +1,86 @@
++-- Offline profile 3. No Pixhawk, serial, or PWM hardware.
++-- Run from the payload directory: lua pixhawk/test_web_manual.lua
++local now, pwm, rc_valid, throttle, armed, queue = 0, 999, false, 1500, false, {}
++local left, right, ch8_reads = nil, nil, 0
++local config = {
++    UGVB_LINK = 0, UGVB_CH_APPLY = 999, UGVB_CH_RELEASE = 2000,
++    UGVB_L_APPLY = 999, UGVB_L_RELEASE = 2000,
++    UGVB_R_APPLY = 999, UGVB_R_RELEASE = 2000, UGVB_STEP = 1000,
++    UGVB_APPLY_ONLY = 0, UGVB_SERVICE = 3,
++    SERVO5_MIN = 999, SERVO5_MAX = 2000, SERVO5_FUNCTION = 94,
++    SERVO6_MIN = 999, SERVO6_MAX = 2000, SERVO6_FUNCTION = 95,
++    RC_OPTIONS = 34, RCMAP_THROTTLE = 3, RC3_TRIM = 1500, RC3_DZ = 30,
++}
++param = {add_table = function() return true end, add_param = function() return true end,
++         get = function(_, name) return config[name] or 0 end}
++arming = {is_armed = function() return armed end}
++rc = {has_valid_input = function() return rc_valid end,
++      get_pwm = function(_, channel)
++          if channel == 8 then
++              ch8_reads = ch8_reads + 1
++              error("WEB manual consulted CH8")
++          end
++          assert(channel == 3)
++          return throttle
++      end}
++mavlink = {init = function() queue = {} end,
++           register_rx_msgid = function(_, id) assert(id == 252) end,
++           receive_chan = function() return table.unpack(table.remove(queue, 1) or {}) end}
++SRV_Channels = {set_output_pwm = function(_, fn, value)
++    if fn == 94 then left = value elseif fn == 95 then right = value else error("wrong output") end
++end}
++local meta = {}
++local function stamp(value) return setmetatable({value = value}, meta) end
++meta.__sub = function(a, b) return stamp(a.value - b.value) end
++meta.__index = {toint = function(self) return self.value end}
++millis = function() return stamp(now) end
++
++local function rx(state, wire, age)
++    local message = string.pack("<I2BBBBBBBI3I4i4c10", 0, 253, 18, 0, 0, 0,
++                                255, 190, 252, now, state, wire or "UGVWEBMAN1")
++    queue[#queue + 1] = {message .. string.rep("\0", 291 - #message), 0, stamp(now - (age or 0))}
++end
++local function read(l, r)
++    assert(left == l and right == r, "PWM " .. tostring(left) .. "/" .. tostring(right))
++end
++local update = dofile("pixhawk/ugv_brake.lua")
++local function tick(elapsed)
++    now = now + (elapsed or 50)
++    update()
++end
++local function hold()
++    rx(0); tick(); read(999, 999)
++end
++local function release()
++    hold()
++    rx(2); tick(); tick() -- step is capped at 1000; 999 → 2000 needs two passes
++    read(2000, 2000)
++end
++
++read(999, 999)
++rx(2); tick(); read(999, 999) -- RESET without a prior HOLD does not release.
++release()
++rx(1, "UGVBENCH01"); rx(1, "UGVWEBBR01"); tick(); read(2000, 2000) -- foreign wires are ignored
++for _ = 1, 200 do
++    rx(1); tick(100); read(2000, 2000) -- 20 s of KEEP, no 15 s diagnostic cap
++end
++assert(ch8_reads == 0, "CH8 was read")
++tick(350); read(999, 999) -- lease loss applies
++rx(1); tick(); read(999, 999) -- restored KEEP does not release
++release() -- a new explicit HOLD+RESET does
++rc_valid = false
++rx(1); tick(); read(2000, 2000) -- ELRS loss is not a brake stop in this profile
++rc_valid = true
++pwm = 2000
++rx(1); tick(); read(2000, 2000) -- connected CH8 RELEASE is not a command
++pwm = 999
++rx(1); tick(); read(2000, 2000) -- connected CH8 APPLY is not a command
++rx(0); tick(); read(999, 999) -- WEB HOLD/APPLY is immediate
++release()
++armed = true; rx(1); tick(); read(999, 999)
++armed = false; rx(1); tick(); read(999, 999) -- arming clear does not re-release
++config.UGVB_SERVICE = 1
++rx(2); tick(); read(999, 999) -- profile change forces APPLY
++config.UGVB_SERVICE = 4
++assert(not pcall(dofile, "pixhawk/ugv_brake.lua"))
++print("Pixhawk WEB manual service: OK")
+
+

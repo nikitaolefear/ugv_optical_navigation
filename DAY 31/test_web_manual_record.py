@@ -50,6 +50,24 @@ class LongServiceRelease(unittest.TestCase):
         self.assertFalse(record.rows[0]['link'])
         self.assertFalse(record.covers_long_release())
 
+    def test_samples_across_loss_do_not_prove_continuous_release(self):
+        recorder = ServiceRecord()
+        status = {'service_mode': 'WEB_MANUAL', 'command': 'RELEASE',
+                  'permit': 'BENCH_RELEASE', 'pwm': [2000, 2000]}
+        for index in range(41):
+            recorder.add(index / 2, status, link=index != 20)
+        recorder.add(20.5, {**status, 'command': 'APPLY', 'pwm': [999, 999]}, link=True)
+        self.assertFalse(recorder.covers_long_release())
+
+    def test_missing_samples_do_not_prove_continuous_release(self):
+        recorder = ServiceRecord()
+        status = {'service_mode': 'WEB_MANUAL', 'command': 'RELEASE',
+                  'permit': 'BENCH_RELEASE', 'pwm': [2000, 2000]}
+        recorder.add(0, status, link=True)
+        recorder.add(16, status, link=True)
+        recorder.add(16.5, {**status, 'command': 'APPLY', 'pwm': [999, 999]}, link=True)
+        self.assertFalse(recorder.covers_long_release())
+
     def test_the_module_has_no_command_or_network_path(self):
         tree = ast.parse(SOURCE.read_text(encoding='utf-8'))
         names = {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}

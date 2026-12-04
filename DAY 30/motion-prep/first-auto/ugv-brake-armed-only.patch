@@ -1,0 +1,116 @@
+diff --git a/pixhawk/test_ugv_brake.lua b/pixhawk/test_ugv_brake.lua
+index 405264c..9095074 100644
+--- a/pixhawk/test_ugv_brake.lua
++++ b/pixhawk/test_ugv_brake.lua
+@@ -219,3 +219,42 @@ service_release()
+ rc_valid = false; service_rx(1); tick(); read(999, 999)
+ rc_valid = true; service_rx(1); tick(); read(999, 999)
+ print("Pixhawk isolated service arbitration: OK")
++
++-- Motion profile: release only while armed in HOLD, kept in HOLD/AUTO.
++local mode, mode_requests, warnings = 4, 0, 0
++vehicle = {get_mode = function() return mode end,
++           set_mode = function(_, value) assert(value == 4); mode, mode_requests = value, mode_requests + 1 end}
++gcs = {send_text = function(_, severity) assert(severity == 4); warnings = warnings + 1 end}
++config.UGVB_SERVICE, config.UGVB_ARMED_ONLY = 0, 1
++armed, pwm = false, 2000
++update = dofile("pixhawk/ugv_brake.lua")
++local function armed_ready()
++    pwm = 999; rx(0); tick(); read(999, 999)
++    pwm = 2000
++end
++armed_ready(); rx(2); settle(); read(999, 999) -- DISARMED cannot release.
++armed, mode = true, 0
++armed_ready(); rx(2); settle(); read(999, 999) -- Not HOLD/AUTO.
++mode = 10
++armed_ready(); assert(mode == 4 and mode_requests == 1 and warnings == 1) -- AUTO without release.
++mode = 10; rx(2); tick(); read(999, 999) -- RESET in AUTO is rejected.
++assert(mode == 4 and mode_requests == 2 and warnings == 1)
++armed_ready(); rx(2); settle(); read(2000, 2000)
++mode = 10; rx(1); settle(); read(2000, 2000); assert(mode_requests == 2)
++pwm = 999; rx(1); tick(); read(1700, 1700); assert(mode == 4 and mode_requests == 3 and warnings == 2)
++pwm = 2000; rx(1); settle(); read(999, 999) -- No re-release after CH8 APPLY.
++armed_ready(); rx(2); settle(); mode = 10
++armed = false; rx(1); settle(); read(999, 999) -- DISARM applies.
++armed, mode = true, 4
++armed_ready(); rx(2); settle(); mode = 0; rx(1); settle(); read(999, 999) -- Mode change applies.
++mode = 4; rx(1); settle(); read(999, 999)
++armed_ready(); rx(2); settle(); mode = 10; rx(1); tick(); read(2000, 2000)
++tick(350); assert(mode == 4); settle(); read(999, 999) -- Owner lease lost: APPLY and HOLD.
++armed_ready(); rx(2); settle(); mode = 10
++rc_valid = false; tick(); assert(mode == 4); settle(); read(999, 999) -- RC loss.
++rc_valid = true
++config.UGVB_ARMED_ONLY = 0
++update = dofile("pixhawk/ugv_brake.lua")
++armed, mode, mode_requests = false, 10, 0
++armed_ready(); rx(2); settle(); read(2000, 2000); assert(mode_requests == 0) -- Default unchanged.
++print("Pixhawk armed-only motion arbitration: OK")
+diff --git a/pixhawk/ugv_brake.lua b/pixhawk/ugv_brake.lua
+index 9de54bb..7326a76 100644
+--- a/pixhawk/ugv_brake.lua
++++ b/pixhawk/ugv_brake.lua
+@@ -3,7 +3,7 @@
+ local HOLD, KEEP, RESET_RELEASE = 0, 1, 2
+ local period, lease = 50, 350
+ local KEY = 87
+-assert(param:add_table(KEY, "UGVB_", 10), "UGV brake parameter table")
++assert(param:add_table(KEY, "UGVB_", 11), "UGV brake parameter table")
+ local names = {"LINK", "CH_APPLY", "CH_RELEASE", "L_APPLY", "L_RELEASE", "R_APPLY", "R_RELEASE", "STEP"}
+ for i, name in ipairs(names) do
+     assert(param:add_param(KEY, i, name, -1), "UGV brake parameter")
+@@ -11,6 +11,9 @@ end
+ assert(param:add_param(KEY, 9, "APPLY_ONLY", 0), "UGV bench APPLY-only parameter")
+ 
+ assert(param:add_param(KEY, 10, "SERVICE", 0), "UGV isolated service parameter")
++-- Motion profile: release only while armed in HOLD/AUTO; AUTO without release is forced to HOLD.
++assert(param:add_param(KEY, 11, "ARMED_ONLY", 0), "UGV armed-only release parameter")
++local HOLD_MODE, AUTO_MODE = 4, 10
+ 
+ local function configured(name)
+     local value = param:get("UGVB_" .. name)
+@@ -78,6 +81,8 @@ local function functional_update(link, report_hold, fallback, service)
+         assert(param:get("RCMAP_THROTTLE") == 3 and trim and trim >= 800 and trim <= 2200
+                and deadzone and deadzone >= 0 and deadzone <= 200, "Invalid service CH3 profile")
+     end
++    local armed_only = not service and not fallback and param:get("UGVB_ARMED_ONLY") == 1
++    local forced_hold = false
+     local last_permit, last_apply_hold, authorized = nil, nil, false
+     local left, right = la, ra
+     local function ramp(value, target)
+@@ -108,9 +113,13 @@ local function functional_update(link, report_hold, fallback, service)
+                 manual_apply, manual_release = false, false
+             end
+         end
+-        if not (manual_apply or manual_release) or (service and manual_apply and authorized) then
++        if not (manual_apply or manual_release) or ((service or armed_only) and manual_apply and authorized) then
+             last_permit, last_apply_hold, authorized = nil, nil, false
+         end
++        local mode = armed_only and arming:is_armed() and vehicle:get_mode()
++        if armed_only and mode ~= HOLD_MODE and mode ~= AUTO_MODE then
++            last_permit, authorized = nil, false
++        end
+         local hold_received = false
+         for _ = 1, 4 do
+             local bytes, channel, received = mavlink:receive_chan()
+@@ -129,6 +138,7 @@ local function functional_update(link, report_hold, fallback, service)
+                     authorized = hold_age ~= nil and hold_age >= 0 and hold_age < lease
+                                  and (manual_apply or manual_release)
+                                  and (not service or (manual_release and not hold_received))
++                                 and (not armed_only or mode == HOLD_MODE)
+                     last_apply_hold = nil
+                     last_permit = authorized and received or nil
+                 elseif not fallback and state == KEEP and last_permit then
+@@ -138,6 +148,13 @@ local function functional_update(link, report_hold, fallback, service)
+         end
+ 
+         local released = authorized and manual_release
++        if armed_only and mode == AUTO_MODE and not released then
++            vehicle:set_mode(HOLD_MODE)
++            if not forced_hold then pcall(gcs.send_text, gcs, 4, "UGVB AUTO_WITHOUT_RELEASE HOLD") end
++            forced_hold = true
++        elseif mode ~= AUTO_MODE then
++            forced_hold = false
++        end
+         if service and not released then
+             left, right = la, ra
+         else

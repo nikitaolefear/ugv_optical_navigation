@@ -71,6 +71,7 @@ class WebManualBrakeLink(BrakeLink):
 
     def owner_lost(self):
         self.cancel_permit('BENCH_OWNER_LOST')
+        self.ready_epoch = None
         if self.phase != 'BENCH_WAIT_APPLY':
             self.phase = 'BENCH_WAIT_APPLY'
             self.wait_reason = 'BRAKE_HEARTBEAT_UNAVAILABLE'
@@ -83,7 +84,7 @@ class WebManualBrakeLink(BrakeLink):
         self.stop.latch_for_brake()
 
     def _profile(self, now, hb):
-        if (hb.base_mode & 128 or not self.inhibited() or self.stop.storage_fault or
+        if (hb.base_mode & 128 or hb.custom_mode != 4 or not self.inhibited() or self.stop.storage_fault or
                 not self.stop.committed_latch or not self.stop.core.snapshot().stop_latch or
                 self.stop.bench.disarm_pending()):
             return None, 'BENCH_PRECONDITION_LOST'

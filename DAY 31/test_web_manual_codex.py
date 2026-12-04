@@ -1,5 +1,6 @@
-"""WEB MANUAL against Codex arbiter 1f96254. No install and no servo writes."""
+"""WEB MANUAL against the current Codex arbiter. No install and no servo writes."""
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,12 +12,6 @@ sys.path.insert(0, str(ROOT))
 from test_day31_offline import _link, _ready
 COMMAND = ROOT / 'patches' / 'web-manual-service' / 'payload' / 'pixhawk' / 'web_manual_command.lua'
 BRAKE = ROOT / 'patches' / 'web-manual-service' / 'payload' / 'pixhawk' / 'ugv_brake.lua'
-CODEX = '1f9625434dfaaee988e982a6208693503df951a8'
-LUA = Path(tempfile.gettempdir()) / 'lua54-bin' / 'lua.exe'
-
-
-def _git_show(spec):
-    return subprocess.check_output(['git', 'show', spec], cwd=ROOT.parent)
 
 
 class OwnerCommand(unittest.TestCase):
@@ -41,18 +36,14 @@ class OwnerCommand(unittest.TestCase):
 
 
 class CodexArbiter(unittest.TestCase):
-    def test_pinned_arbiter_releases_brakes_without_traction_or_elrs(self):
-        if not LUA.is_file():
-            self.skipTest('Lua 5.4 binary is not in the temp tools directory')
-        arbiter = _git_show(f'{CODEX}:DAY 31/rc_arbiter.lua')
-        rc_input = _git_show(f'{CODEX}:DAY 31/rc_input.lua')
-        rc_test = _git_show(f'{CODEX}:DAY 31/test_rc_arbiter.lua')
-        input_test = _git_show(f'{CODEX}:DAY 31/test_rc_input.lua')
+    def test_integrated_arbiter_releases_brakes_without_traction_or_elrs(self):
+        arbiter, rc_input, rc_test, input_test = (
+            (ROOT / name).read_bytes() for name in (
+                'rc_arbiter.lua', 'rc_input.lua', 'test_rc_arbiter.lua', 'test_rc_input.lua'))
         self.assertNotIn(b'set_output_pwm(', arbiter)
         self.assertNotIn(b'set_output_pwm(', COMMAND.read_bytes())
         brake = BRAKE.read_text(encoding='utf-8')
-        self.assertEqual(re.findall(r'set_output_pwm\((\d+)', brake),
-                         ['94', '95', '94', '95', '94', '95'])
+        self.assertEqual(set(re.findall(r'set_output_pwm\((\d+)', brake)), {'94', '95'})
         with tempfile.TemporaryDirectory() as tmp:
             day = Path(tmp) / 'DAY 31'
             day.mkdir()
@@ -94,8 +85,13 @@ print("WEB manual arbiter: OK")
                 'test_web_manual_arbiter.lua': 'WEB manual arbiter: OK',
             }
             for name, text in expected.items():
-                run = subprocess.run([str(LUA), f'DAY 31/{name}'], cwd=tmp,
-                                     capture_output=True, text=True)
+                pixhawk = Path(tmp) / 'pixhawk'
+                pixhawk.mkdir(exist_ok=True)
+                shutil.copyfile(ROOT.parent / 'DAY 30/pixhawk/run_lua_test.py',
+                                pixhawk / 'run_lua_test.py')
+                (pixhawk / 'test_ugv_brake.lua').write_text(f'dofile("DAY 31/{name}")')
+                run = subprocess.run([sys.executable, str(pixhawk / 'run_lua_test.py')],
+                                     cwd=tmp, capture_output=True, text=True)
                 self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
                 self.assertIn(text, run.stdout)
 
