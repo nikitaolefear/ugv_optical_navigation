@@ -38,8 +38,8 @@
 
 **Ready for Readback/Lua:** YES (requires **separate** operator admission; not started here)
 
-**GitHub push:** PENDING — awaiting operator trust/permission for `nikitaolefear/ugv_optical_navigation`  
-**Commit SHA (local):** d1e3face9fa4a241ad06132014577dfb2fa8413b
+**GitHub push:** DONE — `origin/feature/ugv-day34-autonomous-prep` @ `ac58b14af2a60d007ab3b7160a35655d31d08ed6`  
+**Commit SHA:** `ac58b14af2a60d007ab3b7160a35655d31d08ed6`
 
 ## Constraints honored
 
