@@ -69,8 +69,8 @@ Requires operator to either:
 1. Provide a **passwordless** (or attended) sudo path for one stop/start of `ugv-hmi.service` under the approved exclusive window, **or**  
 2. Personally run the exclusive readback/Lua download on Pi and hand Cursor the PARAM_VALUE + Lua SHA256 evidence for documentation-only acceptance.
 
-**GitHub push:** _(filled after publish)_  
-**Remote commit SHA:** _(filled after publish)_
+**GitHub push:** DONE — origin/feature/ugv-day34-autonomous-prep  
+**Remote commit SHA:** dc80bed7319214c1af9e80327bc3338341187169
 
 ## Constraints honored
 
