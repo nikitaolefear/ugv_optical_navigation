@@ -15,8 +15,11 @@ from mission_backend import (
 )
 
 
-def pose(x, speed=0.0, *, fresh=True, yaw=0.0):
-    return {'x': x, 'y': 0.0, 'yaw_deg': yaw, 'speed_m_s': speed, 'fresh': fresh}
+def pose(x, speed=0.0, *, fresh=True, yaw=0.0, brake_physical=None):
+    sample = {'x': x, 'y': 0.0, 'yaw_deg': yaw, 'speed_m_s': speed, 'fresh': fresh}
+    if brake_physical is not None:
+        sample['brake_physical'] = brake_physical
+    return sample
 
 
 class Owner:
@@ -85,11 +88,16 @@ class MissionBackendTests(unittest.TestCase):
         self.assertEqual(backend.reached, [0.0])
         backend.tick(pose(1.96, 0.0))
         self.assertEqual(backend.reached, [0.0, 2.0])
-        self.assertLess(backend.sink.duty, 0.0)
+        self.assertEqual(backend.sink.duty, 0.0)
+        self.assertFalse(backend.reverse_admitted)
         backend.tick(pose(1.0, -0.1))
         self.assertEqual(backend.state, MissionState.RUNNING)
-        backend.tick(pose(0.0, 0.0))
-        status = backend.status()
+        self.assertEqual(backend.sink.duty, 0.0)
+        waiting = backend.tick(pose(0.0, 0.0))
+        self.assertEqual(waiting['state'], 'running')
+        self.assertEqual(waiting['brake_request'], 'APPLY')
+        self.assertEqual(waiting['brake_state'], 'UNKNOWN')
+        status = backend.tick(pose(0.0, 0.0, brake_physical='APPLIED'))
         self.assertEqual(status['state'], 'completed')
         self.assertEqual(status['reached'], [0.0, 2.0, 0.0])
         self.assertEqual(status['sink_duty'], 0.0)

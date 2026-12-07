@@ -26,7 +26,8 @@ _AXIS = axis_from_endpoints(HOME, {'x': 2.0, 'y': 0.0})
 
 
 def optical(x, acquired, *, y=0.0, yaw=0.0, marker=23, age=0.05, fresh=True,
-            gyro=True, fc=True, reason=None, camera=None, pose_age=None):
+            gyro=True, fc=True, reason=None, camera=None, pose_age=None,
+            brake_physical=None):
     now = acquired + age
     sample = {
         'now': now,
@@ -47,6 +48,8 @@ def optical(x, acquired, *, y=0.0, yaw=0.0, marker=23, age=0.05, fresh=True,
         sample['rover_world_x'] = x
         sample['rover_world_y'] = y
         sample['rover_yaw'] = yaw
+    if brake_physical is not None:
+        sample['brake_physical'] = brake_physical
     if gyro:
         sample['gyro'] = {
             'measured_at': acquired,
@@ -130,7 +133,8 @@ class OpticalMotionTests(unittest.TestCase):
         self.assertTrue(all(duty >= 0.0 for duty in backend.sink.writes))
         stopped = clock.tick(1.96)
         self.assertEqual(stopped['reached'], [0.0, 2.0])
-        self.assertLess(stopped['sink_duty'], 0.0)
+        self.assertEqual(stopped['sink_duty'], 0.0)
+        self.assertFalse(stopped['reverse_admitted'])
         self.assertTrue(stopped['stop_confirmed'])
         x = 1.88
         while x > 0.05:
@@ -138,7 +142,11 @@ class OpticalMotionTests(unittest.TestCase):
             x -= 0.08
         clock.tick(0.04)
         clock.tick(0.0)
-        done = clock.tick(0.0)
+        arrived = clock.tick(0.0)
+        self.assertEqual(arrived['state'], 'running')
+        self.assertEqual(arrived['brake_request'], 'APPLY')
+        self.assertEqual(arrived['brake_state'], 'UNKNOWN')
+        done = clock.tick(0.0, brake_physical='APPLIED')
         self.assertEqual(done['state'], 'completed')
         self.assertEqual(done['reached'], [0.0, 2.0, 0.0])
         self.assertEqual(done['sink_duty'], 0.0)

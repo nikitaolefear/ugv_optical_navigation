@@ -1,4 +1,4 @@
-"""Stage C1 mission backend plus Stage C2 optical samples.
+"""Stage C1 mission backend, Stage C2 optical samples, and Stage C3 safety gates.
 
 Uses the existing LinearMotionController, along_of, pose_transform_2d, and
 estimate_planar_twist. Does not open MAVLink, serial, VESC, brakes, or the
@@ -14,14 +14,20 @@ from enum import Enum
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[2]
+_STAGE_B = _ROOT / 'DAY 35' / 'stage-b-final-package' / 'ugv-stage-b-final-source-9f84da1'
 sys.path.insert(0, str(_ROOT / 'DAY 34' / 'patches' / 'linear-motion'))
 sys.path.insert(0, str(_ROOT / 'DAY 34' / 'prep'))
 sys.path.insert(0, str(_ROOT / 'DAY 36' / 'stage-c2'))
 sys.path.insert(0, str(_ROOT))
+sys.path.insert(0, str(_STAGE_B / 'DAY 32' / 'patches' / 'fc-reboot-safety'))
+sys.path.insert(0, str(_STAGE_B / 'DAY 31' / 'patches' / 'web-manual-service' / 'payload' / 'production_stop'))
 
 from along_track import along_of, axis_from_endpoints, yaw_rad_from_deg  # noqa: E402
+from control_authority import auto_failsafe_causes, source_loss_effect  # noqa: E402
+from fc_boot_guard import BootGuard  # noqa: E402
 from linear_controller import (  # noqa: E402
     STOP_SPEED_M_S,
+    Direction,
     LinearMotionController,
     Phase,
     PoseSample,
@@ -44,6 +50,10 @@ MAX_GYRO_SKEW_S = MAX_POSE_AGE_S
 JUMP_M = 0.10
 # check_hold_only heartbeat freshness. Not a motion permission.
 HEARTBEAT_MAX_S = 1.5
+# ControlSession lease. An older IPC ACK does not restore permission.
+ACK_LEASE_S = 0.35
+# Bumper contact recorded by OwnerProductionStop as FRONT_PRESSED.
+BUMPER_CONTACT = 'PRESSED'
 MARKERS = (23, 24, 25)
 # Passed to the controller only so a missing speed cannot satisfy STOP_SPEED.
 _NOT_STOPPED = STOP_SPEED_M_S + 1.0
@@ -63,6 +73,17 @@ class MissionState(str, Enum):
     COMPLETED = 'completed'
     ABORTED = 'aborted'
     FAULT = 'fault'
+
+
+class MockBrakeSink:
+    """APPLY request log. A request is not physical APPLY, ACK, or PWM."""
+
+    def __init__(self) -> None:
+        self.requests: list[str] = []
+
+    def apply(self) -> str:
+        self.requests.append('APPLY')
+        return 'REQUESTED'
 
 
 class MockMotionSink:
@@ -92,7 +113,10 @@ class MissionBackend:
             raise MissionRejected('HOME to TARGET axis is missing')
         self.owner = owner
         self.sink = MockMotionSink()
+        self.brakes = MockBrakeSink()
         self.enabled = False
+        self._boot = BootGuard()
+        self._clear_safety()
         self.state = MissionState.INACTIVE
         self.mission_id: str | None = None
         self.reason = ''
@@ -140,6 +164,8 @@ class MissionBackend:
         self.stop_confirmed = False
         self._previous = None
         self._last_acquired = None
+        self._boot = BootGuard()
+        self._clear_safety()
         self.state = MissionState.PREPARED
         self.sink.zero()
         return self.mission_id
@@ -151,6 +177,7 @@ class MissionBackend:
             raise MissionRejected('Isolated test admission required')
         if self._stop_latched():
             raise MissionRejected('STOP latched')
+        self.admission_valid = True
         self.state = MissionState.ADMITTED
 
     def start(self) -> None:
@@ -172,8 +199,10 @@ class MissionBackend:
         if self.state is not MissionState.RUNNING:
             self.sink.zero()
             return self.status()
-        if self._stop_latched():
-            self._end(MissionState.ABORTED, 'STOP')
+        fault = self._safety_fault(pose)
+        if fault is not None:
+            state, reason, channel_down = fault
+            self._end(state, reason, channel_down=channel_down)
             return self.status()
         if isinstance(pose, dict) and 'optical_measurement' in pose:
             sample = self._optical_sample(pose)
@@ -187,6 +216,12 @@ class MissionBackend:
         if sample is None:
             self._end(MissionState.FAULT, 'INVALID_POSE')
             return self.status()
+        if isinstance(pose, dict) and pose.get('velocity') == 'UNAVAILABLE':
+            self.speed_state = 'UNKNOWN'
+            self.stop_confirmed = False
+            self._end(MissionState.FAULT, 'UNKNOWN_SPEED')
+            return self.status()
+        apply_already = self._apply_requested
         command = self.controller.tick(sample)
         self.last_note = command.note
         if command.phase is Phase.FAULT or command.note == 'POSE_STALE':
@@ -197,6 +232,14 @@ class MissionBackend:
             return self.status()
         if abs(command.duty) > VESC_DUTY_LIMIT + 1e-12:
             self._end(MissionState.FAULT, 'DUTY_LIMIT')
+            return self.status()
+        if command.direction is Direction.REVERSE or command.duty < 0:
+            self._block_reverse(command)
+            return self.status()
+        if command.note == 'WAIT_STOP_BEFORE_REVERSAL':
+            self._stop_requested = True
+        if command.note == 'MISSION_COMPLETE' or self._home_pending:
+            self._home_gate(pose, command, apply_already)
             return self.status()
         self._record(command)
         if self.state is MissionState.COMPLETED:
@@ -221,7 +264,139 @@ class MissionBackend:
             'along_m': self.along_m,
             'speed_state': self.speed_state,
             'stop_confirmed': self.stop_confirmed,
+            'reverse_admitted': self.reverse_admitted,
+            'brake_request': self.brake_request,
+            'brake_state': self.brake_state,
+            'command_delivery': self.command_delivery,
+            'physical_stop': 'UNKNOWN',
+            'admission_valid': self.admission_valid,
+            'ack_accepted': self.ack_accepted,
+            'auto_resume': False,
         }
+
+    def _clear_safety(self) -> None:
+        self.admission_valid = False
+        self.reverse_admitted = False
+        self.brake_request = None
+        self.brake_state = 'UNKNOWN'
+        self.command_delivery = 'MOCK'
+        self.ack_accepted = False
+        self._apply_requested = False
+        self._home_pending = False
+        self._stop_requested = False
+        self._movement_was_allowed = False
+        self.arm_calls = 0
+        self.release_calls = 0
+        self.reset_calls = 0
+
+    def _block_reverse(self, command) -> None:
+        # RELEASE, STOP RESET and ARM are not accepted in this stage.
+        self.reverse_admitted = False
+        self.reason = 'REVERSE_BLOCKED_PENDING_ACCEPTANCE'
+        self.last_note = 'REVERSE_BLOCKED'
+        if command.note == 'LEG_ADVANCE':
+            self.reached.append(self.controller.waypoints[self.controller.index - 1])
+        self.sink.zero()
+
+    def _home_gate(self, pose, command, apply_already: bool) -> None:
+        self._home_pending = True
+        self.sink.zero()
+        if not apply_already:
+            self._request_apply(delivered=True)
+            self.stop_confirmed = False
+            self.last_note = 'HOME_APPLY_REQUESTED'
+            self.reason = 'WAIT_BRAKE_CONFIRMATION'
+            return
+        physical = _brake_physical(pose)
+        if physical == 'UNAVAILABLE':
+            self._end(MissionState.FAULT, 'BRAKE_UNCONFIRMED', channel_down=True)
+            return
+        self.brake_state = 'APPLIED' if physical == 'APPLIED' else 'UNKNOWN'
+        if physical != 'APPLIED':
+            self.last_note = 'BRAKE_UNCONFIRMED'
+            self.reason = 'WAIT_BRAKE_CONFIRMATION'
+            return
+        if not (self._stop_requested and self.stop_confirmed and self.admission_valid):
+            self.stop_confirmed = False
+            self.reason = 'WAIT_STOP_CONFIRMATION'
+            return
+        self.reached.append(self.controller.waypoints[-1])
+        if self.reached == [0.0, 2.0, 0.0]:
+            self.state = MissionState.COMPLETED
+            self.reason = 'MISSION_COMPLETE'
+            self.last_note = 'MISSION_COMPLETE'
+        else:
+            self._end(MissionState.FAULT, 'ROUTE_INCOMPLETE')
+
+    def _request_apply(self, *, delivered: bool) -> None:
+        self.brakes.apply()
+        self.brake_request = 'APPLY'
+        self._apply_requested = True
+        self.brake_state = 'UNKNOWN'
+        self.command_delivery = 'MOCK' if delivered else 'UNKNOWN'
+
+    def _safety_fault(self, pose):
+        if self._stop_latched() or (isinstance(pose, dict) and pose.get('stop') is True):
+            return MissionState.ABORTED, 'STOP', False
+        if self._inhibit_blocked(pose):
+            return MissionState.ABORTED, 'INHIBIT', False
+        if isinstance(pose, dict) and (pose.get('bumper') == BUMPER_CONTACT or pose.get('contact') == BUMPER_CONTACT):
+            return MissionState.ABORTED, 'BUMPER', False
+        if isinstance(pose, dict) and pose.get('owner_link') == 'LOST':
+            if 'OWNER_LOST' in auto_failsafe_causes():
+                return MissionState.FAULT, 'OWNER_LOST', True
+        if isinstance(pose, dict) and pose.get('ipc') == 'ERROR':
+            return MissionState.FAULT, 'IPC_FAULT', True
+        if isinstance(pose, dict) and pose.get('wifi_up') is False:
+            if source_loss_effect('AUTO') == 'SAFE_STOP':
+                return MissionState.FAULT, 'WIFI_LOST', True
+        if isinstance(pose, dict) and (
+            pose.get('movement_permission') == 'REVOKED'
+            or (self._movement_was_allowed and not self._movement_allowed())
+        ):
+            return MissionState.ABORTED, 'MOVEMENT_REVOKED', False
+        if self._movement_allowed():
+            self._movement_was_allowed = True
+        if isinstance(pose, dict):
+            self._note_ack(pose.get('ipc_ack_age_s'))
+            heartbeat = _heartbeat_lost(pose.get('fc'))
+            if heartbeat:
+                return MissionState.FAULT, 'HEARTBEAT_LOST', True
+            boot = pose.get('time_boot_ms')
+            fc = pose.get('fc')
+            if boot is None and isinstance(fc, dict):
+                boot = fc.get('time_boot_ms')
+            if boot is not None and self._boot.observe(boot)['reboot']:
+                return MissionState.ABORTED, 'FC_REBOOT', True
+        return None
+
+    def _note_ack(self, age) -> None:
+        self.ack_accepted = False
+        if age is None:
+            return
+        try:
+            age = float(age)
+        except (TypeError, ValueError):
+            self.ack_accepted = False
+            return
+        if math.isfinite(age) and 0.0 <= age <= ACK_LEASE_S:
+            self.ack_accepted = True
+
+    def _inhibit_blocked(self, pose) -> bool:
+        if isinstance(pose, dict) and pose.get('inhibit') is True:
+            return True
+        owner = self.owner
+        if owner is None:
+            return False
+        try:
+            blocked = getattr(owner, 'inhibit_blocked', None)
+            if callable(blocked):
+                return bool(blocked())
+            if hasattr(owner, 'snapshot'):
+                return bool(getattr(owner.snapshot(), 'inhibit_blocked', False))
+        except (AttributeError, TypeError):
+            return True
+        return False
 
     def _record(self, command) -> None:
         if command.note == 'LEG_ADVANCE':
@@ -330,7 +505,7 @@ class MissionBackend:
             controller_speed = measured
         return PoseSample(self.along_m, yaw_rad, controller_speed, True)
 
-    def _end(self, state: MissionState, reason: str) -> None:
+    def _end(self, state: MissionState, reason: str, *, channel_down: bool = False) -> None:
         if self.state is MissionState.RUNNING:
             self.controller.stop()
         if self.state in (MissionState.PREPARED, MissionState.ADMITTED, MissionState.RUNNING):
@@ -340,7 +515,15 @@ class MissionBackend:
         self._last_acquired = None
         self.speed_state = 'UNKNOWN'
         self.stop_confirmed = False
+        self.reverse_admitted = False
+        self._home_pending = False
+        self.admission_valid = False
         self.sink.zero()
+        if not self._apply_requested:
+            self._request_apply(delivered=not channel_down)
+        if channel_down:
+            self.command_delivery = 'UNKNOWN'
+            self.brake_state = 'UNKNOWN'
 
     def _stop_latched(self) -> bool:
         owner = self.owner
@@ -414,6 +597,30 @@ def _gyro(raw, now: float):
     if gyro.measured_at > now:
         return None
     return gyro
+
+
+def _brake_physical(pose) -> str:
+    if not isinstance(pose, dict):
+        return 'UNKNOWN'
+    if pose.get('brake_channel') == 'UNAVAILABLE':
+        return 'UNAVAILABLE'
+    if pose.get('brake_physical') == 'APPLIED':
+        return 'APPLIED'
+    return 'UNKNOWN'
+
+
+def _heartbeat_lost(fc) -> bool:
+    if not isinstance(fc, dict):
+        return False
+    if fc.get('heartbeat_fresh') is False:
+        return True
+    if 'heartbeat_age_s' not in fc:
+        return False
+    try:
+        age = float(fc['heartbeat_age_s'])
+    except (TypeError, ValueError):
+        return True
+    return not math.isfinite(age) or age > HEARTBEAT_MAX_S
 
 
 def _fc_confirmed(fc) -> bool:
