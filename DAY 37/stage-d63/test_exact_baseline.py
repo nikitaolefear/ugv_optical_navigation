@@ -81,6 +81,13 @@ INDEX_SCRIPT_BASE = (
 )
 INDEX_INCLUDE = "</section></section>\n{% include 'mission_section.html' %}\n{% if not can('demo.control') %}"
 INDEX_INCLUDE_BASE = "</section></section>\n{% if not can('demo.control') %}"
+INDEX_GUARD = (
+    '<script>(function(){var native=Document.prototype.getElementById;'
+    'Document.prototype.getElementById=function(id){var node=native.call(this,id);'
+    'if(node||(id!=="x"&&id!=="y"&&id!=="yaw"))return node;return{textContent:""};};})();</script>'
+)
+INDEX_DISPLAY = '<span id="voltage-age"></span></p></div>'
+INDEX_DISPLAY_BASE = '<span id="voltage-age"></span></p><p>Yaw: <b id="yaw">UNKNOWN</b></p></div>'
 
 HOLD_INIT = '    production = None\n    mission_runtime = None\n    mode_change = None\n'
 HOLD_INIT_BASE = '    production = None\n    mode_change = None\n'
@@ -135,7 +142,12 @@ def _restore_app(text: str) -> str:
 
 
 def _restore_index(text: str) -> str:
-    for old, new in ((INDEX_SCRIPT, INDEX_SCRIPT_BASE), (INDEX_INCLUDE, INDEX_INCLUDE_BASE)):
+    for old, new in (
+        (INDEX_SCRIPT, INDEX_SCRIPT_BASE),
+        (INDEX_INCLUDE, INDEX_INCLUDE_BASE),
+        (INDEX_GUARD, ''),
+        (INDEX_DISPLAY, INDEX_DISPLAY_BASE),
+    ):
         if text.count(old) != 1:
             raise AssertionError('index.html insertion is not unique')
         text = text.replace(old, new, 1)
@@ -409,7 +421,13 @@ class ExactBaselineTests(unittest.TestCase):
         self.assertIn('id="brake-panel"', html)
         self.assertIn('id="brake-apply"', INDEX_PATH.read_text(encoding='utf-8'))
         self.assertIn('id="stop"', html)
-        self.assertIn('id="yaw"', html)
+        self.assertIn('id="connection"', html)
+        self.assertIn('id="voltage"', html)
+        self.assertIn('csrf-token', html)
+        self.assertNotIn('id="yaw"', html)
+        self.assertNotIn('Yaw:', html)
+        self.assertNotIn('id="x"', html)
+        self.assertNotIn('id="y"', html)
         section = SECTION_PATH.read_text(encoding='utf-8').lower()
         for word in ('yaw', 'duty', 'aruco', 'mavlink', 'ekf'):
             self.assertNotIn(word, section)

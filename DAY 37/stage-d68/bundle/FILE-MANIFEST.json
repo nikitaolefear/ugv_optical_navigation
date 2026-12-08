@@ -1,0 +1,257 @@
+{
+  "targets": [
+    {
+      "path": "frontend/DAY 34/patches/linear-motion/linear_controller.py",
+      "role": "runtime-add",
+      "source": "DAY 34/patches/linear-motion/linear_controller.py",
+      "before": null,
+      "after": "de0e46dd6a11c6362c62f502fd88b55bb81be3ee877f5ab75fec57b2c2492679"
+    },
+    {
+      "path": "frontend/DAY 34/prep/along_track.py",
+      "role": "runtime-add",
+      "source": "DAY 34/prep/along_track.py",
+      "before": null,
+      "after": "2c7abd6401f6060c1f7682bbd995f3b63c1c20bc5c806315f3ca417fddeea923"
+    },
+    {
+      "path": "frontend/DAY 35/stage-b-final-package/ugv-stage-b-final-source-9f84da1/DAY 31/patches/web-manual-service/payload/production_stop/control_authority.py",
+      "role": "runtime-add",
+      "source": "DAY 31/patches/web-manual-service/payload/production_stop/control_authority.py",
+      "before": null,
+      "after": "22ab653978888c99bc0286fabec801f4ff3a581bebcb92a775b8e794d03139bb"
+    },
+    {
+      "path": "frontend/DAY 35/stage-b-final-package/ugv-stage-b-final-source-9f84da1/DAY 32/patches/fc-reboot-safety/fc_boot_guard.py",
+      "role": "runtime-add",
+      "source": "DAY 32/patches/fc-reboot-safety/fc_boot_guard.py",
+      "before": null,
+      "after": "f6630fcbd5d150acd7b1a38a29ad5634b0fb7d1d2d757933b52861f1b691acf2"
+    },
+    {
+      "path": "frontend/DAY 36/stage-c1/mission_backend.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-c1/mission_backend.py",
+      "before": null,
+      "after": "631091dccdc14cf965047be4f5fd04d7829d2620a84c0eae55ab727c2989c8cf"
+    },
+    {
+      "path": "frontend/DAY 36/stage-c2/odometry_twist.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-c2/odometry_twist.py",
+      "before": null,
+      "after": "b491f167855e1307419c79c271cb173ea888d52a969549892b79b4158aa679cc"
+    },
+    {
+      "path": "frontend/DAY 36/stage-d1/velocity_stationary.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-d1/velocity_stationary.py",
+      "before": null,
+      "after": "1fbdf9225f8d57a1c930d946acd24839073c12013804bd1349b0bec6a9d07cce"
+    },
+    {
+      "path": "frontend/DAY 36/stage-d3/owner_mission.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-d3/owner_mission.py",
+      "before": null,
+      "after": "168239e2db3339dd8f2a7b9a0137e28df3e61dbfa2e809f5ed242d15f49786e3"
+    },
+    {
+      "path": "frontend/DAY 36/stage-d4/hmi_mission.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-d4/hmi_mission.py",
+      "before": null,
+      "after": "887fc00ceb4348b4e6a9c7d2c67a909edd6defaae7bef1d4e9d34a2109974f5e"
+    },
+    {
+      "path": "frontend/auth/web_hmi/app.py",
+      "role": "stage-b-replace",
+      "source": "DAY 37/stage-d63/candidate/web_hmi/app.py",
+      "before": "7eb621d2ab7d73fac807453de81097e0496c0dcfd4e8d86784a4d7d4e3e0bf2b",
+      "after": "ab672a31a1d95395c498cb3fa26eac2df953c9779a243c7be8228f2e06fea394"
+    },
+    {
+      "path": "frontend/auth/web_hmi/static/mission_hmi.js",
+      "role": "runtime-add",
+      "source": "DAY 37/stage-d63/candidate/web_hmi/static/mission_hmi.js",
+      "before": null,
+      "after": "182913042db3d74ada6634a5c733522b360ddadc23dded6b3ac43611c0a8a821"
+    },
+    {
+      "path": "frontend/auth/web_hmi/templates/index.html",
+      "role": "stage-b-replace",
+      "source": "DAY 37/stage-d63/candidate/web_hmi/templates/index.html",
+      "before": "84a60aca93bdf63a9fcd10b091540717568a4ff26c349ccf49a08913390dc8da",
+      "after": "0d4faf675b9074176868f7c5122d7a5b8341d34b5002bd88e4fa01f54b8a3886"
+    },
+    {
+      "path": "frontend/auth/web_hmi/templates/mission_section.html",
+      "role": "runtime-add",
+      "source": "DAY 37/stage-d63/candidate/web_hmi/templates/mission_section.html",
+      "before": null,
+      "after": "74e615dcaf628dbe9873c47d7067212fcf83e26133e4c2b0bca7458c6c0b2da6"
+    },
+    {
+      "path": "frontend/pose_transform_2d.py",
+      "role": "runtime-add",
+      "source": "pose_transform_2d.py",
+      "before": null,
+      "after": "0580d2324699e65b2cc1cfb8f6a7886b8960e0a6c8731e18d6da1ae0a8ee5d4a"
+    },
+    {
+      "path": "owner/DAY 34/patches/linear-motion/linear_controller.py",
+      "role": "runtime-add",
+      "source": "DAY 34/patches/linear-motion/linear_controller.py",
+      "before": null,
+      "after": "de0e46dd6a11c6362c62f502fd88b55bb81be3ee877f5ab75fec57b2c2492679"
+    },
+    {
+      "path": "owner/DAY 34/prep/along_track.py",
+      "role": "runtime-add",
+      "source": "DAY 34/prep/along_track.py",
+      "before": null,
+      "after": "2c7abd6401f6060c1f7682bbd995f3b63c1c20bc5c806315f3ca417fddeea923"
+    },
+    {
+      "path": "owner/DAY 35/stage-b-final-package/ugv-stage-b-final-source-9f84da1/DAY 31/patches/web-manual-service/payload/production_stop/control_authority.py",
+      "role": "runtime-add",
+      "source": "DAY 31/patches/web-manual-service/payload/production_stop/control_authority.py",
+      "before": null,
+      "after": "22ab653978888c99bc0286fabec801f4ff3a581bebcb92a775b8e794d03139bb"
+    },
+    {
+      "path": "owner/DAY 35/stage-b-final-package/ugv-stage-b-final-source-9f84da1/DAY 32/patches/fc-reboot-safety/fc_boot_guard.py",
+      "role": "runtime-add",
+      "source": "DAY 32/patches/fc-reboot-safety/fc_boot_guard.py",
+      "before": null,
+      "after": "f6630fcbd5d150acd7b1a38a29ad5634b0fb7d1d2d757933b52861f1b691acf2"
+    },
+    {
+      "path": "owner/DAY 36/stage-c1/mission_backend.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-c1/mission_backend.py",
+      "before": null,
+      "after": "631091dccdc14cf965047be4f5fd04d7829d2620a84c0eae55ab727c2989c8cf"
+    },
+    {
+      "path": "owner/DAY 36/stage-c2/odometry_twist.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-c2/odometry_twist.py",
+      "before": null,
+      "after": "b491f167855e1307419c79c271cb173ea888d52a969549892b79b4158aa679cc"
+    },
+    {
+      "path": "owner/DAY 36/stage-d1/velocity_stationary.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-d1/velocity_stationary.py",
+      "before": null,
+      "after": "1fbdf9225f8d57a1c930d946acd24839073c12013804bd1349b0bec6a9d07cce"
+    },
+    {
+      "path": "owner/DAY 36/stage-d3/owner_mission.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-d3/owner_mission.py",
+      "before": null,
+      "after": "168239e2db3339dd8f2a7b9a0137e28df3e61dbfa2e809f5ed242d15f49786e3"
+    },
+    {
+      "path": "owner/DAY 36/stage-d6/owner_runtime.py",
+      "role": "runtime-add",
+      "source": "DAY 36/stage-d6/owner_runtime.py",
+      "before": null,
+      "after": "136aa8aa40405694d9b8933fc504d652fdbce88395e975096761b8d50e6555df"
+    },
+    {
+      "path": "owner/DAY 37/stage-d63/mission_owner_hook.py",
+      "role": "runtime-add",
+      "source": "DAY 37/stage-d63/mission_owner_hook.py",
+      "before": null,
+      "after": "d8315872e87448ebaecdd02f4d12154940939218271b20f6fcecce359f363425"
+    },
+    {
+      "path": "owner/owner/stop_latch_test/hold_runner.py",
+      "role": "stage-b-replace",
+      "source": "DAY 37/stage-d63/candidate/owner/stop_latch_test/hold_runner.py",
+      "before": "ed9f67fdf45eee4e725edb46e11e58296882c5ebd17d09bda91f221c65f19488",
+      "after": "515443228dc8e14a22fe52d01a3e05d5ac84c9dcf4a6c7a50d78e5fe379b6abd"
+    },
+    {
+      "path": "owner/pose_transform_2d.py",
+      "role": "runtime-add",
+      "source": "pose_transform_2d.py",
+      "before": null,
+      "after": "0580d2324699e65b2cc1cfb8f6a7886b8960e0a6c8731e18d6da1ae0a8ee5d4a"
+    }
+  ],
+  "dependencies": [
+    {
+      "path": "frontend/auth/web_hmi/static/brakes.js",
+      "sha256": "454ce5964ebf399c2042b38a440dab6acd7184eb7ad066cded840f476a4d9d99",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "frontend/auth/web_hmi/telemetry_bridge.py",
+      "sha256": "c0d42266fb63ba1684b0bf780b70da4803a4c546be5e150882e43934ccffce12",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "frontend/disarm_control/gateway.py",
+      "sha256": "acda624468bc5f3f72362f2e7fa3f818a849e5097a66940842cb080310de13fc",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "frontend/disarm_control/ipc.py",
+      "sha256": "3512fd0a81a2952396f60433737c4cdc3eb4d74a9ffa9f039d58106bcfad3e25",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/disarm_control/ipc.py",
+      "sha256": "c119bccd32d0326679482a519476613cb51f004ea9cc588b6b24333dd7bdd7bf",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/owner/web_hmi/fc_boot_guard.py",
+      "sha256": "f6630fcbd5d150acd7b1a38a29ad5634b0fb7d1d2d757933b52861f1b691acf2",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/owner/web_hmi/pixhawk_telemetry.py",
+      "sha256": "4466012cde00d879b486e522b21045380541d75b4151067796b431fb8eec5b71",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/production_stop/bench_brake_link.py",
+      "sha256": "1b84d71e4766c57aa8ca95534930199001e7db1674ff0ab5f199ebe8047600af",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/production_stop/brake_link.py",
+      "sha256": "19dc0a538a50dccbf2c6b00dfc36f967fcb983efa0e41d0ae51c42636af2a1ae",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/production_stop/control_authority.py",
+      "sha256": "22ab653978888c99bc0286fabec801f4ff3a581bebcb92a775b8e794d03139bb",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/production_stop/owner_bridge.py",
+      "sha256": "b9135d9d6448feb079bd8179de6c3a6aa48a6953c4875cfb766de4860c6accdd",
+      "role": "stage-b-unchanged"
+    },
+    {
+      "path": "owner/production_stop/web_manual_link.py",
+      "sha256": "329f8e4d842b1906e22f4cd3a66bdc6ee89ef726a026eec81300b6029955b9b1",
+      "role": "stage-b-unchanged"
+    }
+  ],
+  "not_in_package": [
+    "pixhawk lua",
+    "nginx",
+    "tls",
+    "vesc",
+    "tests",
+    "screenshots",
+    "private baseline"
+  ]
+}
