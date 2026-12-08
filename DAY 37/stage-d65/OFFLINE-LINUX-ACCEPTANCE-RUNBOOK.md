@@ -2,7 +2,7 @@
 
 The sealed installer is `DAY 37/stage-d64/bundle/bundle.py`. Do not edit it. Do not copy the private baseline into git. Do not use the Raspberry Pi, Pixhawk, serial, camera, or actuators.
 
-This runbook was not executed. WSL2 is not installed, and this session is not elevated.
+The procedure below was executed on 08.12.2026 in Ubuntu 24.04.5 under WSL2. The result is `DAY 37/STAGE-D65-OFFLINE-ACCEPTANCE-FINAL.md`. Destinations are the installer `live()` paths: the owner root is `/var/lib/ugv-day30-4e59f5a/payload`, so `owner/disarm_control/ipc.py` lands at `payload/disarm_control/ipc.py`.
 
 ## Windows commands for the operator
 
@@ -107,14 +107,14 @@ copy_base frontend/disarm_control/gateway.py /opt/ugv-disarm/package/disarm_cont
 copy_base frontend/disarm_control/ipc.py /opt/ugv-disarm/package/disarm_control/ipc.py
 
 copy_staged owner/owner/stop_latch_test/hold_runner.py /var/lib/ugv-day30-4e59f5a/payload/owner/stop_latch_test/hold_runner.py
-copy_staged owner/disarm_control/ipc.py /var/lib/ugv-day30-4e59f5a/payload/owner/disarm_control/ipc.py
+copy_staged owner/disarm_control/ipc.py /var/lib/ugv-day30-4e59f5a/payload/disarm_control/ipc.py
 copy_staged owner/owner/web_hmi/fc_boot_guard.py /var/lib/ugv-day30-4e59f5a/payload/owner/web_hmi/fc_boot_guard.py
 copy_staged owner/owner/web_hmi/pixhawk_telemetry.py /var/lib/ugv-day30-4e59f5a/payload/owner/web_hmi/pixhawk_telemetry.py
-copy_staged owner/production_stop/control_authority.py /var/lib/ugv-day30-4e59f5a/payload/owner/production_stop/control_authority.py
-copy_staged owner/production_stop/owner_bridge.py /var/lib/ugv-day30-4e59f5a/payload/owner/production_stop/owner_bridge.py
-copy_staged owner/production_stop/web_manual_link.py /var/lib/ugv-day30-4e59f5a/payload/owner/production_stop/web_manual_link.py
-copy_base owner/production_stop/brake_link.py /var/lib/ugv-day30-4e59f5a/payload/owner/production_stop/brake_link.py
-copy_base owner/production_stop/bench_brake_link.py /var/lib/ugv-day30-4e59f5a/payload/owner/production_stop/bench_brake_link.py
+copy_staged owner/production_stop/control_authority.py /var/lib/ugv-day30-4e59f5a/payload/production_stop/control_authority.py
+copy_staged owner/production_stop/owner_bridge.py /var/lib/ugv-day30-4e59f5a/payload/production_stop/owner_bridge.py
+copy_staged owner/production_stop/web_manual_link.py /var/lib/ugv-day30-4e59f5a/payload/production_stop/web_manual_link.py
+copy_base owner/production_stop/brake_link.py /var/lib/ugv-day30-4e59f5a/payload/production_stop/brake_link.py
+copy_base owner/production_stop/bench_brake_link.py /var/lib/ugv-day30-4e59f5a/payload/production_stop/bench_brake_link.py
 
 install -m 0644 "$WORK/bundle/recovery/start_hold_only.py" /usr/local/libexec/ugv/start_hold_only.py
 install -m 0644 "$WORK/bundle/recovery/zzzz-day30-4e59f5a.conf" /etc/systemd/system/ugv-hmi.service.d/zzzz-day30-4e59f5a.conf
@@ -295,6 +295,19 @@ PY
 ```
 
 If `interrupt-ok` is not printed, do not repair the tree by hand. Record the live digests and stop. A mixed tree is a failed acceptance.
+
+Killed process, on a fresh Stage B copy. This is not the EIO test. `SIGKILL` skips the installer's exception handler. The tree must be partial, and only then does the normal rollback run:
+
+```bash
+set +e
+PYTHONDONTWRITEBYTECODE=1 strace -f -o /var/tmp/d65-kill.txt -e inject=rename:signal=KILL:when=3 python3 bundle.py install .
+code=$?
+set -e
+test "$code" -ne 0
+python3 bundle.py rollback .
+```
+
+`rollback-ok` must again be `3 23`. Ubuntu 24.04 on this machine issues `rename`, so `inject=rename` matches the syscall.
 
 ## Still blocked
 
