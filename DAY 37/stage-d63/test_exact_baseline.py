@@ -81,11 +81,6 @@ INDEX_SCRIPT_BASE = (
 )
 INDEX_INCLUDE = "</section></section>\n{% include 'mission_section.html' %}\n{% if not can('demo.control') %}"
 INDEX_INCLUDE_BASE = "</section></section>\n{% if not can('demo.control') %}"
-INDEX_GUARD = (
-    '<script>(function(){var native=Document.prototype.getElementById;'
-    'Document.prototype.getElementById=function(id){var node=native.call(this,id);'
-    'if(node||(id!=="x"&&id!=="y"&&id!=="yaw"))return node;return{textContent:""};};})();</script>'
-)
 INDEX_DISPLAY = '<span id="voltage-age"></span></p></div>'
 INDEX_DISPLAY_BASE = '<span id="voltage-age"></span></p><p>Yaw: <b id="yaw">UNKNOWN</b></p></div>'
 
@@ -145,7 +140,6 @@ def _restore_index(text: str) -> str:
     for old, new in (
         (INDEX_SCRIPT, INDEX_SCRIPT_BASE),
         (INDEX_INCLUDE, INDEX_INCLUDE_BASE),
-        (INDEX_GUARD, ''),
         (INDEX_DISPLAY, INDEX_DISPLAY_BASE),
     ):
         if text.count(old) != 1:

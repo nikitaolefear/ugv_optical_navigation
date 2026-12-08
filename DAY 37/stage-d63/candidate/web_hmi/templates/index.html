@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uk"><head><meta charset="utf-8"><script>(function(){var native=Document.prototype.getElementById;Document.prototype.getElementById=function(id){var node=native.call(this,id);if(node||(id!=="x"&&id!=="y"&&id!=="yaw"))return node;return{textContent:""};};})();</script><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf }}"><title>UGV №1 — HMI v0.3</title><link rel="stylesheet" href="/static/style.css?v=pixhawk-actions-20261117"><script src="/static/account.js" defer></script><script src="/static/brakes.js?v=day31-454ce5964ebf" defer></script><script src="/static/disarm.js?v=pixhawk-actions-20261117" defer></script><script src="/static/app.js?v=telemetry-no-freshness-20261116" defer></script><script src="/static/mission_hmi.js?v=day37-d63" defer></script></head>
 <body data-control="{{ 'yes' if can('demo.control') else 'no' }}" data-status="{{ 'yes' if can('status.view') else 'no' }}" data-telemetry="{{ 'yes' if can('telemetry.view') else 'no' }}"><main>{% include 'account.html' %}<h1>UGV №1 <small>HMI v0.3</small></h1>
 <aside><strong>DEMO · телеметрія Pixhawk · DISARM</strong><p>Фізичний E-STOP незалежний від Web HMI. Вебкнопка DISARM не замінює його.</p></aside>
