@@ -1,0 +1,54 @@
+<section id="mission-panel">
+  <h2>Автономне завдання</h2>
+  <p id="mission-task"></p>
+  <p id="mission-motion"></p>
+  <p id="mission-phase"></p>
+  <p id="mission-ready"></p>
+  <p id="mission-start_block"></p>
+  <p id="mission-optical"></p>
+  <p id="mission-connection"></p>
+  <p id="mission-owner"></p>
+  <p id="mission-brakes"></p>
+  <p id="mission-target_point"></p>
+  <p id="mission-stop_request"></p>
+  <p id="mission-optical_still"></p>
+  <p id="mission-apply_request"></p>
+  <p id="mission-pwm_both"></p>
+  <p id="mission-brake_physical"></p>
+  <p id="mission-operator_wait"></p>
+  <p id="mission-operator_recorded"></p>
+  <p id="mission-return_blocked"></p>
+  <p id="mission-completion"></p>
+  <p id="mission-scenario_a"></p>
+  <p id="mission-scenario_b"></p>
+  <p id="mission-scenario_c"></p>
+  <p id="mission-result"></p>
+  <p id="mission-stop_delivery"></p>
+  <p id="mission-still"></p>
+  <p id="mission-stop_tablet"></p>
+  <p id="mission-session_valid"></p>
+  <p id="mission-live_mission"></p>
+  <p id="mission-power1"></p>
+  <p id="mission-hardware_acceptance"></p>
+  <div class="buttons">
+    <button id="mission-prepare" type="button">ПІДГОТУВАТИ</button>
+    <button id="mission-start" type="button">START</button>
+    <button id="mission-cancel" type="button">СКАСУВАТИ ПІДГОТОВКУ</button>
+    <button id="mission-stop" class="stop" type="button">STOP</button>
+  </div>
+  <form id="mission-observation">
+    <p>Огляд гальм оператором. Це запис моменту, не автоматичний feedback.</p>
+    <label>Контрольна точка <input id="mission-checkpoint" name="checkpoint" autocomplete="off"></label>
+    <label>Ліве гальмо підтверджено <input id="mission-left" name="left" type="checkbox"></label>
+    <label>Праве гальмо підтверджено <input id="mission-right" name="right" type="checkbox"></label>
+    <label>Спостережуване положення
+      <select id="mission-position" name="position">
+        <option value="не видно">не видно</option>
+        <option value="притиснуті">притиснуті</option>
+        <option value="не притиснуті">не притиснуті</option>
+      </select>
+    </label>
+    <label>Примітка про несправність <input id="mission-fault" name="fault_note" autocomplete="off"></label>
+    <button type="submit">ЗАФІКСУВАТИ ОГЛЯД</button>
+  </form>
+</section>
