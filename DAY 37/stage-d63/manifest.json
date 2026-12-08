@@ -1,0 +1,36 @@
+{
+  "stage": "D6.3",
+  "date": "2026-12-08",
+  "base_sha": "d5463420554e67d9ffc7ec5dde0f83f2cff60320",
+  "stage_b_commit": "98d8643150f17bb1a747a0b94ae258f7cfe5bab9",
+  "stage_b_source": {
+    "name": "ugv-stage-b-final-source-9f84da1.zip",
+    "size": 147639,
+    "sha256": "cfa7b0c66730c1fbbea82bf9af1a8268a2ca721e209df56ddfa7243ed876afaf"
+  },
+  "depends_on_stage_b": {
+    "app.py": "7eb621d2ab7d73fac807453de81097e0496c0dcfd4e8d86784a4d7d4e3e0bf2b",
+    "index.html_original": "d024e30a6d986e41dc0184e1be9f526a9e5f85383654e39905f3fb202c53c4d3",
+    "index.html_staged": "84a60aca93bdf63a9fcd10b091540717568a4ff26c349ccf49a08913390dc8da",
+    "hold_runner.py_original": "554a77f44eb28eea20862460b8e9354bdc33c55573f6de9117f59b35f3f1f3b3",
+    "hold_runner.py_staged": "ed9f67fdf45eee4e725edb46e11e58296882c5ebd17d09bda91f221c65f19488"
+  },
+  "staged_payload": "DAY 33/STAGE-B-SHA256SUMS 35/35 matched in the isolated offline bundle",
+  "cd_files": {
+    "DAY 37/stage-d63/candidate/web_hmi/app.py": "ab672a31a1d95395c498cb3fa26eac2df953c9779a243c7be8228f2e06fea394",
+    "DAY 37/stage-d63/candidate/web_hmi/templates/index.html": "104974c8bfbfb073b58596ed5e4d0834998a419c40e76d7ba99e297d1264d29e",
+    "DAY 37/stage-d63/candidate/web_hmi/templates/mission_section.html": "74e615dcaf628dbe9873c47d7067212fcf83e26133e4c2b0bca7458c6c0b2da6",
+    "DAY 37/stage-d63/candidate/web_hmi/static/mission_hmi.js": "182913042db3d74ada6634a5c733522b360ddadc23dded6b3ac43611c0a8a821",
+    "DAY 37/stage-d63/candidate/owner/stop_latch_test/hold_runner.py": "515443228dc8e14a22fe52d01a3e05d5ac84c9dcf4a6c7a50d78e5fe379b6abd",
+    "DAY 37/stage-d63/mission_owner_hook.py": "d8315872e87448ebaecdd02f4d12154940939218271b20f6fcecce359f363425"
+  },
+  "runtime_dependencies": {
+    "DAY 36/stage-d4/hmi_mission.py": "887fc00ceb4348b4e6a9c7d2c67a909edd6defaae7bef1d4e9d34a2109974f5e",
+    "DAY 36/stage-d6/owner_runtime.py": "136aa8aa40405694d9b8933fc504d652fdbce88395e975096761b8d50e6555df",
+    "DAY 36/stage-d3/owner_mission.py": "168239e2db3339dd8f2a7b9a0137e28df3e61dbfa2e809f5ed242d15f49786e3"
+  },
+  "rollback": "Remove the D6.3 insertions from app.py, index.html, and hold_runner.py. The restored bytes are the Stage B pins above. Installer apply() was not executed.",
+  "install_verified": false,
+  "live_installation": "BLOCKED",
+  "live_mission": "BLOCKED"
+}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Автономне завдання · Sigma A1035</title>
+  <style>
+    html, body { margin: 0; background: #f4f1ea; color: #1a1a1a; font-family: "Segoe UI", sans-serif; }
+    #mission-panel { box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: .6rem .75rem .8rem; }
+    #mission-panel * { box-sizing: border-box; }
+    h1 { font-size: 1.7rem; margin: 0 0 .2rem; }
+    p { margin: .12rem 0; font-size: 1.15rem; line-height: 1.25; }
+    #mission-phase { font-size: 1.55rem; font-weight: 800; }
+    #mission-start_block, #mission-reverse_text { color: #7f1d1d; font-weight: 800; }
+    button { display: block; width: 100%; min-height: 3.4rem; margin: .4rem 0 0; font-size: 1.35rem; font-weight: 800; border-radius: .4rem; border: 3px solid #111; }
+    #mission-start { background: #1e3a5f; color: #fff; }
+    #mission-stop { background: #7f1d1d; color: #fff; }
+    #mission-prepare, #mission-cancel { background: #fff; }
+    button:disabled { opacity: .45; }
+  </style>
+</head>
+<body>
+  <main id="mission-panel">
+    <h1>Автономне завдання</h1>
+    <p id="mission-task"></p>
+    <p id="mission-motion"></p>
+    <p id="mission-phase"></p>
+    <p id="mission-ready"></p>
+    <p id="mission-start_block"></p>
+    <p id="mission-optical"></p>
+    <p id="mission-connection"></p>
+    <p id="mission-owner"></p>
+    <p id="mission-brakes"></p>
+    <p id="mission-result"></p>
+    <p id="mission-reverse_text"></p>
+    <p id="mission-route"></p>
+    <p id="mission-live_mission"></p>
+    <p id="mission-power1"></p>
+    <p id="mission-hardware_acceptance"></p>
+    <p id="mission-stop_request"></p>
+    <p id="mission-stop_delivery"></p>
+    <p id="mission-still"></p>
+    <p id="mission-stop_tablet"></p>
+    <button id="mission-prepare" type="button">ПІДГОТУВАТИ</button>
+    <button id="mission-start" type="button">START</button>
+    <button id="mission-cancel" type="button">СКАСУВАТИ ПІДГОТОВКУ</button>
+    <button id="mission-stop" type="button">STOP</button>
+  </main>
+  <script>
+    window.__csrf = '__CSRF__';
+    window.hmiFetch = (url, options) => fetch(url, options);
+  </script>
+  <script src="/mission_panel.js"></script>
+</body>
+</html>

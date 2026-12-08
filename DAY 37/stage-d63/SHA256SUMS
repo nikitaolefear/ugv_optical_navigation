@@ -1,0 +1,6 @@
+ab672a31a1d95395c498cb3fa26eac2df953c9779a243c7be8228f2e06fea394  DAY 37/stage-d63/candidate/web_hmi/app.py
+104974c8bfbfb073b58596ed5e4d0834998a419c40e76d7ba99e297d1264d29e  DAY 37/stage-d63/candidate/web_hmi/templates/index.html
+74e615dcaf628dbe9873c47d7067212fcf83e26133e4c2b0bca7458c6c0b2da6  DAY 37/stage-d63/candidate/web_hmi/templates/mission_section.html
+182913042db3d74ada6634a5c733522b360ddadc23dded6b3ac43611c0a8a821  DAY 37/stage-d63/candidate/web_hmi/static/mission_hmi.js
+515443228dc8e14a22fe52d01a3e05d5ac84c9dcf4a6c7a50d78e5fe379b6abd  DAY 37/stage-d63/candidate/owner/stop_latch_test/hold_runner.py
+d8315872e87448ebaecdd02f4d12154940939218271b20f6fcecce359f363425  DAY 37/stage-d63/mission_owner_hook.py
