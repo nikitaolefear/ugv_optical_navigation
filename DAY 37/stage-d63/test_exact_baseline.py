@@ -57,7 +57,57 @@ APP_PERMS = """        'pixhawk_disarm': 'pixhawk.disarm', 'pixhawk_disarm_statu
     }"""
 APP_PERMS_BASE = """        'pixhawk_disarm': 'pixhawk.disarm', 'pixhawk_disarm_status': 'pixhawk.disarm',
     }"""
+APP_BIND = '''def _published_runtime():
+    """Return the Owner runtime already attached in this process, if it is open."""
+    import sys
+    directories = [parent / 'DAY 37' / 'stage-d63' for parent in Path(__file__).resolve().parents]
+    directories.append(Path('/var/lib/ugv-day30-4e59f5a/payload/DAY 37/stage-d63'))
+    for directory in directories:
+        if not (directory / 'mission_owner_hook.py').is_file():
+            continue
+        if str(directory) not in sys.path:
+            sys.path.insert(0, str(directory))
+        import mission_owner_hook
+        runtime = getattr(mission_owner_hook, 'existing_runtime', None)
+        if runtime is not None and not getattr(runtime, 'closed', False):
+            return runtime
+    return None
+
+
+def _bind_existing_mission(mission_desk):
+    """Attach the existing MissionBackend. Do not construct an Owner or a second one."""
+    runtime = _published_runtime()
+    if runtime is None:
+        return mission_desk
+    if mission_desk is not None and getattr(mission_desk, 'mission', None) is not runtime.mission:
+        raise RuntimeError('Refusing a second MissionBackend')
+    if runtime.desk is not None:
+        if mission_desk is not None and mission_desk is not runtime.desk:
+            raise RuntimeError('Owner runtime already has a mission desk')
+        runtime.desk.runtime = runtime
+        return runtime.desk
+    if mission_desk is not None:
+        mission_desk.runtime = runtime
+        runtime.attach(mission_desk)
+        return mission_desk
+    import sys
+    for parent in Path(__file__).resolve().parents:
+        mission_dir = parent / 'DAY 36' / 'stage-d4'
+        if (mission_dir / 'hmi_mission.py').is_file():
+            if str(mission_dir) not in sys.path:
+                sys.path.insert(0, str(mission_dir))
+            break
+    from hmi_mission import MissionHmi
+    clock = runtime.clock if runtime.clock is not None else time.monotonic
+    desk = MissionHmi(runtime.mission, clock)
+    desk.runtime = runtime
+    runtime.attach(desk)
+    return desk
+
+
+'''
 APP_MOUNT = """    app.extensions['route_permissions'] = route_permissions
+    mission_desk = _bind_existing_mission(mission_desk)
     if mission_desk is not None:
         import sys
         for parent in Path(__file__).resolve().parents:
@@ -129,6 +179,7 @@ def _restore_app(text: str) -> str:
         (APP_SIGNATURE, APP_SIGNATURE_BASE),
         (APP_PERMS, APP_PERMS_BASE),
         (APP_MOUNT, '    return app\n'),
+        (APP_BIND, ''),
     ):
         if text.count(old) != 1:
             raise AssertionError('app.py insertion is not unique')
@@ -314,6 +365,8 @@ class ExactBaselineTests(unittest.TestCase):
         cls.create_app = staticmethod(_load_app())
 
     def setUp(self):
+        import mission_owner_hook
+        mission_owner_hook.existing_runtime = None
         self.owner = self.Owner()
         self.telemetry = self.Telemetry()
         self.optical = self.Optical()
