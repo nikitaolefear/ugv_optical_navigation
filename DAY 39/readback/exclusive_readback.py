@@ -1,5 +1,6 @@
 """Exclusive, two-parameter readback and restore for the admitted HOLD-only Owner."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import math
@@ -47,16 +48,16 @@ def ownership(expected):
     return identity["dev"], identity["ino"], identity["rdev"]
 
 
-def guarded_sample(recorder, anchor=None):
+def guarded_sample(recorder, anchor=None, *, modes=(0,)):
     row = recorder.sample_pi(anchor)
     if (row["errors"] or not row["journal_covered"] or row["usb_events"] != []
-        or row["mode"] != 0 or row["disarmed"] is not True
+        or row["mode"] not in modes or row["disarmed"] is not True
         or not recorder.fresh(row["heartbeat_age_s"]) or row["heartbeat_reason"] is not None
         or row["inhibit"] is not True or row["pwm_fresh"] is not True or row["servo_pwm"] != [999, 999]
         or row["tx_enabled"] is not False or row["sent"] != 0
         or row["undervoltage_flags"] is None or row["undervoltage_flags"] & 1
         or not row["fc_uptime_sources"] or not release_contract(get_stop(recorder))):
-        raise RuntimeError("Owner snapshot failed MANUAL/DISARMED, protections, USB or freshness checks")
+        raise RuntimeError("Owner snapshot failed expected mode, DISARMED, protections, USB or freshness checks")
     return row
 
 
@@ -122,7 +123,8 @@ def wait_message(mavlink, fd, deadline, expected):
     raise TimeoutError(f"No fresh 1/1 response for {expected or 'HEARTBEAT'}")
 
 
-def exclusive_read(mavlink, identity):
+@contextmanager
+def exclusive_port(identity):
     import fcntl
     import termios
     import tty
@@ -144,6 +146,19 @@ def exclusive_read(mavlink, identity):
         settings[2] |= termios.CLOCAL | termios.CREAD
         settings[4] = settings[5] = termios.B115200
         termios.tcsetattr(fd, termios.TCSANOW, settings)
+        yield fd
+    finally:
+        try:
+            if original is not None:
+                termios.tcsetattr(fd, termios.TCSANOW, original)
+        finally:
+            os.close(fd)
+
+
+def exclusive_read(mavlink, identity):
+    import termios
+
+    with exclusive_port(identity) as fd:
         termios.tcflush(fd, termios.TCIFLUSH)
         deadline = time.monotonic() + READ_SECONDS
         wait_message(mavlink, fd, min(deadline, time.monotonic() + 4), None)
@@ -160,12 +175,6 @@ def exclusive_read(mavlink, identity):
         if result != PARAMS:
             raise RuntimeError("Parameter mismatch")
         return result
-    finally:
-        try:
-            if original is not None:
-                termios.tcsetattr(fd, termios.TCSANOW, original)
-        finally:
-            os.close(fd)
 
 
 def trusted_socket_helper():
@@ -235,13 +244,13 @@ def restore(recorder):
             time.sleep(0.5)
 
 
-def observe_60(recorder, restored, first=None):
+def observe_60(recorder, restored, first=None, *, modes=(0,)):
     pid, restarts, _, _ = restored
     started = None
     last = time.monotonic()
     anchor = first
     while True:
-        row = guarded_sample(recorder, anchor["journal_cursor"] if anchor else None)
+        row = guarded_sample(recorder, anchor["journal_cursor"] if anchor else None, modes=modes)
         now = time.monotonic()
         if (row["owner_pid"] != pid or prove_active() != restored or now - last > 10
             or anchor and (row["pi_boot_id"] != anchor["pi_boot_id"] or recorder.fc_reboot(row, anchor) is not False)):
@@ -284,20 +293,26 @@ def transaction(recorder, mavlink):
         print("READBACK_PASS", flush=True)
 
 
-def main():
+@contextmanager
+def session_lock():
     import fcntl
 
+    for name in SIGNALS:
+        signal.signal(getattr(signal, name, signal.SIGTERM), interrupted)
+    with os.fdopen(os.open("/run/lock/ugv-exclusive-readback.lock",
+                          os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("readback", "restore-only", "check-only"))
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("Operator sudo is required")
     recorder, _ = load_recorder(Path(__file__).with_name("record_hold_stability.py"))
-    for name in SIGNALS:
-        signal.signal(getattr(signal, name, signal.SIGTERM), interrupted)
-    with os.fdopen(os.open("/run/lock/ugv-exclusive-readback.lock",
-                          os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with session_lock():
         if args.action == "readback":
             from pymavlink.dialects.v20 import ardupilotmega
             transaction(recorder, ardupilotmega)

@@ -1,2 +1,4 @@
 clear-backend-sock text eol=lf
 exclusive_readback.py text eol=lf
+
+exclusive_hold_transition.py text eol=lf

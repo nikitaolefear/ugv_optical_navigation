@@ -4,7 +4,7 @@
 
 | Файл | SHA-256 |
 | --- | --- |
-| [exclusive_readback.py](readback/exclusive_readback.py) | `5383eaaeeef19fb3294eb83994e880f2ba8587a125504d28720345b26e83a3ef` |
+| [exclusive_readback.py](readback/exclusive_readback.py) | `ddcdeb6bd23eba0082031e7a831f64635de987b400ff4f588301d02d02d6f888` |
 | [clear-backend-sock](readback/clear-backend-sock) | `eab18681c77175e8a239343616d5d5ef551ed3207a3b837793036a77c8a50c03` |
 | [hold_observer.py](readback/hold_observer.py) | `ffdce15f187a893fed6bc50fc8129f1d40bd2900af0d8c1d978d243b8f91ad12` |
 | [Штатний recorder](../DAY%2031/integration/record_hold_stability.py) | `38344787c0955b4c7a658936321d41931c7501ad51c3fd2b781a74b4f7ee40be` |
@@ -57,7 +57,7 @@ for file in exclusive_readback.py hold_observer.py record_hold_stability.py clea
   sudo install -m 0600 -- "$inbox/$file" "$work/$file" || exit 1
 done
 sudo sha256sum -c <<EOF || exit 1
-5383eaaeeef19fb3294eb83994e880f2ba8587a125504d28720345b26e83a3ef  $work/exclusive_readback.py
+ddcdeb6bd23eba0082031e7a831f64635de987b400ff4f588301d02d02d6f888  $work/exclusive_readback.py
 ffdce15f187a893fed6bc50fc8129f1d40bd2900af0d8c1d978d243b8f91ad12  $work/hold_observer.py
 38344787c0955b4c7a658936321d41931c7501ad51c3fd2b781a74b4f7ee40be  $work/record_hold_stability.py
 eab18681c77175e8a239343616d5d5ef551ed3207a3b837793036a77c8a50c03  $work/clear-backend-sock
