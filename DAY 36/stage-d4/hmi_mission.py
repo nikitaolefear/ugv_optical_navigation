@@ -14,11 +14,13 @@ from pathlib import Path
 from flask import Flask, g, jsonify, request
 
 _ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_ROOT / 'DAY 39' / 'first-linear'))
 sys.path.insert(0, str(_ROOT / 'DAY 36' / 'stage-d3'))
 sys.path.insert(0, str(_ROOT / 'DAY 36' / 'stage-c1'))
 
 from mission_backend import MissionRejected as BackendRejected  # noqa: E402
 from owner_mission import FORWARD_ACCEPTANCE, OwnerMission  # noqa: E402
+from production_motion import panel_lines  # noqa: E402
 
 CONFIRM_S = 15.0
 STALE_S = 1.5
@@ -181,8 +183,8 @@ class MissionHmi:
             and status.get('state') == 'prepared'
         )
         text = {
-            'task': 'HOME → TARGET 2 м → HOME',
-            'motion': 'Вперед і назад без розвороту корпусу',
+            'task': 'Прямий проїзд вперед 2.0 м',
+            'motion': 'Тільки вперед. Без повороту і без автоматичного реверсу.',
             'phase': phase,
             'ready': 'Готовий до запуску' if start_allowed else 'Не готовий',
             'start_block': 'Реальний запуск заблоковано',
@@ -226,6 +228,12 @@ class MissionHmi:
             'hardware_acceptance': 'Hardware acceptance: PENDING',
             'acceptance_route': FORWARD_ACCEPTANCE['route'],
         }
+        lines = panel_lines(status, getattr(self.mission.owner, 'motion_adapter', None))
+        text.update(lines)
+        text['brakes'] = lines['brake_line']
+        text['start_block'] = lines['block_reasons']
+        text['result'] = lines['run_result']
+        text['completion'] = lines['run_result']
         if not fresh and linked:
             text['connection'] = 'Дані застарілі'
             text['start_allowed'] = False

@@ -1,0 +1,16 @@
+name=ugv-first-linear-motion.zip
+size=17889
+sha256=290d8cac7c094dabb55cc29e5f6be77a140149c6e7d615cfe3ca8929648b5bfa
+zip_date_time=2026-12-10 00:00:00
+files=10
+
+d46722993722b027a51e41deb1db5857ba7bc6771c1b1b498c13a3df649c9119  13074  DAY 39/first-linear/production_motion.py
+e0e65635006ca73bb086ae63c3dc495e27e4c81eeab54d9d49e8a80d8b2e595a  5950  DAY 39/first-linear/test_first_linear.py
+0fa7d259b990a63a6fd1c0ea519c4aebf2d5e8a7daf561ebbc33e72b0b39a50d  914  DAY 39/first-linear/INSTALL.md
+8744786ee1b8ff12032fe2d899407acf35e25c1d6b7f79604e8ce6e4173a9288  700  DAY 39/first-linear/ROLLBACK.md
+c088dc6a8104d3a196821782e0a908cfdba0187c8c8f3c8636a99ba6a85dd01f  1199  DAY 39/first-linear/INDEPENDENT-ACCEPTANCE.md
+06cfe1c342c0d0875a2c19fd16f22d4625ae6dc7c98ae10f3a5b9780bdb37468  16962  DAY 36/stage-d4/hmi_mission.py
+dc73aeefe12431617da9573357555bab7bc9497e815ce645e4b8f76526feea84  4031  DAY 36/stage-d4/candidate/static/mission_hmi.js
+726064a2865ff0eb2a852a386db34fde8b4112abec6e220728b6116c1033eb4a  2842  DAY 36/stage-d4/candidate/templates/mission_section.html
+dc73aeefe12431617da9573357555bab7bc9497e815ce645e4b8f76526feea84  4031  DAY 37/stage-d63/candidate/web_hmi/static/mission_hmi.js
+726064a2865ff0eb2a852a386db34fde8b4112abec6e220728b6116c1033eb4a  2842  DAY 37/stage-d63/candidate/web_hmi/templates/mission_section.html

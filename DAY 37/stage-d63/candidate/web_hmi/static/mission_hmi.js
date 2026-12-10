@@ -7,7 +7,9 @@
     'brakes', 'target_point', 'stop_request', 'optical_still', 'apply_request', 'pwm_both',
     'brake_physical', 'operator_wait', 'operator_recorded', 'return_blocked', 'completion',
     'scenario_a', 'scenario_b', 'scenario_c', 'result', 'stop_delivery', 'still',
-    'stop_tablet', 'session_valid', 'live_mission', 'power1', 'hardware_acceptance'
+    'stop_tablet', 'session_valid', 'live_mission', 'power1', 'hardware_acceptance',
+    'target_distance', 'traveled_distance', 'motion_state', 'block_reasons',
+    'stop_state', 'run_result', 'brake_line', 'real_output_line'
   ];
   const start = document.getElementById('mission-start');
   const stop = document.getElementById('mission-stop');
