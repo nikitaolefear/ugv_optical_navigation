@@ -1,5 +1,6 @@
 """Exclusive, two-parameter readback and restore for the admitted HOLD-only Owner."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -15,8 +16,8 @@ from hold_observer import get_stop, load_recorder, release_contract
 UNIT = "ugv-hmi.service"
 HELPER = "/usr/local/libexec/ugv-pixhawk-owners"
 SOCKET = Path("/run/ugv-pixhawk-control/backend.sock")
-CLEAR = (Path("/usr/local/libexec/ugv/clear-backend-sock"),
-         Path("/usr/local/libexec/ugv-day30/clear-backend-sock"))
+CLEAR = Path(__file__).with_name("clear-backend-sock")
+CLEAR_SHA256 = "eab18681c77175e8a239343616d5d5ef551ed3207a3b837793036a77c8a50c03"
 PORT = "/dev/serial/by-id/usb-Holybro_Pixhawk6C_260025000C51333336373039-if02"
 PARAMS = {"UGVB_APPLY_ONLY": 1, "UGVB_SERVICE": 0}
 SIGNALS = ("SIGHUP", "SIGINT", "SIGTERM")
@@ -167,6 +168,49 @@ def exclusive_read(mavlink, identity):
             os.close(fd)
 
 
+def trusted_socket_helper():
+    directory = CLEAR.parent.lstat()
+    info = CLEAR.lstat()
+    if (not stat.S_ISDIR(directory.st_mode) or directory.st_uid != 0
+        or directory.st_mode & 0o077 or not stat.S_ISREG(info.st_mode)
+        or info.st_uid != 0 or info.st_mode & 0o022
+        or hashlib.sha256(CLEAR.read_bytes()).hexdigest() != CLEAR_SHA256):
+        raise RuntimeError("Staged stale socket helper failed trust checks")
+    return CLEAR
+
+
+def socket_identity(path):
+    import grp
+    import pwd
+
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    uid = pwd.getpwnam("ugvs2").pw_uid
+    gid = grp.getgrnam("ugv-rpc-owner").gr_gid
+    if not stat.S_ISSOCK(info.st_mode) or (info.st_uid, info.st_gid) != (uid, gid):
+        raise RuntimeError("Backend socket has unexpected type or owner")
+    return info.st_dev, info.st_ino
+
+
+def clear_stale_socket():
+    helper = trusted_socket_helper()
+    initial = socket_identity(SOCKET)
+    if initial is None:
+        return
+    active, _, pid, _ = unit()
+    if active not in {"inactive", "failed"} or pid != 0:
+        raise RuntimeError("Refusing socket cleanup while Owner can be active")
+    ownership([])
+    if socket_identity(SOCKET) != initial:
+        raise RuntimeError("Backend socket changed during recovery checks")
+    # The approved helper refuses a real listener or any outcome except ECONNREFUSED.
+    run("/bin/bash", str(helper))
+    if socket_identity(SOCKET) is not None:
+        raise RuntimeError("Backend socket still exists after stale cleanup")
+
+
 def restore(recorder):
     if not recorder.inhibit_trusted():
         raise RuntimeError("Trusted inhibit lost: operator intervention required")
@@ -179,14 +223,7 @@ def restore(recorder):
     if unit()[2] != 0:
         raise RuntimeError("Owner did not stop cleanly")
     ownership([])
-    if SOCKET.exists() or SOCKET.is_symlink():
-        for helper in CLEAR:
-            if helper.is_file():
-                info = helper.lstat()
-                if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
-                    raise RuntimeError("Stale socket helper is not trusted")
-                run(str(helper))
-                break
+    clear_stale_socket()
     run("systemctl", "start", UNIT, seconds=35)
     deadline = time.monotonic() + 8
     while True:
@@ -223,6 +260,8 @@ def interrupted(signum, _frame):
 
 
 def transaction(recorder, mavlink):
+    trusted_socket_helper()
+    socket_identity(SOCKET)
     before = prove_active()
     first = guarded_sample(recorder)
     if first["owner_pid"] != before[0]:

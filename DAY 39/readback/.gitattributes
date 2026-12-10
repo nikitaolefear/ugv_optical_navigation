@@ -1,0 +1,2 @@
+clear-backend-sock text eol=lf
+exclusive_readback.py text eol=lf

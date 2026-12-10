@@ -1,0 +1,33 @@
+#!/bin/bash
+# Root-owned helper: remove stale Owner Unix socket after stop.
+# No arguments. Refuses if a live process still listens.
+set -euo pipefail
+SOCK=/run/ugv-pixhawk-control/backend.sock
+if [ "$#" -ne 0 ]; then
+  echo "REFUSED: no arguments allowed" >&2
+  exit 2
+fi
+if [ ! -e "$SOCK" ]; then
+  echo "absent"
+  exit 0
+fi
+if [ ! -S "$SOCK" ]; then
+  echo "REFUSED: $SOCK is not a socket" >&2
+  exit 1
+fi
+# connect_ex refusal means nothing accepts — safe to unlink
+python3 - <<'PY'
+import errno, os, socket, stat
+path = "/run/ugv-pixhawk-control/backend.sock"
+st = os.lstat(path)
+if not stat.S_ISSOCK(st.st_mode):
+    raise SystemExit("not a socket")
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(1)
+err = s.connect_ex(path)
+s.close()
+if err != errno.ECONNREFUSED:
+    raise SystemExit(f"socket still active (errno {err})")
+os.unlink(path)
+print("cleared")
+PY

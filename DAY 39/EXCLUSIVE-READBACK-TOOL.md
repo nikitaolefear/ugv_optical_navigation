@@ -4,9 +4,12 @@
 
 | Файл | SHA-256 |
 | --- | --- |
-| [exclusive_readback.py](readback/exclusive_readback.py) | `e45a8ef99d075580a0e084172d20b6e4f7dabc0cde0218082f17a747aae02cf5` |
+| [exclusive_readback.py](readback/exclusive_readback.py) | `5383eaaeeef19fb3294eb83994e880f2ba8587a125504d28720345b26e83a3ef` |
+| [clear-backend-sock](readback/clear-backend-sock) | `eab18681c77175e8a239343616d5d5ef551ed3207a3b837793036a77c8a50c03` |
 | [hold_observer.py](readback/hold_observer.py) | `ffdce15f187a893fed6bc50fc8129f1d40bd2900af0d8c1d978d243b8f91ad12` |
 | [Штатний recorder](../DAY%2031/integration/record_hold_stability.py) | `38344787c0955b4c7a658936321d41931c7501ad51c3fd2b781a74b4f7ee40be` |
+
+> **Socket compatibility update.** Global helper на Pi відсутній. Використовуйте root-only staging із цієї версії. Джерело — commit 32b5256315d43ec7c2d273289dce047a07821c07, blob 2a52c78b9e0701ef4c455b494a8734395032d9fa, той самий blob у прийнятому Stage B 98d8643150f17bb1a747a0b94ae258f7cfe5bab9. Початковий SHA-256 CRLF — 2b872485ca3eac01273c6e35c657babd7b03d7a6cdec0048de2ea1d3bcdff451. Staging-копія відрізняється лише LF. Cleanup дозволено після перевірок inactive Owner/PID 0, порожнього списку serial owners, типу, власника ugvs2:ugv-rpc-owner та ідентичності сокета. Helper відхиляє активного listener і очищає лише після ECONNREFUSED. Не виконувати паралельний start Owner. Windows mocks та локальні WSL UNIX sockets пройшли, live startup не перевірявся.
 
 ## Що робить інструмент
 
@@ -19,7 +22,7 @@
 
 ## Оператор — Windows PowerShell
 
-Тільки після погодження окремого вікна. Почати з кореня worktree. Команда створює новий приватний inbox Pi для трьох малих файлів. Відомий SSH host key обов’язковий.
+Тільки після погодження окремого вікна. Почати з кореня worktree. Команда створює новий приватний inbox Pi для чотирьох малих файлів. Відомий SSH host key обов’язковий.
 
 ```powershell
 $key = Join-Path $env:USERPROFILE '.ssh\id_ed25519'
@@ -27,11 +30,12 @@ $pi = 'ugvs2@192.168.110.60'
 $sshArgs = @('-o','BatchMode=yes','-o','IdentitiesOnly=yes','-o','StrictHostKeyChecking=yes','-i',$key)
 $tool = 'DAY 39/readback/exclusive_readback.py'
 $observer = 'DAY 39/readback/hold_observer.py'
+$helper = 'DAY 39/readback/clear-backend-sock'
 $recorder = 'DAY 31/integration/record_hold_stability.py'
-Get-FileHash -Algorithm SHA256 -LiteralPath $tool,$observer,$recorder
+Get-FileHash -Algorithm SHA256 -LiteralPath $tool,$observer,$recorder,$helper
 $inbox = (ssh @sshArgs $pi 'mktemp -d /home/ugvs2/ugv-readback.XXXXXXXX').Trim()
 if ($LASTEXITCODE -ne 0 -or $inbox -notmatch '^/home/ugvs2/ugv-readback\.[A-Za-z0-9]+$') { throw 'Inbox creation failed' }
-scp @sshArgs $tool $observer $recorder "${pi}:${inbox}/"
+scp @sshArgs $tool $observer $recorder $helper "${pi}:${inbox}/"
 if ($LASTEXITCODE -ne 0) { throw 'Upload failed' }
 $inbox
 ssh -t @sshArgs $pi
@@ -39,25 +43,24 @@ ssh -t @sshArgs $pi
 
 ## Оператор — у відкритому SSH-терміналі Pi
 
-Підтвердити фізичну фіксацію платформи, ізоляцію VESC C/D, APPLY обох гальм, доступний STOP і окремий допуск Owner-down. Часове вікно повинно охоплювати відновлення. Ввести sudo password лише безпосередньо у цьому терміналі. Штатний helper ownership, helper stale-socket і Owner venv мають бути доступними. Якщо джерело stale-socket helper невідоме, розв’язати це до допуску.
+Підтвердити фізичну фіксацію, ізоляцію VESC C/D, APPLY обох гальм, доступність STOP та окремий допуск. Ввести sudo password у власному SSH-терміналі. Потрібні штатний ownership helper і Owner venv. Stale-socket helper передається в новому приватному staging.
 
 ```bash
 read -r -p 'Вставте шлях inbox, показаний PowerShell: ' inbox
 [[ "$inbox" =~ ^/home/ugvs2/ugv-readback\.[A-Za-z0-9]+$ ]] || exit 1
 sudo -v || exit 1
 sudo test -x /usr/local/libexec/ugv-pixhawk-owners || exit 1
-sudo test -x /usr/local/libexec/ugv/clear-backend-sock ||
-  sudo test -x /usr/local/libexec/ugv-day30/clear-backend-sock || exit 1
 py=/opt/ugv-disarm/venv-owner/bin/python
 sudo "$py" -EsB -c 'from pymavlink.dialects.v20 import ardupilotmega' || exit 1
 work=$(sudo mktemp -d /var/tmp/ugv-readback-root.XXXXXXXX) || exit 1
-for file in exclusive_readback.py hold_observer.py record_hold_stability.py; do
+for file in exclusive_readback.py hold_observer.py record_hold_stability.py clear-backend-sock; do
   sudo install -m 0600 -- "$inbox/$file" "$work/$file" || exit 1
 done
 sudo sha256sum -c <<EOF || exit 1
-e45a8ef99d075580a0e084172d20b6e4f7dabc0cde0218082f17a747aae02cf5  $work/exclusive_readback.py
+5383eaaeeef19fb3294eb83994e880f2ba8587a125504d28720345b26e83a3ef  $work/exclusive_readback.py
 ffdce15f187a893fed6bc50fc8129f1d40bd2900af0d8c1d978d243b8f91ad12  $work/hold_observer.py
 38344787c0955b4c7a658936321d41931c7501ad51c3fd2b781a74b4f7ee40be  $work/record_hold_stability.py
+eab18681c77175e8a239343616d5d5ef551ed3207a3b837793036a77c8a50c03  $work/clear-backend-sock
 EOF
 printf 'Root work directory for recovery: %s\n' "$work"
 job=ugv-day39-exclusive-readback
