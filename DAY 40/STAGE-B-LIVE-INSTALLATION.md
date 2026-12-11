@@ -460,3 +460,12 @@ D restores only sealed static files and services. It never extracts mutable.tar 
 Bash, PowerShell and embedded Python syntax checks passed. The Windows manifest fixture accepted the exact seven entries and rejected duplicate, foreign, traversal, missing and incorrect-hash cases. A WSL2 process fixture verified retained phase and lock behavior after HUP, SIGKILL and timeout. The fixture used no live services or installer. SSH loss and Stage B execution on the Pi were not exercised in this correction.
 
 **READY FOR OPERATOR EXECUTION — YES**, subject to the fresh gates and operator confirmations in A through D.
+
+## Operator execution checkpoint
+
+- Fresh read-only preflight at 2026-12-11 13:58:23 UTC passed on boot 405333c7-30c0-45ee-aedb-6fcb3f08fd68. Owner PID 19508, all three units active/running with zero restarts, sole serial ownership, HOLD/DISARMED, heartbeat age 0.813 s, FC uptime 17708158 ms, fresh PWM 999/999, STOP and trusted inhibit active, movement false, RELEASE blocked, STOP RESET unavailable, ExternalNav OFF/0. Kernel journal covered the window with zero USB events and zero undervoltage flags. HTTPS /login returned 200 through pinned Root CA v2.
+- Windows worktree and remote matched the accepted execution commit 221517bb131a6662e7dd8a55c424f7c7fa0b37c4 before this evidence update. Windows sealed ZIP source inventory and checksums passed 63/63. The live staged tree passed 35/35 and both manifest comparisons. Live ZIP size and SHA matched the Windows copy. Installer SHA matched on both sides: bb5482d97cadbcbaf022ccab0be5ac8ff0f54c53c882345e80528cadd8d41a3a. The expected IPC hash is a candidate pin only until verified after the live installation.
+- Block A copied verbatim from the accepted commit to the private Windows evidence directory as A-Pi-execution.sh. Its SHA-256 is e7fa31fd3352af941537b3403136fe43c16077adca264b1d166d6e8f934bfb66. Blocks A–D are unchanged by this update.
+- Fresh seven-condition admission and the interactive operator checkpoints are pending. No root staging, service stop, mutable backup, installer execution, candidate verification, post-install acceptance or rollback was observed. Private evidence remains on Windows.
+
+**LIVE STAGE B INSTALLATION — BLOCKED at operator admission. PHYSICAL BRAKE ACCEPTANCE — NOT RUN. LIVE MOTION — BLOCKED.**
