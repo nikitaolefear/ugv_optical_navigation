@@ -36,3 +36,7 @@ Stage B, IPC SHA256 c119bccd32d0326679482a519476613cb51f004ea9cc588b6b24333dd7bd
 За FAIL або ABORT припинити прогін. Якщо це безпечно, натиснути APPLY, застосувати незалежний STOP за потреби, підтвердити обидва механізми і не продовжувати без нового допуску. Не використовувати STOP RESET для відновлення тесту. Повний порядок та журнал результатів L/R наведені в [DAY31 operator checklist](../DAY%2031/OPERATOR-ACCEPTANCE-CHECKLIST.md).
 
 **PHYSICAL BRAKE ACCEPTANCE — NOT RUN. LIVE MOTION — BLOCKED.**
+
+## DAY41 sequencing and evidence
+
+Use the [DAY41 physical brake execution plan](DAY41-PHYSICAL-BRAKE-EXECUTION-PLAN.md) for startup, admission, Lua/profile readback, traction isolation, brake-service readiness, left and right observation, STOP, communication loss, HOLD-only restoration and final evidence. The current HOLD-only blocker remains open until the live FC Lua/profile and approved transition/return method are confirmed. Preserve the seven operator prerequisites and record L/R separately.
