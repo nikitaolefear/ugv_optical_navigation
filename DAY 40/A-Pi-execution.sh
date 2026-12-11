@@ -315,7 +315,27 @@ start_units
 phase POST_PENDING
 systemctl show "${US[@]}" -p ActiveState -p SubState -p MainPID -p NRestarts
 /usr/local/libexec/ugv-pixhawk-owners
-ss -xlH | grep -F /run/ugv-pixhawk-control/backend.sock
+wait_backend_listener() {
+  local sock=/run/ugv-pixhawk-control/backend.sock
+  local deadline=$((SECONDS+15)) pid listeners
+  while (( SECONDS < deadline )); do
+    pid=$(timeout 1s systemctl show ugv-hmi.service -p MainPID --value) || return 1
+    if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && test -S "$sock" && test ! -L "$sock" &&
+       test "$(timeout 1s stat -c "%U:%G" "$sock")" = ugvs2:ugv-rpc-owner; then
+      listeners=$(timeout 1s ss -xlpnH) || return 1
+      if awk -v path="$sock" -v peer="pid=$pid," '
+          $2=="LISTEN" && $5==path && index($0,peer) {ok=1}
+          END {exit !ok}
+        ' <<< "$listeners"; then
+        return 0
+      fi
+    fi
+    sleep 0.25
+  done
+  printf "Owner backend listener readiness timed out\n" >&2
+  return 1
+}
+wait_backend_listener
 journalctl -u ugv-hmi.service -u ugv-command-gateway.service -u ugv-hmi-auth.service -n 45 --no-pager
 printf "POST CHECK: complete the accepted read-only acceptance in a separate terminal. Evidence root=%s\n" "$R"
 read -r -t 600 -p "Type POST_PASS only after all checks pass: " answer </dev/tty

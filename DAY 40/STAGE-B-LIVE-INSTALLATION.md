@@ -329,7 +329,27 @@ start_units
 phase POST_PENDING
 systemctl show "${US[@]}" -p ActiveState -p SubState -p MainPID -p NRestarts
 /usr/local/libexec/ugv-pixhawk-owners
-ss -xlH | grep -F /run/ugv-pixhawk-control/backend.sock
+wait_backend_listener() {
+  local sock=/run/ugv-pixhawk-control/backend.sock
+  local deadline=$((SECONDS+15)) pid listeners
+  while (( SECONDS < deadline )); do
+    pid=$(timeout 1s systemctl show ugv-hmi.service -p MainPID --value) || return 1
+    if [[ "$pid" =~ ^[1-9][0-9]*$ ]] && test -S "$sock" && test ! -L "$sock" &&
+       test "$(timeout 1s stat -c "%U:%G" "$sock")" = ugvs2:ugv-rpc-owner; then
+      listeners=$(timeout 1s ss -xlpnH) || return 1
+      if awk -v path="$sock" -v peer="pid=$pid," '
+          $2=="LISTEN" && $5==path && index($0,peer) {ok=1}
+          END {exit !ok}
+        ' <<< "$listeners"; then
+        return 0
+      fi
+    fi
+    sleep 0.25
+  done
+  printf "Owner backend listener readiness timed out\n" >&2
+  return 1
+}
+wait_backend_listener
 journalctl -u ugv-hmi.service -u ugv-command-gateway.service -u ugv-hmi-auth.service -n 45 --no-pager
 printf "POST CHECK: complete the accepted read-only acceptance in a separate terminal. Evidence root=%s\n" "$R"
 read -r -t 600 -p "Type POST_PASS only after all checks pass: " answer </dev/tty
@@ -441,7 +461,14 @@ sudo cat "$R/phase"
 sudo systemctl list-jobs
 sudo systemctl show ugv-hmi.service ugv-hmi-auth.service ugv-command-gateway.service \
   -p ActiveState -p MainPID -p NRestarts
-sudo ps -eo pid,ppid,stat,args | grep -E '[w]indow.sh|[b]undle.py'
+processes=$(sudo ps -eo pid,ppid,stat,comm,args)
+matches=$(printf '%s\n' "$processes" |
+    awk '$4 ~ /^(bash|python(3([.][0-9]+)?)?)$/ && $0 ~ /window[.]sh|bundle[.]py/ {print}')
+if test -n "$matches"; then
+  printf '%s\n' "$matches" >&2
+  printf 'Orchestration or installer still running. Inspect and wait.\n' >&2
+  exit 1
+fi
 sudo journalctl -b -u ugv-hmi -u ugv-hmi-auth -u ugv-command-gateway -n 100 --no-pager
 read -r -p 'Original job ended, no pending service jobs, protections and rollback admission confirmed (CONTINUE): ' decision
 test "$decision" = CONTINUE
@@ -515,3 +542,26 @@ Read-only Pi status confirmed Owner PID 19508 and all three services active/runn
 - Block D started in a separate terminal. It showed POST_PENDING, all three services active and no systemd jobs. It exited 1 before its CONTINUE prompt at the process-search pipeline under set -e when no original orchestration or installer process matched. No rollback was executed. No second install was attempted. The installed Stage B files remain in place without completed orchestration acceptance.
 
 **LIVE STAGE B INSTALLATION — FAIL (installer succeeded, orchestration acceptance incomplete and rollback blocked). PHYSICAL BRAKE ACCEPTANCE — NOT RUN. LIVE MOTION — BLOCKED.**
+
+## Post-install acceptance recovery
+
+Stage B remains installed. The original orchestration has exited, its flock was available, no installer or recovery process was present, and systemd had no queued jobs. The root window was preserved. Its phase is POST_PENDING, with no phase.next and no rollback log. Original root window SHA256: 35ff22b86fee36d89b9ffab29fa7209686fb15693358e2a081717720de77950c.
+
+- The original staged block C returned PI_POST_PASS and exit 0. Live candidate targets 10/10, production dependencies 5/5 and recovery files 2/2 matched. Owner IPC SHA256: c119bccd32d0326679482a519476613cb51f004ea9cc588b6b24333dd7bdd7bf.
+- Production imports and the startup journal gate passed. The backend socket was ugvs2:ugv-rpc-owner mode 0660, listening under sole serial Owner PID 240446. Gateway 240445 and auth 240444 had their expected listeners. All three services were active/running with NRestarts=0.
+- Read-only observation ran for 61.363 seconds, 28/28 valid samples. Maximum sample gap 2.358 s and maximum HEARTBEAT age 0.970 s. Continuous uptime, HOLD/DISARMED, fresh PWM999/999, STOP, trusted inhibit, movement false, RELEASE blocked, STOP RESET unavailable, zero USB events and ExternalNav TX off/sent0 held. Eight Windows HTTPS probes returned 200 through pinned Root CA v2. The observation JSONL SHA256 is ffe6c90049f36b2fc1fd96788b4aac491e34367db29b6d4f52a21ae89af293e6. Private root, C, HTTPS and observation evidence remain on Windows.
+- The accepted DAY35 post-install section and DAY39 handover do not require a separate 35-minute endurance test for this acceptance. Physical brake acceptance remains a separate admission.
+
+### Transaction closure proposal for separate approval
+
+The accepted A writes ACCEPTED only after its live terminal receives POST_PASS and a final snapshot passes. The accepted C is read-only. D recovers Stage A. No approved operation resumes POST_PENDING after the A process exits. This acceptance records runtime evidence without changing the original A exit result or closing the transaction.
+
+For a separately reviewed minimal reconciliation, add one explicit root-only reconcile-post entry point, scoped to the existing root window /var/tmp/ugv-stage-b-root.9dHdTRM6. Acquire its existing orchestration flock, require no pending service jobs, confirm root ownership and pinned staging, require the same boot and POST_PENDING, then rerun the unmodified C and validate a fresh pinned-TLS result and the recorded seven-entry Windows backup evidence. Under separate operator approval, write a dedicated reconciled-acceptance evidence record with those digests and use the existing atomic phase routine to close the current window. Record the original A exit 1 and the recovery disposition independently. Reject any mismatch without touching phase. This entry point would only close the existing window, with no service lifecycle or installer operations. No phase write or entry-point execution was performed here.
+
+### Offline fixes
+
+A now polls for up to 15 seconds, with per-probe timeouts, for a real backend socket with the expected owner/group and a listening PID matching the service MainPID. D now permits an empty process match, rejects a matching live process, and fails if process inspection itself fails. Offline fixtures passed for delayed success, wrong PID, wrong owner, failed socket query, systemctl timeout, no previous process, active installer, active orchestration, and failed process inspection. Bash syntax passed. Blocks B and C are unchanged.
+
+Updated offline A SHA256: 43fdb385b3c464bc9a770d324a408d068b258d3d17f333b7125398bd4289719c. Updated offline D SHA256: 3a559b8b0a97e0e8705f7d67d36a39d55da0a7a833be1a4b0683b1bc0662ade3. The archived Windows launch command above refers to the previous execution attempt. The new A/D were not copied to or executed on the Pi.
+
+**STAGE B INSTALLED — YES. POST-INSTALL ACCEPTANCE — PASS. TRANSACTION CLOSED — NO. READY FOR PHYSICAL BRAKE ACCEPTANCE — NO pending transaction reconciliation and separate operator admission. LIVE MOTION — BLOCKED.**
