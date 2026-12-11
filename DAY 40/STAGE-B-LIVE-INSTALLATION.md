@@ -7,25 +7,42 @@
 - Static backup і всі 7 записів Windows checksum manifest — PASS. SHA-256 tar `4d800c41316335f82dac2071d9f63d2311b80350d8384266656309b2f10c8a24`. Windows evidence — `C:\Users\user\Documents\UGV-Day40-secure-20261211\stage-b-installation\`. Порожнє місце призначення mutable backup — `C:\Users\user\Documents\UGV-Day40-secure-20261211\stage-b-mutable\`.
 - DAY39 source verification 63/63, staged 35/35 і manifest equivalence збережено. Root staging verification, stop/backup, final live pins, install, candidate verification, post-install і rollback — NOT RUN у DAY40 installation window.
 
-## Операторський execution block
+## A. Pi execution
 
-Запускати лише у підтвердженому install window зі свіжим preflight, без паралельних операторських дій. Сервісне вікно і фізичні захисти мають охоплювати можливий rollback. Скопіювати блок як одну операцію в Pi SSH-термінал. Sudo password вводити лише там. Перед початком підготувати окремий Windows PowerShell для отримання backup. Після позначки `BACKUP_EXPORT` запустити Windows блок нижче, а після `POST CHECK` виконати окремі read-only перевірки з [DAY39 runbook](../DAY%2039/STAGE-B-LIVE-STAGING-AND-BACKUP.md). Лише якщо вони пройшли, ввести `POST_PASS`.
+Use an interactive SSH terminal during the admitted install and rollback window. Confirm traction isolation, vehicle restraint, both brakes applied and a reachable STOP. Verify the DAY39 Windows static backup and retain the printed ROOT. At PRE TLS run the Windows TLS block from C. The Pi then takes a fresh read-only sample immediately before stopping the services. Use B at BACKUP_EXPORT and C at POST CHECK.
 
 ```bash
+(
+set -euo pipefail
 sudo -v
-sudo /bin/bash -c '
+R=$(sudo mktemp -d /var/tmp/ugv-stage-b-root.XXXXXXXX)
+printf 'ROOT=%s\n' "$R"
+sudo install -m 0700 /dev/null "$R/window.sh"
+sudo tee "$R/window.sh" >/dev/null <<'STAGE_B_WINDOW'
 set -Eeuo pipefail
 umask 077
 ZIP=/var/tmp/ugv-stage-b-final-source-9f84da1.zip
 OLD=/var/tmp/ugv-stage-b.mvy3wcv5/staged
 BOOT=405333c7-30c0-45ee-aedb-6fcb3f08fd68
 US=(ugv-hmi.service ugv-command-gateway.service ugv-hmi-auth.service)
+R=$1
+mode=$2
+[[ "$R" =~ ^/var/tmp/ugv-stage-b-root\.[a-zA-Z0-9]+$ ]]
+test "$(stat -c "%u:%a" "$R")" = 0:700
+test ! -L "$R"
+case "$mode" in
+  install|recover)
+    install -d -m 0700 /run/ugv-stage-b-window
+    test ! -L /run/ugv-stage-b-window
+    test "$(stat -c "%u:%a" /run/ugv-stage-b-window)" = 0:700
+    exec 9>/run/ugv-stage-b-window/lock
+    flock -n 9
+    ;;
+  post) ;;
+  *) exit 2 ;;
+esac
 test "$(cat /proc/sys/kernel/random/boot_id)" = "$BOOT"
-test "$(systemctl show ugv-hmi.service -p MainPID --value)" = 19508
-test "$(systemctl show ugv-hmi.service -p NRestarts --value)" = 0
-for u in "${US[@]}"; do test "$(systemctl show "$u" -p ActiveState --value)" = active; done
-R=$(mktemp -d /var/tmp/ugv-stage-b-root.XXXXXXXX)
-printf "ROOT=%s\n" "$R"
+if test "$mode" = install; then
 cp -- "$ZIP" "$R/source.zip"
 test "$(stat -c %s "$R/source.zip")" -eq 147639
 printf "%s  %s\n" cfa7b0c66730c1fbbea82bf9af1a8268a2ca721e209df56ddfa7243ed876afaf "$R/source.zip" | sha256sum -c --strict -
@@ -44,12 +61,16 @@ with zipfile.ZipFile(r/"source.zip") as z:
         names.add(n)
     z.extractall(r)
 PY
+fi
 PIN="$R/ugv-stage-b-final-source-9f84da1"
 BUNDLE="$R/staged"
 INSTALLER="$PIN/DAY 31/integration/bundle.py"
-test ! -L "$OLD"
+if test "$mode" = install; then
+  test ! -L "$OLD"
 cp -a --no-preserve=ownership -- "$OLD" "$BUNDLE"
 chmod -R go-w -- "$PIN" "$BUNDLE"
+fi
+printf "%s  %s\n" cfa7b0c66730c1fbbea82bf9af1a8268a2ca721e209df56ddfa7243ed876afaf "$R/source.zip" | sha256sum -c --strict -
 test -z "$(find "$PIN" "$BUNDLE" \( ! -type f ! -type d \) -print -quit)"
 test -z "$(find "$PIN" "$BUNDLE" \( ! -user root -o -perm /022 \) -print -quit)"
 verify_tree() {
@@ -64,28 +85,26 @@ verify_tree "$PIN" 63
 verify_tree "$BUNDLE" 35
 cmp "$PIN/DAY 33/FILE-MANIFEST.json" "$BUNDLE/manifest.json"
 cmp "$PIN/DAY 33/STAGE-B-SHA256SUMS" "$BUNDLE/SHA256SUMS"
-python3 -B - "$R" << "PY"
-import os,shutil,sys
-for p in (sys.argv[1],"/opt/ugv-disarm/package","/var/lib/ugv-day30-4e59f5a/payload"):
-    assert shutil.disk_usage(p).free>=64*1024**2 and os.statvfs(p).f_favail>=256,p
-PY
 CLEAR=/var/tmp/ugv-day40-readback-root.i5325MYA/clear-backend-sock
 test -f "$CLEAR" && test ! -L "$CLEAR"
 test "$(stat -c "%u:%a" "$(dirname "$CLEAR")")" = 0:700
 test "$(stat -c "%u:%a" "$CLEAR")" = 0:600
 printf "%s  %s\n" eab18681c77175e8a239343616d5d5ef551ed3207a3b837793036a77c8a50c03 "$CLEAR" | sha256sum -c --strict -
-guard() {
-  for u in "${US[@]}"; do
-    test "$(systemctl show "$u" -p ActiveState --value)" = inactive || return 1
-    test "$(systemctl show "$u" -p MainPID --value)" = 0 || return 1
-  done
-  /usr/local/libexec/ugv-pixhawk-owners | python3 -Bc "import json,sys; x=json.load(sys.stdin); assert x.get(\"complete\") is True and x.get(\"owners\")==[]" || return 1
+check_inhibit() {
   python3 -B - "$PIN/DAY 31/hold-only-recovery" << "PY"
 import sys
 sys.path.insert(0,sys.argv[1])
 from start_hold_only import check_inhibit,INHIBIT
 check_inhibit(INHIBIT)
 PY
+}
+guard() {
+  for u in "${US[@]}"; do
+    test "$(systemctl show "$u" -p ActiveState --value)" = inactive || return 1
+    test "$(systemctl show "$u" -p MainPID --value)" = 0 || return 1
+  done
+  /usr/local/libexec/ugv-pixhawk-owners | python3 -Bc "import json,sys; x=json.load(sys.stdin); assert x.get(\"complete\") is True and x.get(\"owners\")==[]" || return 1
+  check_inhibit
 }
 pins() {
   python3 -B - "$INSTALLER" "$BUNDLE" "$1" << "PY"
@@ -96,10 +115,14 @@ b=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 p=Path(sys.argv[2])
 m=json.loads((p/"manifest.json").read_text())
-for k,v in (m[sys.argv[3]]|b.DEPENDENCIES).items():
+kind=sys.argv[3]
+wanted=m["original"] if kind=="known" else m[kind]
+for k,v in (wanted|b.DEPENDENCIES).items():
     actual=b.digest(b.live(k))
     print(k,actual)
-    if actual!=v:raise SystemExit(f"Pin mismatch: {k}")
+    allowed={v}
+    if kind=="known" and k in m["original"]:allowed.add(m["candidate"][k])
+    if actual not in allowed:raise SystemExit(f"Unknown or unexpected pin: {k}")
 b.require_recovery(p)
 PY
 }
@@ -113,37 +136,144 @@ stage_a_socket() {
     /bin/bash "$CLEAR"
   fi
 }
-stopped=0
-attempted=0
-accepted=0
-recover() {
-  local rc=$?
-  trap - EXIT
-  trap "" HUP INT TERM
-  if test "$stopped" -eq 1 && test "$accepted" -eq 0; then
-    systemctl stop "${US[@]}" || exit 1
-    guard || exit 1
-    if test "$attempted" -eq 1; then
-      python3 -B "$INSTALLER" rollback "$BUNDLE" > "$R/rollback.log" 2>&1 || { cat "$R/rollback.log"; exit 1; }
-    fi
-    pins original > "$R/recovered-pins.txt" || exit 1
-    stage_a_socket || exit 1
-    start_units || exit 1
-    systemctl show "${US[@]}" -p ActiveState -p MainPID -p NRestarts
-    printf "STAGE_A_RESTORE_STARTED — run read-only safety checks\n"
-  fi
-  exit "$rc"
+READBACK=/var/tmp/ugv-day40-readback-root.i5325MYA
+ANCHOR='s=c571c017305746ccb3847e265dc3972c;i=9eb7;b=405333c730c045eeaedb6fcb3f08fd68;m=22737b1dc;t=6625a1e4ccee6;x=5f5cdbebad3f7c49'
+snapshot() {
+  test "$(stat -c "%u:%a" "$READBACK")" = 0:700
+  printf "%s  %s\n" \
+    38344787c0955b4c7a658936321d41931c7501ad51c3fd2b781a74b4f7ee40be "$READBACK/record_hold_stability.py" \
+    ffdce15f187a893fed6bc50fc8129f1d40bd2900af0d8c1d978d243b8f91ad12 "$READBACK/hold_observer.py" | sha256sum -c --strict - >&2
+  timeout 25s python3 -B - "$READBACK" "$ANCHOR" "$BOOT" "$1" "$R/pre-stop.json" << "PY"
+import json, re, stat, subprocess, sys
+from pathlib import Path
+from pwd import getpwnam
+from grp import getgrnam
+base, anchor, boot, phase, baseline = sys.argv[1:]
+sys.path.insert(0,base)
+from hold_observer import load_recorder, get_stop, release_contract
+r,_=load_recorder(Path(base)/"record_hold_stability.py")
+before=json.loads(Path(baseline).read_text()) if phase!="pre" else None
+row=r.sample_pi(before["journal_cursor"] if before else anchor, preflight=True)
+row["release_contract"]=release_contract(get_stop(r))
+r.release_blocked=lambda x: x["release_contract"] is True and x["release_permit"] is None
+assert not row["errors"] and not r.events_for(row,None,set(),0),row
+assert row["pi_boot_id"]==boot and row["serial_sole_owner"] is True and row["owner_active"] is True,row
+assert row["undervoltage_flags"]==0,row
+assert row["apply_only"] in (None,1) and row["service"] in (None,0),row
+assert all(v>=9993158 for v in row["fc_uptime_sources"].values()),row
+if before:
+    assert r.fc_reboot(row,before) is False,row
+if phase=="pre":
+    assert row["owner_pid"]==19508,row
+if phase=="post":
+    assert row["owner_pid"]!=before["owner_pid"],row
+units={}
+for u in ("ugv-hmi","ugv-command-gateway","ugv-hmi-auth"):
+    output=r.stdout("systemctl","show",u+".service","-p","ActiveState","-p","SubState","-p","MainPID","-p","NRestarts")
+    x=dict(line.split("=",1) for line in output.splitlines())
+    assert x["ActiveState"]=="active" and x["SubState"]=="running" and x["NRestarts"]=="0" and int(x["MainPID"])>0,x
+    units[u]=x
+assert int(units["ugv-hmi"]["MainPID"])==row["owner_pid"],units
+sock="/run/ugv-pixhawk-control/backend.sock"
+st=Path(sock).lstat()
+assert stat.S_ISSOCK(st.st_mode) and st.st_uid==getpwnam("ugvs2").pw_uid and st.st_gid==getgrnam("ugv-rpc-owner").gr_gid
+assert any(sock in line and f"pid={row['owner_pid']}," in line for line in r.stdout("ss","-xlpnH").splitlines())
+for args,unit,address in (
+    (("ss","-xlpnH"),"ugv-command-gateway","/run/ugv-command/ingress.sock"),
+    (("ss","-tlpnH"),"ugv-hmi-auth","127.0.0.1:8083"),
+):
+    assert any(address in line and f"pid={units[unit]['MainPID']}," in line for line in r.stdout(*args).splitlines()),unit
+row["units"]=units
+print(json.dumps(row))
+PY
 }
-trap recover EXIT
-trap "exit 1" HUP INT TERM
+runtime_imports() {
+  local pkg=/opt/ugv-disarm/package owner=/var/lib/ugv-day30-4e59f5a/payload/owner
+  timeout 20s runuser -u ugvs2 -- env "PYTHONPATH=$owner:$pkg" /opt/ugv-disarm/venv-owner/bin/python -B -c "import disarm_control.engine, pymavlink, serial"
+  timeout 20s runuser -u ugv-command -- env "PYTHONPATH=$pkg" /opt/ugv-disarm/venv-owner/bin/python -B -c "import disarm_control.gateway"
+  timeout 20s runuser -u ugv-hmi -- env "PYTHONPATH=$pkg/auth:$pkg" /opt/ugv-disarm/venv-auth/bin/python -B -c "import flask, gunicorn, web_hmi.app"
+}
+storage() {
+  python3 -B - "$R" "$1" << "PY"
+import collections, os, shutil, sys
+from pathlib import Path
+r,n=sys.argv[1],int(sys.argv[2])
+needs=collections.Counter()
+locations={}
+for p in (r,"/home/ugvs2","/opt/ugv-disarm/package","/var/lib/ugv-day30-4e59f5a/payload"):
+    dev=os.stat(p).st_dev
+    locations[dev]=p
+    if p in (r,"/home/ugvs2"):
+        needs[dev]+=n
+for dev,p in locations.items():
+    free=shutil.disk_usage(p).free
+    assert free>=needs[dev]+64*1024**2 and os.statvfs(p).f_favail>=256,(p,free,needs[dev])
+    print(p,free,needs[dev],file=sys.stderr)
+PY
+}
+phase() { printf "%s\n" "$1" > "$R/phase.next"; mv -T "$R/phase.next" "$R/phase"; sync -f "$R"; }
+if test "$mode" = post; then
+  test "$(cat "$R/phase")" = POST_PENDING
+  pins candidate
+  runtime_imports
+  snapshot post
+  warnings=$(journalctl -q -b --since "$(cat "$R/start-at")" -u ugv-hmi -u ugv-hmi-auth -u ugv-command-gateway --no-pager -p warning)
+  if test -n "$warnings"; then printf "%s\n" "$warnings"; exit 1; fi
+  log=$(journalctl -q -b --since "$(cat "$R/start-at")" -u ugv-hmi -u ugv-hmi-auth -u ugv-command-gateway --no-pager)
+  test -n "$log"
+  printf "%s\n" "$log"
+  if printf "%s\n" "$log" | grep -Ei "traceback|exception|failed|fault|timed out|permission denied"; then exit 1; fi
+  printf "PI_POST_PASS\n"
+  exit
+fi
+if test "$mode" = recover; then
+  current=$(cat "$R/phase")
+  case "$current" in
+    STOP_PENDING|BACKUP_PENDING|INSTALL_PENDING|POST_PENDING|RECOVERY_PENDING) ;;
+    *) printf "No recovery authorised for phase %s\n" "$current"; exit 1 ;;
+  esac
+  systemctl show "${US[@]}" -p ActiveState -p MainPID -p NRestarts
+  pins known
+  check_inhibit
+  read -r -t 120 -p "Confirm physical protections and rollback admission (RECOVER): " ack </dev/tty
+  test "$ack" = RECOVER
+  if pins original && snapshot recovered; then
+    phase RECOVERED
+    exit
+  fi
+  phase RECOVERY_PENDING
+  systemctl stop "${US[@]}"
+  guard
+  pins known
+  if ! pins original; then
+    python3 -B "$INSTALLER" rollback "$BUNDLE" >> "$R/rollback.log" 2>&1
+  fi
+  pins original
+  stage_a_socket
+  start_units
+  runtime_imports
+  snapshot recovered
+  phase RECOVERED
+  exit
+fi
+trap "printf \"Interrupted. Reconnect and use block D for %s\n\" \"$R\" >&2; exit 1" HUP INT TERM
+paths=(var/lib/ugv-pixhawk var/lib/ugv-hmi home/ugvs2/.local/state/ugv-hmi)
+estimate=$(du --apparent-size -csB1 -- "${paths[@]/#//}" | tail -1 | cut -f1)
+entries=$(find "${paths[@]/#//}" -print | wc -l)
+storage "$((2*estimate + 8192*entries + 32*1024**2))"
 pins original > "$R/live-original-pins.txt"
-stopped=1
+runtime_imports
+printf "PRE TLS: run the Windows Root CA v2 block now.\n"
+read -r -t 120 -p "Type HTTPS_ROOT_V2_PASS from the Windows terminal: " pre_tls </dev/tty
+test "$pre_tls" = HTTPS_ROOT_V2_PASS
+snapshot pre > "$R/pre-stop.json"
+phase STOP_PENDING
 systemctl stop "${US[@]}"
 guard
+phase BACKUP_PENDING
 systemctl show "${US[@]}" -p ActiveState -p MainPID -p NRestarts > "$R/stopped-units.txt"
 
-D=$(mktemp -d /var/tmp/ugv-stage-b-mutable-root.XXXXXXXX)
-paths=(var/lib/ugv-pixhawk var/lib/ugv-hmi home/ugvs2/.local/state/ugv-hmi)
+D=$(mktemp -d "$R/mutable.XXXXXXXX")
 python3 -B - << "PY"
 import glob,os
 roots=("/var/lib/ugv-pixhawk","/var/lib/ugv-hmi","/home/ugvs2/.local/state/ugv-hmi")
@@ -158,7 +288,10 @@ for fd in glob.glob("/proc/[0-9]*/fd/[0-9]*"):
 PY
 find "${paths[@]/#//}" -xdev -printf "%y %m %U:%G %s %T@ %p\n" | LC_ALL=C sort > "$D/files-before.txt"
 find "${paths[@]/#//}" -xdev -type f -print0 | sort -z | xargs -0 -r sha256sum > "$D/content-pins.txt"
-tar --numeric-owner --acls --xattrs -C / -cpf "$D/mutable.tar" -- "${paths[@]}"
+archive_bytes=$(tar --one-file-system --numeric-owner --acls --xattrs -C / -cpf - -- "${paths[@]}" | wc -c)
+storage "$((archive_bytes + 32*1024**2))"
+tar --one-file-system --numeric-owner --acls --xattrs -C / -cpf "$D/mutable.tar" -- "${paths[@]}"
+test "$(stat -c %s "$D/mutable.tar")" -eq "$archive_bytes"
 find "${paths[@]/#//}" -xdev -printf "%y %m %U:%G %s %T@ %p\n" | LC_ALL=C sort > "$D/files-after.txt"
 cmp "$D/files-before.txt" "$D/files-after.txt"
 sha256sum -c --strict "$D/content-pins.txt"
@@ -167,16 +300,23 @@ systemctl cat "${US[@]}" > "$D/effective-units.txt"
 cp -- "$R/stopped-units.txt" "$D/"
 journalctl -b -u ugv-hmi.service -u ugv-hmi-auth.service -u ugv-command-gateway.service --no-pager > "$D/units-journal.txt"
 (cd "$D"; sha256sum mutable.tar *.txt > SHA256SUMS)
+export_bytes=$(du --apparent-size -csB1 -- "$D" | tail -1 | cut -f1)
+python3 -B - "$export_bytes" << "PY"
+import os, shutil, sys
+p="/home/ugvs2"
+assert shutil.disk_usage(p).free>=int(sys.argv[1])+64*1024**2 and os.statvfs(p).f_favail>=256
+PY
+storage 0
 E=$(mktemp -d /home/ugvs2/ugv-stage-b-export.XXXXXXXX)
 install -o ugvs2 -g ugvs2 -m 0600 "$D/mutable.tar" "$D/SHA256SUMS" "$D/"*.txt "$E/"
 chown ugvs2:ugvs2 "$E"
 bhash=$(sha256sum "$D/mutable.tar" | cut -d" " -f1)
-printf "BACKUP_EXPORT=%s\nMUTABLE_SHA=%s\n" "$E" "$bhash"
-read -r -t 600 -p "Windows PASS: paste exact mutable.tar SHA256: " ack
+printf "BACKUP_EXPORT=%s\nMUTABLE_SHA=%s\nEXPORT_BYTES=%s\n" "$E" "$bhash" "$export_bytes"
+read -r -t 600 -p "Windows PASS: paste exact mutable.tar SHA256: " ack </dev/tty
 test "$ack" = "$bhash"
 guard
 pins original > "$R/final-original-pins.txt"
-attempted=1
+phase INSTALL_PENDING
 if python3 -B "$INSTALLER" install "$BUNDLE" > "$R/install.log" 2>&1; then
   printf "INSTALL_EXIT=0\n"
 else
@@ -184,20 +324,30 @@ else
 fi
 pins candidate > "$R/live-candidate-pins.txt"
 guard
+date --iso-8601=seconds > "$R/start-at"
 start_units
+phase POST_PENDING
 systemctl show "${US[@]}" -p ActiveState -p SubState -p MainPID -p NRestarts
 /usr/local/libexec/ugv-pixhawk-owners
 ss -xlH | grep -F /run/ugv-pixhawk-control/backend.sock
 journalctl -u ugv-hmi.service -u ugv-command-gateway.service -u ugv-hmi-auth.service -n 45 --no-pager
 printf "POST CHECK: complete the accepted read-only acceptance in a separate terminal. Evidence root=%s\n" "$R"
-read -r -t 600 -p "Type POST_PASS only after all checks pass: " answer
+read -r -t 600 -p "Type POST_PASS only after all checks pass: " answer </dev/tty
 test "$answer" = POST_PASS
-accepted=1
+snapshot post > "$R/final-safety.json"
+phase ACCEPTED
 printf "INSTALL_WINDOW_PASS\n"
-'
+STAGE_B_WINDOW
+sudo /bin/bash -n "$R/window.sh"
+sudo /bin/bash "$R/window.sh" "$R" install
+)
 ```
 
-Windows backup block. Ввести шлях `BACKUP_EXPORT` і звірити SHA-256, який друкує Pi. Запускати у власному Windows PowerShell.
+Keep 64 MiB and 256 inodes free on staging and production filesystems. A reserves space before stopping services. After confirming the writers are stopped, A measures the exact tar stream before allocating it. The reserve includes both copies on a shared filesystem, and the export check uses the actual archive and evidence size.
+
+## B. Windows backup verification
+
+Run in a separate Windows PowerShell window. Enter the printed SHA in A only after all verification succeeds.
 
 ```powershell
 $e = Read-Host 'BACKUP_EXPORT'
@@ -207,23 +357,106 @@ $private = Join-Path $env:USERPROFILE 'Documents\UGV-Day40-secure-20261211\stage
 $d = Join-Path $private (Split-Path -Leaf $e)
 if (Test-Path -LiteralPath $d) { throw 'Backup directory already exists' }
 $names = 'mutable.tar','SHA256SUMS','files-before.txt','files-after.txt','content-pins.txt','effective-units.txt','stopped-units.txt','units-journal.txt'
+$bytes = [long](Read-Host 'EXPORT_BYTES from Pi')
+$expectedTar = Read-Host 'MUTABLE_SHA from Pi'
+if ($bytes -le 0 -or $expectedTar -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid Pi export evidence' }
+if ([IO.DriveInfo]::new([IO.Path]::GetPathRoot($private)).AvailableFreeSpace -lt ($bytes + 64MB)) {
+  throw 'Insufficient Windows space'
+}
 New-Item -ItemType Directory -Path $d -ErrorAction Stop | Out-Null
 $remoteFiles = $names | ForEach-Object { "ugvs2@192.168.110.60:$e/$_" }
 scp -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i $key @remoteFiles $d
 if ($LASTEXITCODE -ne 0) { throw 'Backup transfer failed' }
 $lines = Get-Content -LiteralPath "$d/SHA256SUMS"
 if ($lines.Count -ne 7) { throw 'Incomplete backup manifest' }
+$expected = $names | Where-Object { $_ -cne 'SHA256SUMS' }
+$seen = @()
 foreach ($line in $lines) {
-  $hash,$name = $line -split '  ',2
-  if ($name -notin $names -or (Get-FileHash -LiteralPath "$d/$name").Hash.ToLowerInvariant() -ne $hash) {
+  if ($line -cnotmatch '^([a-f0-9]{64})  ([a-z0-9.-]+)$') { throw 'Malformed manifest entry' }
+  $hash,$name = $Matches[1],$Matches[2]
+  if ($name -cnotin $expected -or $name -cin $seen -or
+      (Get-FileHash -LiteralPath (Join-Path $d $name) -ErrorAction Stop).Hash.ToLowerInvariant() -cne $hash) {
     throw "Backup verification failed: $name"
   }
+  $seen += $name
 }
+if (@($expected | Where-Object { $_ -cnotin $seen }).Count) { throw "Missing manifest entry" }
 tar.exe -tf "$d/mutable.tar" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Backup archive unreadable' }
-(Get-FileHash -LiteralPath "$d/mutable.tar").Hash.ToLowerInvariant()
+$actual = (Get-FileHash -LiteralPath "$d/mutable.tar").Hash.ToLowerInvariant()
+if ($actual -cne $expectedTar) { throw "Pi archive SHA mismatch" }
+$actual
 ```
 
-Після restore звірити усі три units, Owner NRestarts 0 і sole ownership, socket identity, production imports і gateway/auth connectivity, HTTPS 200 через Root CA v2, HOLD/DISARMED, свіжий HEARTBEAT і FC uptime, PWM, STOP, inhibit, movement false, RELEASE blocked, reset false, OFF/0, журнал та відсутність startup exceptions. Ввести `POST_PASS` лише після всіх перевірок. Backup checkpoint або post-check timeout повертає Stage A через trap. За невідомих live SHA sealed rollback відмовляється, і оператор має зберегти inhibit та докази. Якщо SSH втрачено, не запускати повторно, спочатку перевірити фактичний стан та журнали. Mutable archive не розпаковувати у live roots.
+## C. Read-only post-install acceptance
 
-**READY FOR NEXT STAGE B ACCEPTANCE STEP — NO.** Потрібен власний SSH-термінал оператора з інтерактивним sudo та фактичне проходження backup/install/post-check. **PHYSICAL BRAKE ACCEPTANCE — NOT RUN. STAGE C/D INSTALLATION — NOT RUN. LIVE MOTION — BLOCKED.**
+After POST CHECK enter the same ROOT in a second Pi SSH terminal. Checks cover candidate and dependency hashes, recovery pins, production imports, runtime listeners and identities, FC uptime continuity, journal, HOLD/DISARMED, fresh heartbeat and PWM, STOP, inhibit, motion denial, RELEASE and STOP RESET denial, ExternalNav OFF/0 and startup logs. The accepted DAY40 brake readback applies on this boot only while FC uptime continuity holds. Contradictory fresh parameter values fail the check.
+
+```bash
+(
+set -euo pipefail
+read -r -p 'ROOT: ' R
+[[ "$R" =~ ^/var/tmp/ugv-stage-b-root\.[a-zA-Z0-9]+$ ]]
+sudo /bin/bash "$R/window.sh" "$R" post
+)
+```
+
+Run this Windows TLS block both at PRE TLS and after the installation. It verifies the endpoint IP and trusts only the pinned Root CA v2.
+
+```powershell
+$thumb = '79513247F550BF3DFB7387308A9987C832CDF7C5'
+$ca = Get-ChildItem Cert:\CurrentUser\Root,Cert:\LocalMachine\Root |
+  Where-Object Thumbprint -EQ $thumb | Select-Object -First 1
+if (!$ca) { throw 'Pinned Root CA v2 unavailable' }
+$der = [Convert]::ToBase64String($ca.RawData)
+@"
+import base64, ssl, urllib.request
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+ctx.load_verify_locations(cadata=base64.b64decode("$der"))
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect(),
+                                    urllib.request.HTTPSHandler(context=ctx))
+with opener.open("https://192.168.110.60/login", timeout=8) as response:
+    if response.status != 200:
+        raise SystemExit(f"HTTPS status {response.status}")
+print("HTTPS_ROOT_V2_PASS")
+"@ | python -
+if ($LASTEXITCODE -ne 0) { throw 'HTTPS /login failed' }
+```
+
+Save the two outputs privately. Enter POST_PASS in A only after PI_POST_PASS, HTTPS_ROOT_V2_PASS and complete journal review. A takes another safety sample before recording ACCEPTED.
+
+## D. Emergency recovery
+
+After an SSH disconnect, HUP, timeout or process failure, retain physical protections and ROOT. HUP/INT/TERM end the interactive shell with a message. An SSH disconnect can leave the job running. A checkpoint timeout ends the window with an error. SIGKILL executes no handler. Reconnect and inspect the job and systemd state before using D. If the original process or a service job is still running, wait and inspect again. D takes the same lock as A. Do not start A again.
+
+```bash
+(
+set -euo pipefail
+read -r -p 'ROOT from original window: ' R
+[[ "$R" =~ ^/var/tmp/ugv-stage-b-root\.[a-zA-Z0-9]+$ ]]
+sudo cat "$R/phase"
+sudo systemctl list-jobs
+sudo systemctl show ugv-hmi.service ugv-hmi-auth.service ugv-command-gateway.service \
+  -p ActiveState -p MainPID -p NRestarts
+sudo ps -eo pid,ppid,stat,args | grep -E '[w]indow.sh|[b]undle.py'
+sudo journalctl -b -u ugv-hmi -u ugv-hmi-auth -u ugv-command-gateway -n 100 --no-pager
+read -r -p 'Original job ended, no pending service jobs, protections and rollback admission confirmed (CONTINUE): ' decision
+test "$decision" = CONTINUE
+sudo /bin/bash "$R/window.sh" "$R" recover
+)
+```
+
+D requires the same boot, intact root staging, trusted inhibit and a known SHA for every target. If Stage A is already healthy, D verifies it without restarting. If all targets match either sealed state, D uses the existing installer rollback only when a Stage B target remains. If any live hash or phase is unknown, root staging is unavailable, or a gate fails, preserve evidence and escalate. A missing phase means this orchestration had not entered the stop window. An ACCEPTED phase closes this emergency window.
+
+D restores only sealed static files and services. It never extracts mutable.tar or restores SQLite/WAL/SHM, auth state, permits, leases, STOP RESET approvals or control permissions from backup. Validate the recovered state with the fresh snapshot and Windows TLS check. Live rollback and persisted mutable-state behavior were not exercised.
+
+**LIVE STAGE B INSTALLATION ? NOT RUN. PHYSICAL BRAKE ACCEPTANCE ? NOT RUN. LIVE MOTION ? BLOCKED.**
+
+## Local verification
+
+Bash, PowerShell and embedded Python syntax checks passed. The Windows manifest fixture accepted the exact seven entries and rejected duplicate, foreign, traversal, missing and incorrect-hash cases. A WSL2 process fixture verified retained phase and lock behavior after HUP, SIGKILL and timeout. The fixture used no live services or installer. SSH loss and Stage B execution on the Pi were not exercised in this correction.
+
+**READY FOR OPERATOR EXECUTION — YES**, subject to the fresh gates and operator confirmations in A through D.
