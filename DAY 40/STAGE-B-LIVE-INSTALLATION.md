@@ -505,3 +505,13 @@ ssh -t -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$env:USERPROFILE\.
 Read-only Pi status confirmed Owner PID 19508 and all three services active/running with NRestarts=0.
 
 **READY FOR OPERATOR INSTALLATION RETRY — YES. LIVE INSTALLATION — NOT RUN. LIVE MOTION — BLOCKED.**
+
+## Live Stage B retry on accepted CRLF correction
+
+- The operator reconfirmed all seven conditions. SSH sudo -n true passed, and block A matched the approved SHA. Fresh preflight at 14:23:04 UTC passed with Owner 19508, the same Pi boot, HOLD/DISARMED, fresh PWM 999/999 and continuing FC uptime. The pre-stop Root CA v2 HTTPS check passed.
+- Root stage /var/tmp/ugv-stage-b-root.9dHdTRM6 passed exact source inventory and SHA256 63/63, staged inventory and SHA256 35/35, manifest equivalence and original live pins. Three services stopped and the serial owner list was empty under the backup guard. The quiesced mutable archive and its metadata passed consistency comparison and Windows block B verified all seven manifest entries. Mutable tar SHA256 29abd59cc298631e319d3a86c511393a6da9c6bb245e472ba5de8bfc61e51f52. The archive and diagnostics remain private on Windows.
+- The sealed installer exited 0. All 10 live candidate hashes matched and installed Owner IPC SHA256 was c119bccd32d0326679482a519476613cb51f004ea9cc588b6b24333dd7bdd7bf. All three services started, with Owner 240446, gateway 240445, auth 240444 and zero restarts.
+- A exited 1 after recording POST_PENDING and before its POST CHECK prompt. Its immediate post-start owner probe returned an empty list, and the next command, the backend socket listener check, did not proceed to the prompt. On follow-up Owner 240446 held the sole serial descriptor and the backend listener. Unmodified block C returned PI_POST_PASS at 14:24:47 UTC, with HOLD/DISARMED, heartbeat age 0.251 s, continuous FC uptime, fresh PWM 999/999, STOP and trusted inhibit active, movement false, RELEASE blocked, STOP RESET unavailable, ExternalNav OFF/0 and no USB events. Windows post-install HTTPS returned 200 through pinned Root CA v2. The A acknowledgement was never issued and phase remained POST_PENDING.
+- Block D started in a separate terminal. It showed POST_PENDING, all three services active and no systemd jobs. It exited 1 before its CONTINUE prompt at the process-search pipeline under set -e when no original orchestration or installer process matched. No rollback was executed. No second install was attempted. The installed Stage B files remain in place without completed orchestration acceptance.
+
+**LIVE STAGE B INSTALLATION — FAIL (installer succeeded, orchestration acceptance incomplete and rollback blocked). PHYSICAL BRAKE ACCEPTANCE — NOT RUN. LIVE MOTION — BLOCKED.**
