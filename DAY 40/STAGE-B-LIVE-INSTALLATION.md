@@ -77,7 +77,7 @@ verify_tree() {
   local dir=$1 count=$2
   (cd "$dir"
     test "$(wc -l < SHA256SUMS)" -eq "$count"
-    cmp <({ cut -c 67- SHA256SUMS; printf "SHA256SUMS\n"; } | LC_ALL=C sort) \
+    cmp <({ cut -c 67- SHA256SUMS | sed 's/\r$//'; printf "SHA256SUMS\n"; } | LC_ALL=C sort) \
         <(find . -type f -printf "%P\n" | LC_ALL=C sort)
     sha256sum -c --strict SHA256SUMS)
 }
@@ -479,3 +479,29 @@ The unmodified block A ran in the PTY and exited 1 at verify_tree on the source 
 No phase file exists. Owner 19508, gateway 971 and auth 1362 remained active with NRestarts=0. Sole serial ownership remained with 19508. The mutable backup, Windows verification, installer, live candidate pins, post-install acceptance and rollback were not reached. No retry was attempted.
 
 **LIVE STAGE B INSTALLATION — BLOCKED by the source inventory line-ending comparison.**
+
+## CRLF inventory correction
+
+Block A strips only the terminal CR from the names read from the sealed SHA256SUMS before comparing inventory. The file count, exact comparison, strict SHA256 check, sealed inputs and all other gates are unchanged. Blocks B–D match the previous commit byte for byte.
+
+```diff
+-    cmp <({ cut -c 67- SHA256SUMS; printf "SHA256SUMS\n"; } | LC_ALL=C sort) \
++    cmp <({ cut -c 67- SHA256SUMS | sed 's/\r$//'; printf "SHA256SUMS\n"; } | LC_ALL=C sort) \
+```
+
+WSL2 tests passed for CRLF and LF. The function rejected a missing file, an unexpected file, a duplicate manifest entry at the original line count, and an incorrect SHA256. A private temporary extraction of the original sealed ZIP passed 63/63. The ZIP and embedded installer matched their previous SHA256 pins. No sealed manifest, staged bundle or production file was changed.
+
+Use the updated A-Pi-execution.sh from the private Windows evidence directory. The tracked copy lives beside this report. Run the launch block after a fresh operator admission. Paste the verified block A into SSH, then use the existing B–D procedures.
+
+```powershell
+$a = Join-Path $env:USERPROFILE 'Documents\UGV-Day40-secure-20261211\stage-b-installation\A-Pi-execution.sh'
+if ((Get-FileHash -LiteralPath $a).Hash -cne 'C25537E42E109E65BEDBD10C093D6EAE613C1820AD95328A8ECD7F4C62D7BDBD') {
+    throw 'Block A SHA256 mismatch'
+}
+Set-Clipboard -Value ([IO.File]::ReadAllText($a))
+ssh -t -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$env:USERPROFILE\.ssh\id_ed25519" ugvs2@192.168.110.60
+```
+
+Read-only Pi status confirmed Owner PID 19508 and all three services active/running with NRestarts=0.
+
+**READY FOR OPERATOR INSTALLATION RETRY — YES. LIVE INSTALLATION — NOT RUN. LIVE MOTION — BLOCKED.**
