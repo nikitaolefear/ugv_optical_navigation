@@ -469,3 +469,13 @@ Bash, PowerShell and embedded Python syntax checks passed. The Windows manifest 
 - Fresh seven-condition admission and the interactive operator checkpoints are pending. No root staging, service stop, mutable backup, installer execution, candidate verification, post-install acceptance or rollback was observed. Private evidence remains on Windows.
 
 **LIVE STAGE B INSTALLATION — BLOCKED at operator admission. PHYSICAL BRAKE ACCEPTANCE — NOT RUN. LIVE MOTION — BLOCKED.**
+
+## Privileged execution attempt
+
+The operator reconfirmed all seven admission conditions. The agent's pinned SSH session passed sudo -n true and returned effective UID 0 in the PTY. Fresh read-only preflight at 2026-12-11 14:06:12 UTC passed on the same boot with Owner PID 19508, FC uptime 18177158 ms, HOLD/DISARMED, heartbeat age 0.911 s, fresh PWM 999/999, STOP and trusted inhibit active, movement false, RELEASE and STOP RESET blocked, ExternalNav OFF/0, zero USB events and no undervoltage flags.
+
+The unmodified block A ran in the PTY and exited 1 at verify_tree on the source inventory, before PRE TLS or any service stop. The retained private root directory is /var/tmp/ugv-stage-b-root.I9Ml0uFI. The ZIP size and hash matched. The file-list comparison reported byte 29, line 1. All 63 sealed source SHA256SUMS entries have CRLF terminators, and the cut-based inventory retains the trailing CR. A read-only diagnostic normalized the comparison stream and confirmed exact inventory equality. Strict file checksum verification passed 63/63 source entries and 35/35 staged entries. The package, manifests, installer and approved blocks A-D were left unchanged.
+
+No phase file exists. Owner 19508, gateway 971 and auth 1362 remained active with NRestarts=0. Sole serial ownership remained with 19508. The mutable backup, Windows verification, installer, live candidate pins, post-install acceptance and rollback were not reached. No retry was attempted.
+
+**LIVE STAGE B INSTALLATION — BLOCKED by the source inventory line-ending comparison.**
