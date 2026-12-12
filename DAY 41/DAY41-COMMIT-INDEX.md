@@ -4,6 +4,8 @@ Documentary index only. Feature branches are preserved. No merge to `main`. No f
 
 Repository: `nikitaolefear/ugv_optical_navigation`.
 
+Final documentary backup: `backup/ugv-day41-20261212-final` at `df78d09410eb3bf1f3fddd8632b0b59a6c9813ac`.
+
 ## DAY41 feature refs
 
 | Work | Branch | SHA | Verdict |

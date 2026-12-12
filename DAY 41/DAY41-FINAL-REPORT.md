@@ -121,7 +121,7 @@ Backup branch: `backup/ugv-day41-20261212-final`.
 
 Feature branches listed in `DAY 41/DAY41-COMMIT-INDEX.md` stay in place.
 
-Final backup SHA is recorded after push and remote verification.
+Published closeout SHA: `df78d09410eb3bf1f3fddd8632b0b59a6c9813ac`.
 
 ---
 
@@ -145,8 +145,8 @@ Final backup SHA is recorded after push and remote verification.
 - Windows evidence: `C:\Users\user\Documents\UGV-Day41-secure-20261212\`
 - GitHub branches preserved: all DAY41 feature refs in `DAY41-COMMIT-INDEX.md`. `main` unchanged.
 - Backup branch: `backup/ugv-day41-20261212-final`
-- Final GitHub SHA: recorded after remote verification
-- Remote verification: recorded after push
+- Final GitHub SHA: `df78d09410eb3bf1f3fddd8632b0b59a6c9813ac`
+- Remote verification: `origin/backup/ugv-day41-20261212-final` matched `df78d09410eb3bf1f3fddd8632b0b59a6c9813ac`
 - Working trees status: DAY41 feature worktrees clean except `stage-b-install-day40` untracked `DAY 41/FULL-FC-READBACK-AND-BRAKE-PREPARATION.md` and `DAY 41/full_fc_readback.py`, left untouched.
 - Remaining software blockers: live Lua inventory; traction independent acceptance; uninstalled WEB MANUAL / D6.13 / traction; default HOLD checker publication gap.
 - Remaining hardware blockers: SD reader; hardware write-block; physical L/R brake confirmation; `BRAKE_POSITION_SENSOR_ABSENT`.
@@ -154,7 +154,7 @@ Final backup SHA is recorded after push and remote verification.
 
 ALL DAY41 WORK SAVED: YES.
 
-GITHUB BACKUP VERIFIED: pending push.
+GITHUB BACKUP VERIFIED: YES.
 
 READY FOR SAFE SHUTDOWN: YES, after operator confirmation of physical brakes and isolation. Power-off not executed.
 
