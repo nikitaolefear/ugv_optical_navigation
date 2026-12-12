@@ -1,0 +1,35 @@
+test_full_fc_readback_must_record_firmware_version (test_independent_negative_acceptance.ConfirmationRigorTests.test_full_fc_readback_must_record_firmware_version) ... ok
+test_lua_restart_command_is_rover_472_stop_and_restart (test_independent_negative_acceptance.ConfirmationRigorTests.test_lua_restart_command_is_rover_472_stop_and_restart) ... ok
+test_param_set_echo_must_be_discarded_before_fresh_read (test_independent_negative_acceptance.ConfirmationRigorTests.test_param_set_echo_must_be_discarded_before_fresh_read) ... ok
+test_scripts_directory_must_reject_unexpected_lua (test_independent_negative_acceptance.ConfirmationRigorTests.test_scripts_directory_must_reject_unexpected_lua) ... ok
+test_delayed_previous_session_text_must_not_confirm (test_independent_negative_acceptance.FreshnessAcceptanceTests.test_delayed_previous_session_text_must_not_confirm)
+Local receive time after window open is not Lua-session identity. ... ok
+test_duplicate_same_branch_from_unknown_session_must_not_confirm (test_independent_negative_acceptance.FreshnessAcceptanceTests.test_duplicate_same_branch_from_unknown_session_must_not_confirm) ... ok
+test_live_observation_must_not_hardcode_restart_or_session (test_independent_negative_acceptance.FreshnessAcceptanceTests.test_live_observation_must_not_hardcode_restart_or_session) ... ok
+test_lua_millis_must_be_bound_to_the_new_session (test_independent_negative_acceptance.FreshnessAcceptanceTests.test_lua_millis_must_be_bound_to_the_new_session) ... ok
+test_ftp_rejects_write_opcode_and_foreign_path (test_independent_negative_acceptance.SafetyGatesTests.test_ftp_rejects_write_opcode_and_foreign_path) ... ok
+test_launcher_keeps_inhibit_hold_only_and_stage_b_selector (test_independent_negative_acceptance.SafetyGatesTests.test_launcher_keeps_inhibit_hold_only_and_stage_b_selector) ... ok
+test_lua_restart_requires_ack_and_engine_texts (test_independent_negative_acceptance.SafetyGatesTests.test_lua_restart_requires_ack_and_engine_texts) ... ok
+test_missing_admission_refuses_every_mutating_tool (test_independent_negative_acceptance.SafetyGatesTests.test_missing_admission_refuses_every_mutating_tool) ... ok
+test_observability_candidate_does_not_change_pwm_call_count (test_independent_negative_acceptance.SafetyGatesTests.test_observability_candidate_does_not_change_pwm_call_count) ... FAIL
+test_seven_parameters_are_the_admission_set (test_independent_negative_acceptance.SafetyGatesTests.test_seven_parameters_are_the_admission_set) ... ok
+test_telemetry_loss_and_lua_error_stay_unconfirmed (test_independent_negative_acceptance.SafetyGatesTests.test_telemetry_loss_and_lua_error_stay_unconfirmed) ... ok
+test_unfinished_transition_forbids_release_and_forward_retry (test_independent_negative_acceptance.SafetyGatesTests.test_unfinished_transition_forbids_release_and_forward_retry) ... ok
+test_wrong_active_profile_and_not_ready_stay_unconfirmed (test_independent_negative_acceptance.SafetyGatesTests.test_wrong_active_profile_and_not_ready_stay_unconfirmed) ... ok
+test_wrong_fc_source_is_rejected_by_link_filter (test_independent_negative_acceptance.SafetyGatesTests.test_wrong_fc_source_is_rejected_by_link_filter) ... ok
+
+======================================================================
+FAIL: test_observability_candidate_does_not_change_pwm_call_count (test_independent_negative_acceptance.SafetyGatesTests.test_observability_candidate_does_not_change_pwm_call_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\user\UGV-Day30\day41-web-manual-final-reacceptance\DAY 41\independent-acceptance\test_independent_negative_acceptance.py", line 219, in test_observability_candidate_does_not_change_pwm_call_count
+    self.assertEqual(hashlib.sha256(candidate.read_bytes()).hexdigest(),
+AssertionError: '626683d99973ea028216e6781899f910a688b8734f3e63b23ce16af8109aa217' != '9325251d505c98f3613b51840d66ac06865a8c90554017a840feed0441bb81a9'
+- 626683d99973ea028216e6781899f910a688b8734f3e63b23ce16af8109aa217
++ 9325251d505c98f3613b51840d66ac06865a8c90554017a840feed0441bb81a9
+
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.022s
+
+FAILED (failures=1)
