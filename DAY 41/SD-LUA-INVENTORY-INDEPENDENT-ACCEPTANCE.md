@@ -218,7 +218,7 @@ LIVE CHANGES: NONE.
 - Operator procedure ready: YES. `DAY 41/SD-LUA-INVENTORY-OPERATOR-RUNBOOK.md`. Not executed
 - Required additional equipment: hardware USB write-blocker or reader with honored write-protect; card reader; Windows PC
 - Remaining blockers: live SD inventory unrun; write-blocker required at start; live card hashes unconfirmed; ROMFS live image unconfirmed; post-cycle 5MIN/35MIN and listed-identity readback still required
-- GitHub SHA: recorded after commit and remote verification
+- GitHub SHA: `f199b038d9871912c814f0846f837db0573c439e` (`feature/ugv-day41-sd-inventory-independent-acceptance`)
 
 SD INVENTORY METHOD ACCEPTANCE: PASS.
 
