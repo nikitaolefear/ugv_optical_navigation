@@ -20,9 +20,9 @@ A missing, non-finite, or stale value fails the gate. The historical DAY 40 valu
 
 ## Tool
 
-`DAY 41/full_fc_readback.py` SHA256 `00c68b7178c31d82489f16e417bf23f7b2d8871fe31e29398cb15ac5ec3bb42a`.
+`DAY 41/full_fc_readback.py` SHA256 `b59cc0c389c2068c615611d55b7203b7ae4046a12f09bfe658fc98052fc7ab85`.
 
-The previous pin `41eaee7e8aad7d8dea7728d212eb219f76d12d12e01177775554a903a06b6918` remains the live-readback candidate. The independent acceptance report still records `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd`. This revision keeps `AUTOPILOT_VERSION.flight_sw_version`, refuses anything other than Rover 4.7.2, and refuses unexpected `*.lua` in `/APM/scripts` as well as `/APM/scripts/modules`. The ListDirectory parser walks Rover 4.7.2 double-NUL packing (`GCS_FTP.cpp` `gen_dir_entry` / `list_dir`, `index += required_space + 1`) and still fails closed on malformed, truncated, unknown, or ambiguous entries. A parse failure prints one JSON diagnostic with `payload_hex` of the declared payload (at most 239 bytes) for a future agreed read-only window. Firmware mismatch or extra Lua fails closed before `FULL_FC_READBACK_PASS`. There is still no `PARAM_SET`.
+The accepted parser candidate pin `00c68b7178c31d82489f16e417bf23f7b2d8871fe31e29398cb15ac5ec3bb42a` is unchanged in ListDirectory behaviour. This revision only prints split Lua evidence and imports `lua_directory_completeness.py`. The previous live-readback pin `41eaee7e8aad7d8dea7728d212eb219f76d12d12e01177775554a903a06b6918` remains historical. The independent acceptance report still records `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd`. This revision keeps `AUTOPILOT_VERSION.flight_sw_version`, refuses anything other than Rover 4.7.2, and refuses unexpected `*.lua` in `/APM/scripts` as well as `/APM/scripts/modules`. The ListDirectory parser walks Rover 4.7.2 double-NUL packing (`GCS_FTP.cpp` `gen_dir_entry` / `list_dir`, `index += required_space + 1`) and still fails closed on malformed, truncated, unknown, or ambiguous entries. A parse failure prints one JSON diagnostic with `payload_hex` of the declared payload (at most 239 bytes) for a future agreed read-only window. Firmware mismatch or extra Lua fails closed before `FULL_FC_READBACK_PASS`. There is still no `PARAM_SET`.
 
 It reuses the exclusive window in `DAY 39/readback/exclusive_readback.py` SHA256 `ddcdeb6bd23eba0082031e7a831f64635de987b400ff4f588301d02d02d6f888`. The earlier DAY 40 report pin `5383eaae…` is the previous revision at `2031f346a7df`. This preparation pins the file that is in the DAY 41 baseline.
 
@@ -44,7 +44,7 @@ The DAY 35 live hash `b28b96418fbd8fd42ea688d2047123a1053da149b60b5f7e11144cb60c
 
 Only after a separate admission, physical fixation, C/D isolation, both brakes applied, and STOP in reach. Do not run this from the DAY 41 preparation task.
 
-Stage the five files into a new root directory, verify the hashes, then:
+Stage `full_fc_readback.py` together with `lua_directory_completeness.py` and the pinned exclusive-window files into a new root directory, verify the hashes, then:
 
 ```bash
 sudo systemd-run --wait --unit=ugv-day41-full-fc-readback \
@@ -52,7 +52,7 @@ sudo systemd-run --wait --unit=ugv-day41-full-fc-readback \
   /opt/ugv-disarm/venv-owner/bin/python -EsB "$work/full_fc_readback.py" --owner-down-admitted
 ```
 
-PASS needs source `1/1`, Rover 4.7.2 `flight_sw_version`, all seven values, FTP capability, exactly the three expected Lua files, matching Lua hashes, `OWNER_RESTORED`, `POST_RESTORE_60S_PASS` and `FULL_FC_READBACK_PASS`. On failure keep the journal and run the existing `restore-only` from the same directory. Do not repeat the read automatically.
+Listed identity PASS needs source `1/1`, Rover 4.7.2 `flight_sw_version`, all seven values, FTP capability, the three expected Lua files present in the listing, matching Lua hashes, `OWNER_RESTORED`, `POST_RESTORE_60S_PASS`, `LISTED_LUA_IDENTITY_PASS` and `FULL_FC_READBACK_PASS`. The journal must also print `EXECUTABLE_LUA_INVENTORY_UNPROVABLE`. That line is not a listed-identity failure. A listed directory is not a complete executable Lua inventory. Do not treat listed extra-Lua absence as proof that omitted autoload names are absent. Complete executable inventory is the separate operator SD procedure in `LUA-DIRECTORY-COMPLETENESS-RESOLUTION.md`. Active runtime profile is a separate window. On failure keep the journal and run the existing `restore-only` from the same directory. Do not repeat the read automatically.
 
 ## Offline tests
 

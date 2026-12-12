@@ -2,8 +2,10 @@
   "installed": false,
   "full_fc_readback": {
     "executable": "DAY 41/full_fc_readback.py",
-    "sha256": "00c68b7178c31d82489f16e417bf23f7b2d8871fe31e29398cb15ac5ec3bb42a",
-    "mavftp_list_directory": "rover-4.7.2-double-nul"
+    "sha256": "b59cc0c389c2068c615611d55b7203b7ae4046a12f09bfe658fc98052fc7ab85",
+    "mavftp_list_directory": "rover-4.7.2-double-nul",
+    "lua_directory_completeness": "DAY 41/lua_directory_completeness.py",
+    "complete_executable_lua_inventory": "UNPROVABLE"
   },
   "execution_order": [
     "full_fc_readback",

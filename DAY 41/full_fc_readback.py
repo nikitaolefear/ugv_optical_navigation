@@ -19,6 +19,10 @@ import time
 from zlib import crc32
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import lua_directory_completeness as lua_completeness
+
 READBACK_DIR = HERE if (HERE / "exclusive_readback.py").is_file() else HERE.parent / "DAY 39" / "readback"
 RECORDER_CANDIDATES = (
     HERE / "record_hold_stability.py",
@@ -434,6 +438,11 @@ def sample(dialect, identity, base):
         for path, entries in listing.items():
             print(json.dumps({"source": "1/1", "directory": path, "entries": entries}), flush=True)
         sizes = require_brake_files(listing[DIRECTORIES[0]], listing[DIRECTORIES[1]])
+        print(json.dumps(lua_completeness.listed_inventory_status(
+            listing[DIRECTORIES[0]], listing[DIRECTORIES[1]],
+        ), sort_keys=True), flush=True)
+        print(json.dumps(lua_completeness.complete_executable_inventory_status(),
+                         sort_keys=True), flush=True)
         files = {}
         for path, expected_size_name in (
             ("/APM/scripts/ugv_brake.lua", "ugv_brake.lua"),
@@ -447,7 +456,11 @@ def sample(dialect, identity, base):
         errors = hold_only_errors(params)
         if errors:
             raise RuntimeError("HOLD-only profile mismatch: " + ",".join(errors))
-        if not all(item["matches_candidate"] for item in files.values()):
+        identity = lua_completeness.known_three_identity_status(files)
+        print(json.dumps(identity, sort_keys=True), flush=True)
+        print(json.dumps(lua_completeness.active_runtime_profile_status(False),
+                         sort_keys=True), flush=True)
+        if identity["status"] != "PASS":
             raise RuntimeError("Active FC Lua does not match the WEB MANUAL candidate")
         return params, files
 
@@ -483,6 +496,8 @@ def main():
             print("OWNER_RESTORED", restored[0], flush=True)
             base.observe_60(recorder, restored, first, modes=(HOLD,))
             print("POST_RESTORE_60S_PASS", flush=True)
+        print("EXECUTABLE_LUA_INVENTORY_UNPROVABLE", flush=True)
+        print("LISTED_LUA_IDENTITY_PASS", flush=True)
         print("FULL_FC_READBACK_PASS", flush=True)
 
 

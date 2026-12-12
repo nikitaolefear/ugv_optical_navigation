@@ -16,7 +16,7 @@ import sys
 import time
 
 HERE = Path(__file__).resolve().parent
-READBACK_PIN = "00c68b7178c31d82489f16e417bf23f7b2d8871fe31e29398cb15ac5ec3bb42a"
+READBACK_PIN = "b59cc0c389c2068c615611d55b7203b7ae4046a12f09bfe658fc98052fc7ab85"
 JOURNAL = Path("/var/lib/ugv-day41-profile-transition/intent.json")
 HOLD_LEASE_S = 0.40
 WRITABLE = ("UGVB_SERVICE", "UGVB_APPLY_ONLY")
