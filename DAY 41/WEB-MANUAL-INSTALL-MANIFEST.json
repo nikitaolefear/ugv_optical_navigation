@@ -1,0 +1,31 @@
+{
+  "installed": false,
+  "stage_b_hold_runner": {
+    "path": "/var/lib/ugv-day30-4e59f5a/payload/owner/owner/stop_latch_test/hold_runner.py",
+    "sha256": "ed9f67fdf45eee4e725edb46e11e58296882c5ebd17d09bda91f221c65f19488",
+    "selector": "VESC_ISOLATED_WEB_MANUAL"
+  },
+  "files": [
+    {
+      "source": "DAY 41/start_web_manual.py",
+      "destination": "/usr/local/libexec/ugv/start_web_manual.py",
+      "sha256": "bbf69ebc83d757aa73a957a7e99ed96cff40044216393e203a769144496472d9",
+      "mode": "0644",
+      "owner": "root:root"
+    },
+    {
+      "source": "DAY 41/zzzz-day41-web-manual.conf",
+      "destination": "/etc/systemd/system/ugv-hmi.service.d/zzzz-day30-4e59f5a.conf",
+      "sha256": "fa4a510ec0a76efc7d6824c7df9412163584c84dd5986aceee804d7c8196e8be",
+      "mode": "0644",
+      "owner": "root:root",
+      "replaces": "DAY 31/hold-only-recovery/zzzz-day30-4e59f5a.conf"
+    }
+  ],
+  "rollback": {
+    "restore_drop_in": "DAY 31/hold-only-recovery/zzzz-day30-4e59f5a.conf",
+    "restore_launcher": "/usr/local/libexec/ugv/start_hold_only.py",
+    "remove_candidate_launcher": "/usr/local/libexec/ugv/start_web_manual.py",
+    "keep_inhibit": true
+  }
+}

@@ -1,6 +1,6 @@
 # DAY 41 — WEB MANUAL ACTIVATION RUNBOOK
 
-**READY FOR WEB MANUAL ADMISSION — NO.** This runbook is the transition order. It was not executed. `BRAKE_SERVICE_REQUIRED` stays in force until the service is actually selected and the profile matches.
+**READY FOR WEB MANUAL ADMISSION — NO.** The parameter transition executable is prepared. It was not run. `BRAKE_SERVICE_REQUIRED` stays in force.
 
 ## Current state
 
@@ -11,36 +11,34 @@ HOLD-only Owner, `--brake-hold-only`, `--externalnav-observe-only`, no `--isolat
 1. Full FC readback PASS from `FULL-FC-READBACK.md` on this boot.
 2. Active Lua hashes equal the three candidate hashes in that file. A local file hash is not that evidence.
 3. HOLD-only values: service 0, apply-only 1, CH 999/2000, servo 94/95, `RC_OPTIONS` bit 2 set.
-4. Separate operator admission for the service window. Trusted inhibit remains. STOP remains latched. C/D stay isolated. VESC limit stays ±2%.
+4. Separate operator admission, traction isolation, platform fixation, both brakes physically clamped, and independent STOP in reach. Trusted inhibit remains. STOP remains latched.
 
-## Transition HOLD-only → VESC_ISOLATED_WEB_MANUAL
+## Parameter transition
 
-The existing Owner flag is `--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL`. It also requires `--brake-hold-only`, the current `--functional-brake-boot-id`, trusted inhibit, HOLD/DISARMED, committed STOP, fresh GPIO17, and no open diagnostic cycle. WEB MANUAL does not use CH8 as the RELEASE condition.
+Use `DAY 41/web_manual_profile_transition.py`. The Lua order is in `WEB-MANUAL-PROFILE-TRANSITION.md`.
 
-The production launcher does not pass that flag. The minimum offline candidate is `DAY 41/start_web_manual.py` SHA256 `bbf69ebc83d757aa73a957a7e99ed96cff40044216393e203a769144496472d9`. It keeps the HOLD-only command and adds only that selector. It is not installed. Installing it, changing the drop-in, or restarting Owner needs a later admission.
+HOLD-only to WEB MANUAL writes `UGVB_SERVICE=3`, confirms it, then writes `UGVB_APPLY_ONLY=0` and confirms it. The other five parameters must already match and must stay unchanged. Each confirmation is a new read. A failed write is not retried. An unfinished journal blocks another forward attempt. Recovery is `recover-hold-only`.
 
-No approved parameter-write tool is in this baseline. The future write, when separately admitted, is only `UGVB_SERVICE=3` and `UGVB_APPLY_ONLY=0`, after the HOLD-only readback, with the other five values already matching. This task does not write them.
+The running Lua script does not enter WEB MANUAL merely because those parameters changed. The script selects that branch only at start. This package does not restart Lua. After the parameter window, `LUA_RESTART_REQUIRED` remains a separate admission. Do not treat the parameter PASS as WEB MANUAL activation.
 
-Order after those admissions:
+## Launcher
 
-1. Confirm the full readback PASS and the physical prerequisites.
-2. Stop HMI, gateway and Owner in the admitted window. Do not open a second serial owner.
-3. Apply the admitted profile write. Read the seven parameters back. WEB MANUAL values must match before Owner starts.
-4. Start the candidate launcher only after it has been installed by that later admission. Confirm argv contains `--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL` and the current boot id.
-5. Confirm `BENCH_READY`, a fresh HOLD lease, and that RELEASE is no longer blocked by `BRAKE_SERVICE_REQUIRED`. If the blocker remains, stop. Do not bypass it.
-6. Operator permission for APPLY/RELEASE is `pixhawk.brakes`. RELEASE also requires `confirmed: true` and a fresh `request_id`.
+The existing Owner flag is `--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL`. Accepted Stage B `hold_runner.py` already has that choice. The candidate launcher is `DAY 41/start_web_manual.py`. The candidate drop-in is `DAY 41/zzzz-day41-web-manual.conf`. The manifest is `DAY 41/WEB-MANUAL-INSTALL-MANIFEST.json`. None of these are installed. Installation, `daemon-reload`, and Owner restart need a later admission, and only after the Lua restart gate.
+
+Until that launcher is the running Owner, RELEASE stays `BRAKE_SERVICE_REQUIRED`. Do not bypass that blocker.
 
 ## Return to HOLD-only
 
-1. APPLY from the tablet. Operator confirms both mechanisms physically clamped.
-2. Stop the WEB MANUAL Owner. Restore `UGVB_APPLY_ONLY=1` and `UGVB_SERVICE=0` only under the same separate write admission, then read them back.
-3. Start the unchanged HOLD-only launcher. Run `check_hold_only.py`.
-4. Expected final state: HOLD/DISARMED, one serial owner, PWM 999/999, STOP and inhibit active, movement false, `BRAKE_SERVICE_REQUIRED`, ExternalNav OFF/0, both brakes physically applied.
+1. APPLY. Operator confirms both mechanisms physically clamped.
+2. Run `to-hold-only` with the same admission flags. It writes `UGVB_APPLY_ONLY=1`, confirms it, then writes `UGVB_SERVICE=0` and confirms it.
+3. Lua restart is again required before the script start is APPLY-only. Until that separate admission, the previous WEB MANUAL script stays latched in APPLY if it saw apply-only leave 0.
+4. If the WEB MANUAL launcher was installed, roll it back to the saved HOLD-only drop-in. Start the unchanged HOLD-only launcher. Run `check_hold_only.py`.
+5. Expected final state: HOLD/DISARMED, one serial owner, PWM 999/999, STOP and inhibit active, movement false, `BRAKE_SERVICE_REQUIRED`, ExternalNav OFF/0, both brakes physically applied.
 
 ## Recovery
 
-If the transition fails, APPLY if the link still works, use the independent frontal STOP if control is lost, leave the rover fixed, keep inhibit, and do not use STOP RESET to resume. Restore HOLD-only only by the procedure above. Do not roll back Stage B and do not remove inhibit.
+If the transition fails, do not retry the write. APPLY if the link still works. Use the independent frontal STOP if control is lost. Leave the rover fixed. Keep inhibit. Do not use STOP RESET to resume. Run `recover-hold-only` only under a new admission. It restores apply-only 1 before service 0. If readback cannot be confirmed, leave the journal incomplete and keep RELEASE forbidden. Do not roll back Stage B and do not remove inhibit.
 
 ## Why admission stays closed
 
-The full readback has not been run on this boot. Active Lua hashes are unconfirmed. The WEB MANUAL launcher is not installed. The parameter write has no approved executable. Until those are done under separate admissions, WEB MANUAL must not be selected.
+The full readback has not been run on this boot. Active Lua hashes are unconfirmed. No approved Lua restart has been admitted. The WEB MANUAL launcher is not installed. The parameter window has not been run. Until those are done under separate admissions, WEB MANUAL must not be selected.
