@@ -1,0 +1,57 @@
+# DAY 41 — FULL FC READBACK
+
+Offline preparation. This window was not opened. Pi and Pixhawk were not contacted.
+
+Baseline: `c25b93194e8415af1bb4259a31dd6d42a09aa5d5`. Current confirmed profile from the DAY 41 restore is HOLD/DISARMED, `UGVB_APPLY_ONLY=1`, `UGVB_SERVICE=0`. The other five parameters and the active Lua files were not read on this boot.
+
+## Seven parameters
+
+| Parameter | HOLD-only now | WEB MANUAL later |
+|---|---|---|
+| `UGVB_SERVICE` | 0 | 3 |
+| `UGVB_APPLY_ONLY` | 1 | 0 |
+| `UGVB_CH_APPLY` | 999 | 999 |
+| `UGVB_CH_RELEASE` | 2000 | 2000 |
+| `SERVO5_FUNCTION` | 94 | 94 |
+| `SERVO6_FUNCTION` | 95 | 95 |
+| `RC_OPTIONS` | bit 2 set; record the integer | bit 2 set; record the integer |
+
+A missing, non-finite, or stale value fails the gate. The historical DAY 40 value `1/0` is not a fresh read of this set.
+
+## Tool
+
+`DAY 41/full_fc_readback.py` SHA256 `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd`.
+
+It reuses the exclusive window in `DAY 39/readback/exclusive_readback.py` SHA256 `ddcdeb6bd23eba0082031e7a831f64635de987b400ff4f588301d02d02d6f888`. The earlier DAY 40 report pin `5383eaae…` is the previous revision at `2031f346a7df`. This preparation pins the file that is in the DAY 41 baseline.
+
+The tool requires HOLD mode 4 and DISARMED. It does not change mode. It sends only `PARAM_REQUEST_READ`, `AUTOPILOT_VERSION_REQUEST`, and read-only MAVFTP opcodes 1, 3, 4, 5 and 14. It checks the pinned hashes before import, keeps one serial owner, uses the existing timeout and restore path, and requires `POST_RESTORE_60S_PASS` plus `FULL_FC_READBACK_PASS`.
+
+Active files are read from the FC with ListDirectory, OpenFileRO, ReadFile, TerminateSession and CalcFileCRC32. A local repository copy is not evidence that the file is active. If the FC does not advertise capability `0x20`, the Lua identity stays unconfirmed and the window fails closed.
+
+Candidate hashes, not yet confirmed on this boot:
+
+| FC path | SHA256 |
+|---|---|
+| `/APM/scripts/ugv_brake.lua` | `e94c97c5b23ecea80e0d2bd1f2b0b9dac3c85836dcd5ab802898408b753058e7` |
+| `/APM/scripts/modules/rc_arbiter.lua` | `21aec458769b7baef3f9c590d44d53889a2f62042d4d83c3c2f3b5ce7e598946` |
+| `/APM/scripts/modules/web_manual_command.lua` | `727be38fabaece13c3b20284f3e83cd71a0594cd0b226c8a735849825183147d` |
+
+The DAY 35 live hash `b28b96418fbd8fd42ea688d2047123a1053da149b60b5f7e11144cb60c2787bf` is the HOLD-only file from that earlier window. It does not confirm WEB MANUAL.
+
+## Operator window
+
+Only after a separate admission, physical fixation, C/D isolation, both brakes applied, and STOP in reach. Do not run this from the DAY 41 preparation task.
+
+Stage the five files into a new root directory, verify the hashes, then:
+
+```bash
+sudo systemd-run --wait --unit=ugv-day41-full-fc-readback \
+  --property=RuntimeMaxSec=300 --property=TimeoutStopSec=100 \
+  /opt/ugv-disarm/venv-owner/bin/python -EsB "$work/full_fc_readback.py" --owner-down-admitted
+```
+
+PASS needs source `1/1`, all seven values, FTP capability, matching Lua hashes, `OWNER_RESTORED`, `POST_RESTORE_60S_PASS` and `FULL_FC_READBACK_PASS`. On failure keep the journal and run the existing `restore-only` from the same directory. Do not repeat the read automatically.
+
+## Offline tests
+
+`python -m unittest test_full_fc_readback.py` — 8 tests, PASS. No serial port was opened.
