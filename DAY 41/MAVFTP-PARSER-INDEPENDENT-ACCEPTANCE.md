@@ -175,6 +175,8 @@ Parser correction is accepted for Rover 4.7.2 double-NUL pages, serialized-recor
 
 READY FOR LIVE READBACK RETRY ADMISSION remains NO.
 
+Published acceptance commit: `d4f99986de6da999004d12926353f0dca6719e5b`. Remote branch `origin/feature/ugv-day41-mavftp-parser-independent-acceptance` matched that SHA after the first push.
+
 LIVE CHANGES: NONE.
 
 ---
@@ -198,7 +200,7 @@ LIVE CHANGES: NONE.
 - Accepted readback SHA256: `00c68b7178c31d82489f16e417bf23f7b2d8871fe31e29398cb15ac5ec3bb42a`
 - Accepted package SHA256: `906a54d67582ce0cbf15a9a33a1e2740e7bdf5003f04465aa6f06b2436a203f6`
 - Remaining blockers: Lua catalog completeness unproven; live Lua hashes UNCONFIRMED; exact live payload unknown; live readback not retried
-- GitHub report SHA: recorded after push
+- GitHub report SHA: `d4f99986de6da999004d12926353f0dca6719e5b` (`feature/ugv-day41-mavftp-parser-independent-acceptance`)
 
 MAVFTP PARSER ACCEPTANCE: PASS.
 
