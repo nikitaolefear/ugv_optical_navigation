@@ -25,7 +25,7 @@
     "candidate_sha256": "626683d99973ea028216e6781899f910a688b8734f3e63b23ce16af8109aa217",
     "accepted_ugv_brake_sha256": "e94c97c5b23ecea80e0d2bd1f2b0b9dac3c85836dcd5ab802898408b753058e7",
     "deployed": false,
-    "proof": "fresh UGVB_PROFILE session token clock-correlated with SYSTEM_TIME"
+    "proof": "fresh UGVB_PROFILE session token strictly after pre-restart SYSTEM_TIME and clock-correlated with SYSTEM_TIME"
   },
   "stage_b_hold_runner": {
     "path": "/var/lib/ugv-day30-4e59f5a/payload/owner/owner/stop_latch_test/hold_runner.py",

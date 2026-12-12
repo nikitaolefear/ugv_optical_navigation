@@ -16,7 +16,7 @@ import sys
 import time
 
 HERE = Path(__file__).resolve().parent
-READBACK_PIN = "089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd"
+READBACK_PIN = "41eaee7e8aad7d8dea7728d212eb219f76d12d12e01177775554a903a06b6918"
 JOURNAL = Path("/var/lib/ugv-day41-profile-transition/intent.json")
 HOLD_LEASE_S = 0.40
 WRITABLE = ("UGVB_SERVICE", "UGVB_APPLY_ONLY")
@@ -104,8 +104,9 @@ class Journal:
 
 def confirm_write(port, name, value, before):
     port.set_parameter(name, value)
-    observed = port.read_parameter(name)
-    if observed != value:
+    first = port.read_parameter(name)
+    second = port.read_parameter(name)
+    if first != value or second != value or first != second:
         raise RuntimeError(f"Readback did not confirm {name}")
     after = port.read_parameters()
     if after.get(name) != value:
@@ -226,7 +227,26 @@ class LivePort:
         self.link.guard()
         self.link.operation_deadline = min(self.link.deadline, time.monotonic() + 3)
         self.link.sender.param_set_send(1, 1, name.encode("ascii"), float(value), 9)
-        # The PARAM_SET echo is not confirmation. The caller issues a new read.
+        discarded = None
+        drain_until = min(self.link.deadline, time.monotonic() + 1.0)
+        while time.monotonic() < drain_until:
+            remaining = drain_until - time.monotonic()
+            if remaining <= 0:
+                break
+            quiet = 0.2 if discarded is not None else remaining
+            self.link.operation_deadline = min(self.link.deadline, time.monotonic() + quiet)
+            try:
+                discarded = self.link.receive(
+                    lambda message: self.readback.param_value(message, name))
+            except TimeoutError:
+                break
+        import termios
+        termios.tcflush(self.link.fd, termios.TCIFLUSH)
+        self.link.parser = self.link.dialect.MAVLink(None)
+        self.link.parser.robust_parsing = True
+        if discarded is None:
+            raise RuntimeError("PARAM_SET echo was not observed; confirmation is ambiguous")
+        # The discarded PARAM_SET echo is not confirmation. The caller issues a new read.
 
     def read_evidence(self):
         import termios
@@ -235,7 +255,9 @@ class LivePort:
         self.link.operation_deadline = min(self.link.deadline, time.monotonic() + 4)
         self.link.receive(lambda message: True if message.get_type() == "HEARTBEAT" else None)
         params = self.read_parameters()
-        capabilities = self.link.autopilot_version()
+        capabilities, flight_sw_version = self.link.autopilot_version()
+        if not self.readback.firmware_ok(flight_sw_version):
+            raise RuntimeError("Firmware is not confirmed Rover 4.7.2")
         if capabilities & self.readback.FTP_CAPABILITY == 0:
             raise RuntimeError("FC does not advertise MAVFTP capability 0x20")
         listing = {path: self.readback.list_directory(self.link, path) for path in self.readback.DIRECTORIES}

@@ -21,11 +21,11 @@ Parameter writes do not move a running script into `web_manual_update`. The base
 
 ## Executable
 
-`DAY 41/web_manual_profile_transition.py` SHA256 `34e801eb506d8be3e9ba981f348496588c5dd9b7952a27e3bbd4863705454b15`.
+`DAY 41/web_manual_profile_transition.py` SHA256 `4907f86546610060d8e81dc899bc6812353cd96094e0851a4a4b0b28eb705f6a`.
 
-It pins `full_fc_readback.py` `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd` and the exclusive-window pins already used by that tool. It requires HOLD mode 4, DISARMED, source `1/1`, one serial owner, and the existing restore path.
+It pins `full_fc_readback.py` `41eaee7e8aad7d8dea7728d212eb219f76d12d12e01177775554a903a06b6918` and the exclusive-window pins already used by that tool. It requires HOLD mode 4, DISARMED, source `1/1`, one serial owner, and the existing restore path.
 
-Writable names are only `UGVB_SERVICE` and `UGVB_APPLY_ONLY`. Allowed values are the two profiles. The other five parameters are read and must stay unchanged. A `PARAM_SET` echo is ignored. Confirmation is a new `PARAM_REQUEST_READ`. There is no retry inside the window.
+Writable names are only `UGVB_SERVICE` and `UGVB_APPLY_ONLY`. Allowed values are the two profiles. The other five parameters are read and must stay unchanged. `LivePort.set_parameter` sends `PARAM_SET`, drains the `PARAM_VALUE` echo from FC `1/1`, and flushes leftover serial. The echo is discarded. Confirmation is two later `PARAM_REQUEST_READ` replies that must match each other and the requested value. A delayed echo, a stale `PARAM_VALUE`, a wrong source, a missing echo, or an interrupted drain leaves the journal `incomplete` and the transition BLOCKED. There is no retry inside the window.
 
 Actions:
 

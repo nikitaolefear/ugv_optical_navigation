@@ -87,7 +87,17 @@ def restart(port, journal, flags, profile_name):
         raise RuntimeError("Brake outputs are not confirmed at APPLY")
     if evidence.get("profile_matches") is not True:
         raise RuntimeError("Active profile parameters are not confirmed")
-    journal.save(dict(row, phase="lua_restart_intent", profile=profile_name))
+    before_boot_ms = None
+    reader = getattr(port, "read_boot_time_ms", None)
+    if callable(reader):
+        try:
+            before_boot_ms = reader()
+        except TimeoutError:
+            before_boot_ms = None
+    if not isinstance(before_boot_ms, int) or before_boot_ms < 0:
+        before_boot_ms = None
+    journal.save(dict(row, phase="lua_restart_intent", profile=profile_name,
+                      restart_before_boot_ms=before_boot_ms))
     try:
         result = port.restart_scripting()
         if result.get("ack") != MAV_RESULT_ACCEPTED:
@@ -107,7 +117,8 @@ def restart(port, journal, flags, profile_name):
         current = journal.load() or row
         journal.save(dict(current, phase="lua_restart_incomplete", profile=profile_name))
         raise
-    journal.save(dict(row, phase="lua_restart_confirmed", profile=profile_name))
+    journal.save(dict(row, phase="lua_restart_confirmed", profile=profile_name,
+                      restart_before_boot_ms=before_boot_ms))
     return {
         "phase": "lua_restart_confirmed",
         "profile": profile_name,
@@ -155,6 +166,17 @@ class LivePort:
             "pwm": pwm,
             "profile_matches": not errors,
         }
+
+    def read_boot_time_ms(self):
+        self.link.guard()
+        self.link.operation_deadline = min(self.link.deadline, time.monotonic() + 3)
+
+        def match(message):
+            if message.get_type() == "SYSTEM_TIME":
+                return int(message.time_boot_ms)
+            return None
+
+        return self.link.receive(match)
 
     def _autopilot_version(self):
         self.link.guard()

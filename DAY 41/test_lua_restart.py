@@ -29,6 +29,12 @@ class FakePort:
         self.restarts = 0
         self.timeout = False
         self.reads = 0
+        self.boot_ms = 800
+
+    def read_boot_time_ms(self):
+        if self.timeout:
+            raise TimeoutError("FC 1/1 response deadline")
+        return self.boot_ms
 
     def read_restart_evidence(self, _profile):
         self.reads += 1
@@ -123,6 +129,7 @@ class LuaRestartTests(unittest.TestCase):
         self.assertFalse(result["active_profile_confirmed"])
         self.assertFalse(result["release_permitted"])
         self.assertEqual(port.restarts, 1)
+        self.assertEqual(self.journal.load()["restart_before_boot_ms"], 800)
 
     def test_hold_only_recovery_restart(self):
         self.journal.save({"phase": "hold_only_confirmed", "boot_id": "boot"})

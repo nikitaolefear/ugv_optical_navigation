@@ -52,20 +52,22 @@ The report is sent with `pcall`. A GCS failure does not stop the brake loop. The
 
 ## Freshness
 
-`DAY 41/active_profile.py` opens a new exclusive window after journal phase `lua_restart_confirmed`. Evidence I/O happens first. The serial input is then flushed and the MAVLink parser is reset immediately before the observation window. A profile text confirms the branch only when all of these are true:
+`DAY 41/active_profile.py` SHA256 `9541c8edc30fcd61b4848e1edeaafa9081478df750a1db060f510c4217ff94ef` opens a new exclusive window after journal phase `lua_restart_confirmed`. Evidence I/O happens first. The serial input is then flushed and the MAVLink parser is reset immediately before the observation window. A profile text confirms the branch only when all of these are true:
 
+- The Lua restart window stored `restart_before_boot_ms` from `SYSTEM_TIME.time_boot_ms` sampled before `MAV_CMD_SCRIPTING`. Missing floor stays BLOCKED.
 - The text arrived after the window opened.
 - The text carries this Lua state's session token. Legacy `UGVB_PROFILE <branch> <millis>` texts have no token and do not confirm.
 - The observation session is that integer token. The string `current` is not an identity.
+- The session token is strictly greater than `restart_before_boot_ms`. An old Lua session that keeps sending fresh messages after `COMMAND_ACK` still has its original load token and stays stale.
 - Generation `millis` is clock-correlated with `SYSTEM_TIME.time_boot_ms` from FC `1/1` within 2 seconds, and is not before the session token.
-- `millis` is not treated as session identity by itself.
+- `millis` correlation, APPLY PWM `999/999`, and parameter match are not session identity by themselves.
 - The decision is no more than 2 seconds after that receipt.
-- `restart_confirmed` is derived from candidate match, APPLY PWM, parameter match, the token, and clock correlation in this window. It is not hardcoded. `COMMAND_ACK` is ignored.
+- `restart_confirmed` is not hardcoded. `COMMAND_ACK` is ignored.
 - The branch matches the requested profile.
 - WEB MANUAL is ready.
 - No `Lua:` error was received.
 
-A text from the previous Lua session, a text received before the window, a text older than 2 seconds, a text without a session token, or a text whose generation time does not match the FC clock is stale. Stale evidence does not confirm the new profile. Parameter match, file hash, and `COMMAND_ACK` do not confirm the branch. The candidate hash is a prerequisite for trusting the report. It is not the report.
+A text from the previous Lua session, a text whose session token is not after the pre-restart clock, a text received before the window, a text older than 2 seconds, a text without a session token, or a text whose generation time does not match the FC clock is stale. Stale evidence does not confirm the new profile. Parameter match, file hash, PWM, clock correlation, and `COMMAND_ACK` do not confirm a new Lua session. The candidate hash is a prerequisite for trusting the report. It is not the report.
 
 ## Fail-closed
 

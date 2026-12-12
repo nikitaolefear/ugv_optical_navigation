@@ -20,7 +20,9 @@ A missing, non-finite, or stale value fails the gate. The historical DAY 40 valu
 
 ## Tool
 
-`DAY 41/full_fc_readback.py` SHA256 `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd`.
+`DAY 41/full_fc_readback.py` SHA256 `41eaee7e8aad7d8dea7728d212eb219f76d12d12e01177775554a903a06b6918`.
+
+The previous pin `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd` remains in the independent acceptance report. This revision records `AUTOPILOT_VERSION.flight_sw_version`, refuses anything other than Rover 4.7.2, and refuses unexpected `*.lua` in `/APM/scripts` as well as `/APM/scripts/modules`. Firmware mismatch or extra Lua fails closed before `FULL_FC_READBACK_PASS`. There is still no `PARAM_SET`.
 
 It reuses the exclusive window in `DAY 39/readback/exclusive_readback.py` SHA256 `ddcdeb6bd23eba0082031e7a831f64635de987b400ff4f588301d02d02d6f888`. The earlier DAY 40 report pin `5383eaae…` is the previous revision at `2031f346a7df`. This preparation pins the file that is in the DAY 41 baseline.
 
@@ -50,7 +52,7 @@ sudo systemd-run --wait --unit=ugv-day41-full-fc-readback \
   /opt/ugv-disarm/venv-owner/bin/python -EsB "$work/full_fc_readback.py" --owner-down-admitted
 ```
 
-PASS needs source `1/1`, all seven values, FTP capability, matching Lua hashes, `OWNER_RESTORED`, `POST_RESTORE_60S_PASS` and `FULL_FC_READBACK_PASS`. On failure keep the journal and run the existing `restore-only` from the same directory. Do not repeat the read automatically.
+PASS needs source `1/1`, Rover 4.7.2 `flight_sw_version`, all seven values, FTP capability, exactly the three expected Lua files, matching Lua hashes, `OWNER_RESTORED`, `POST_RESTORE_60S_PASS` and `FULL_FC_READBACK_PASS`. On failure keep the journal and run the existing `restore-only` from the same directory. Do not repeat the read automatically.
 
 ## Offline tests
 

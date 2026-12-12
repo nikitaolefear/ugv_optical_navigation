@@ -50,6 +50,7 @@ HOLD_ONLY = {
     "SERVO6_FUNCTION": 95.0,
 }
 WEB_MANUAL = dict(HOLD_ONLY, UGVB_SERVICE=3.0, UGVB_APPLY_ONLY=0.0)
+ROVER_472 = (4, 7, 2)
 FILES = {
     "/APM/scripts/ugv_brake.lua": "e94c97c5b23ecea80e0d2bd1f2b0b9dac3c85836dcd5ab802898408b753058e7",
     "/APM/scripts/modules/rc_arbiter.lua": "21aec458769b7baef3f9c590d44d53889a2f62042d4d83c3c2f3b5ce7e598946",
@@ -155,10 +156,24 @@ def parse_directory(data):
     return entries
 
 
+def firmware_ok(flight_sw_version):
+    if not isinstance(flight_sw_version, int):
+        return False
+    major = (flight_sw_version >> 24) & 0xFF
+    minor = (flight_sw_version >> 16) & 0xFF
+    patch = (flight_sw_version >> 8) & 0xFF
+    return (major, minor, patch) == ROVER_472
+
+
 def require_brake_files(scripts, modules):
     names = [name for kind, name, _size in scripts if kind == "F"]
     if names.count("ugv_brake.lua") != 1:
         raise RuntimeError("Active ugv_brake.lua is missing or duplicated")
+    unexpected_scripts = sorted(
+        name for name in names if name.endswith(".lua") and name != "ugv_brake.lua"
+    )
+    if unexpected_scripts:
+        raise RuntimeError("Unexpected Lua script: " + ",".join(unexpected_scripts))
     module_names = [name for kind, name, _size in modules if kind == "F"]
     for required in ("rc_arbiter.lua", "web_manual_command.lua"):
         if module_names.count(required) != 1:
@@ -275,7 +290,7 @@ class Link:
 
         def match(message):
             if message.get_type() == "AUTOPILOT_VERSION":
-                return int(message.capabilities)
+                return int(message.capabilities), int(message.flight_sw_version)
             return None
 
         return self.receive(match)
@@ -354,8 +369,15 @@ def sample(dialect, identity, base):
         link.receive(lambda message: True if message.get_type() == "HEARTBEAT" else None)
         params = {name: link.parameter(name) for name in PARAMS}
         print(json.dumps({"source": "1/1", "parameters": params}), flush=True)
-        capabilities = link.autopilot_version()
-        print(json.dumps({"source": "1/1", "ftp_capability": bool(capabilities & FTP_CAPABILITY)}), flush=True)
+        capabilities, flight_sw_version = link.autopilot_version()
+        print(json.dumps({
+            "source": "1/1",
+            "flight_sw_version": flight_sw_version,
+            "firmware_472": firmware_ok(flight_sw_version),
+            "ftp_capability": bool(capabilities & FTP_CAPABILITY),
+        }), flush=True)
+        if not firmware_ok(flight_sw_version):
+            raise RuntimeError("Firmware is not confirmed Rover 4.7.2")
         if capabilities & FTP_CAPABILITY == 0:
             raise RuntimeError("FC does not advertise MAVFTP capability 0x20")
         listing = {path: list_directory(link, path) for path in DIRECTORIES}

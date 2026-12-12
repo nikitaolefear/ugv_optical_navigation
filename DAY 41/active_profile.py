@@ -1,12 +1,14 @@
 """Confirm the Lua branch that is actually running.
 
-Parameter match, file SHA256, and COMMAND_ACK are not proof of the active
-branch. Confirmation requires a fresh UGVB_PROFILE status text from the
-observability candidate that carries this Lua state's session token, is
-clock-correlated with SYSTEM_TIME from FC 1/1, and arrives after this
-observation window opened. The accepted ugv_brake.lua does not emit that
-text. This tool does not deploy Lua, write parameters, restart scripting,
-release brakes, or remove inhibit.
+Parameter match, file SHA256, COMMAND_ACK, PWM, and millis/SYSTEM_TIME
+correlation are not proof of a new Lua session. Confirmation requires a
+fresh UGVB_PROFILE status text from the observability candidate that
+carries this Lua state's session token, is strictly after the SYSTEM_TIME
+sampled before MAV_CMD_SCRIPTING, is clock-correlated with SYSTEM_TIME
+from FC 1/1, and arrives after this observation window opened. The
+accepted ugv_brake.lua does not emit that text. This tool does not deploy
+Lua, write parameters, restart scripting, release brakes, or remove
+inhibit.
 """
 from __future__ import annotations
 
@@ -147,6 +149,9 @@ def confirm(profile_name, observation):
         return closed("restart is not confirmed")
     if not isinstance(session, int) or session < 0:
         return closed("stale profile evidence")
+    floor = observation.get("session_floor_ms")
+    if not isinstance(floor, int) or floor < 0 or session <= floor:
+        return closed("stale profile evidence")
     tokened = []
     for message, parsed in fresh:
         token = parsed.get("session")
@@ -193,6 +198,9 @@ def observe(port, journal, flags, profile_name):
         raise RuntimeError("Active profile observation requires a confirmed Lua restart")
     try:
         evidence = port.read_observation(profile_name)
+        evidence["session_floor_ms"] = row.get("restart_before_boot_ms")
+        if evidence.get("restart_confirmed") is not True:
+            evidence["restart_confirmed"] = row.get("phase") == "lua_restart_confirmed"
         if evidence.get("candidate_matches") is not True:
             raise RuntimeError("Observability candidate is not the running file")
         if evidence.get("pwm") != [APPLY_PWM, APPLY_PWM]:
@@ -230,11 +238,8 @@ class LivePort:
         fc_time = collected.get("fc_time_boot_ms")
         clock_ok = any(_clock_correlated(item, fc_time) for item in tokened)
         initialized = (
-            candidate is True
-            and evidence.get("pwm") == [APPLY_PWM, APPLY_PWM]
-            and evidence.get("profile_matches") is True
-            and collected.get("lua_error") is None
-            and session is not None
+            collected.get("lua_error") is None
+            and isinstance(session, int)
             and clock_ok
         )
         return {

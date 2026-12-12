@@ -69,6 +69,13 @@ class FullReadbackTests(unittest.TestCase):
         self.assertEqual(readback.require_brake_files(scripts, modules)["ugv_brake.lua"], 14370)
         with self.assertRaises(RuntimeError):
             readback.require_brake_files(scripts + [("F", "ugv_brake.lua", 1)], modules)
+        with self.assertRaisesRegex(RuntimeError, "Unexpected Lua script"):
+            readback.require_brake_files(scripts + [("F", "unexpected.lua", 12)], modules)
+        source = Path(readback.__file__).read_text(encoding="utf-8")
+        self.assertIn("flight_sw_version", source)
+        self.assertTrue(readback.firmware_ok((4 << 24) | (7 << 16) | (2 << 8)))
+        self.assertFalse(readback.firmware_ok((4 << 24) | (6 << 16) | (2 << 8)))
+        self.assertFalse(readback.firmware_ok(None))
 
     def test_pins_and_no_parameter_write(self):
         readback.verify_pins()

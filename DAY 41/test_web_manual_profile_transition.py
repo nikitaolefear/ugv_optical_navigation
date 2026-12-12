@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
+import full_fc_readback as readback
 import start_web_manual as launcher
 import web_manual_profile_transition as transition
 
@@ -71,6 +75,72 @@ class FakePort:
         if self.fail_on == name:
             raise TimeoutError("FC serial write deadline")
         self.params[name] = value
+
+
+class EchoThenStalePort(FakePort):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.echo = None
+
+    def set_parameter(self, name, value):
+        self._guard()
+        self.sets.append((name, value))
+        if self.fail_on == name:
+            raise TimeoutError("FC serial write deadline")
+        self.echo = value
+
+    def read_parameter(self, name):
+        self._guard()
+        if self.fail_read == name:
+            raise RuntimeError(f"Readback did not confirm {name}")
+        if self.echo is not None:
+            echoed = self.echo
+            self.echo = None
+            return echoed
+        return self.params[name]
+
+
+class ParamValue:
+    def __init__(self, name, value, system=1, component=1):
+        self.param_id = name
+        self.param_value = value
+        self._system = system
+        self._component = component
+
+    def get_type(self):
+        return "PARAM_VALUE"
+
+    def get_srcSystem(self):
+        return self._system
+
+    def get_srcComponent(self):
+        return self._component
+
+
+class FakeLink:
+    def __init__(self):
+        self.fd = 3
+        self.deadline = time.monotonic() + 30
+        self.operation_deadline = self.deadline
+        self.heartbeat_at = time.monotonic()
+        self.dialect = SimpleNamespace(MAVLink=lambda *_a, **_k: SimpleNamespace(robust_parsing=True))
+        self.parser = self.dialect.MAVLink(None)
+        self.inbox = []
+        self.flushed = 0
+        self.sender = SimpleNamespace(param_set_send=lambda *_a, **_k: None)
+
+    def guard(self):
+        pass
+
+    def receive(self, match):
+        while self.inbox:
+            message = self.inbox.pop(0)
+            if (message.get_srcSystem(), message.get_srcComponent()) != (1, 1):
+                continue
+            result = match(message)
+            if result is not None:
+                return result
+        raise TimeoutError("FC 1/1 response deadline")
 
 
 class ProfileTransitionTests(unittest.TestCase):
@@ -193,6 +263,63 @@ class ProfileTransitionTests(unittest.TestCase):
             self.assertNotIn(forbidden, calls)
         self.assertIn("param_set_send", calls)
         self.assertNotIn("SCR_ENABLE", source)
+
+    def test_param_set_echo_must_be_drained_in_set_parameter(self):
+        source = Path(transition.__file__).read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        live = next(node for node in tree.body
+                    if isinstance(node, ast.ClassDef) and node.name == "LivePort")
+        method = next(node for node in live.body
+                      if isinstance(node, ast.FunctionDef) and node.name == "set_parameter")
+        called = [node.attr for node in ast.walk(method) if isinstance(node, ast.Attribute)]
+        self.assertIn("param_set_send", called)
+        self.assertIn("receive", called)
+
+    def test_param_set_echo_is_not_independent_readback(self):
+        port = EchoThenStalePort()
+        with self.assertRaisesRegex(RuntimeError, "Readback did not confirm"):
+            transition.transition(port, self.journal, "to-web-manual", ADMITTED, "boot")
+        self.assertEqual(port.sets, [("UGVB_SERVICE", 3.0)])
+        self.assertEqual(port.params["UGVB_SERVICE"], 0.0)
+        self.assertEqual(self.journal.load()["phase"], "incomplete")
+
+    def test_liveport_drains_echo_and_rejects_ambiguous_confirmation(self):
+        link = FakeLink()
+        port = transition.LivePort(readback, link)
+
+        def flush(_fd, _mode):
+            link.flushed += 1
+            link.inbox.clear()
+
+        fake_termios = SimpleNamespace(tcflush=flush, TCIFLUSH=0)
+        with patch.dict(sys.modules, {"termios": fake_termios}):
+            link.inbox = [ParamValue("UGVB_SERVICE", 3.0), ParamValue("UGVB_SERVICE", 3.0)]
+            port.set_parameter("UGVB_SERVICE", 3.0)
+            self.assertEqual(link.flushed, 1)
+            self.assertEqual(link.inbox, [])
+
+            link.inbox = [ParamValue("UGVB_SERVICE", 3.0, system=1, component=2)]
+            with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+                port.set_parameter("UGVB_SERVICE", 3.0)
+
+            link.inbox = [ParamValue("UGVB_APPLY_ONLY", 1.0)]
+            with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+                port.set_parameter("UGVB_SERVICE", 3.0)
+
+            link.inbox = []
+            with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+                port.set_parameter("UGVB_SERVICE", 3.0)
+
+            interrupted = FakeLink()
+            interrupted.inbox = [ParamValue("UGVB_SERVICE", 3.0)]
+            broken = transition.LivePort(readback, interrupted)
+
+            def interrupt(_match):
+                raise OSError("FC serial EOF")
+
+            interrupted.receive = interrupt
+            with self.assertRaises(OSError):
+                broken.set_parameter("UGVB_SERVICE", 3.0)
 
 
 class LauncherAcceptanceTests(unittest.TestCase):

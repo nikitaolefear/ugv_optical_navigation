@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ACCEPTED = ROOT / "DAY 31" / "patches" / "web-manual-service" / "payload" / "pixhawk" / "ugv_brake.lua"
 ADMITTED = {name: True for name in active.ADMISSION}
 SESSION = 1000
+SESSION_FLOOR = 800
 FC_TIME = 1200
 
 
@@ -25,6 +26,7 @@ def observation(branch, **changes):
         "window_opened_at": 10.0,
         "decided_at": 10.4,
         "session": SESSION,
+        "session_floor_ms": SESSION_FLOOR,
         "fc_time_boot_ms": FC_TIME,
         "timeout": False,
         "lua_error": None,
@@ -55,7 +57,8 @@ class ActiveProfileTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.journal = profile.Journal(Path(self.directory.name) / "intent.json")
-        self.journal.save({"phase": "lua_restart_confirmed", "profile": "web-manual", "boot_id": "boot"})
+        self.journal.save({"phase": "lua_restart_confirmed", "profile": "web-manual", "boot_id": "boot",
+                           "restart_before_boot_ms": SESSION_FLOOR})
 
     def tearDown(self):
         self.directory.cleanup()
@@ -117,7 +120,8 @@ class ActiveProfileTests(unittest.TestCase):
         self.assertEqual(active.confirm("web-manual", not_ready)["reason"], "Lua initialization failure")
 
     def test_recovery_to_hold_only(self):
-        self.journal.save({"phase": "lua_restart_confirmed", "profile": "hold-only", "boot_id": "boot"})
+        self.journal.save({"phase": "lua_restart_confirmed", "profile": "hold-only", "boot_id": "boot",
+                           "restart_before_boot_ms": SESSION_FLOOR})
         port = FakePort(dict(observation("APPLY_ONLY"), candidate_matches=True, pwm=[999, 999]))
         result = active.observe(port, self.journal, ADMITTED, "hold-only")
         self.assertTrue(result["confirmed"])
@@ -219,6 +223,34 @@ class ActiveProfileTests(unittest.TestCase):
         result = active.confirm("web-manual", observation("WEB_MANUAL", timeout=True, messages=[]))
         self.assertFalse(result["confirmed"])
         self.assertFalse(result["release_permitted"])
+
+    def test_old_session_fresh_messages_after_ack_are_rejected(self):
+        old = 50
+        result = active.confirm("web-manual", observation(
+            "WEB_MANUAL", session=old, session_floor_ms=SESSION_FLOOR, messages=[{
+                "text": f"UGVB_PROFILE WEB_MANUAL {old} {FC_TIME}",
+                "received_at": 10.2,
+                "session": old,
+            }]))
+        self.assertFalse(result["confirmed"])
+        self.assertEqual(result["status"], "ACTIVE_PROFILE_UNCONFIRMED")
+        self.assertEqual(result["reason"], "stale profile evidence")
+
+    def test_missing_session_floor_stays_blocked(self):
+        result = active.confirm("web-manual", observation("WEB_MANUAL", session_floor_ms=None))
+        self.assertFalse(result["confirmed"])
+        self.assertEqual(result["reason"], "stale profile evidence")
+
+    def test_clock_and_pwm_without_new_session_do_not_confirm(self):
+        result = active.confirm("web-manual", observation(
+            "WEB_MANUAL", session=SESSION_FLOOR, session_floor_ms=SESSION_FLOOR,
+            profile_matches=True, candidate_matches=True, command_ack=0, messages=[{
+                "text": f"UGVB_PROFILE WEB_MANUAL {SESSION_FLOOR} {FC_TIME}",
+                "received_at": 10.2,
+                "session": SESSION_FLOOR,
+            }]))
+        self.assertFalse(result["confirmed"])
+        self.assertEqual(result["reason"], "stale profile evidence")
 
 
 if __name__ == "__main__":

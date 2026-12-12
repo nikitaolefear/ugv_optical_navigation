@@ -67,6 +67,6 @@ If the restart fails, do not send the command again. Keep the rover fixed, keep 
 
 ## Executable
 
-`DAY 41/lua_restart.py` uses the existing exclusive window. It does not write parameters. It requires journal phase `parameters_confirmed` for WEB MANUAL, or `hold_only_confirmed` for the HOLD-only return. Admission flags: `--lua-restart-admitted`, `--owner-down-admitted`, `--traction-isolated`, `--platform-fixed`, `--independent-stop-reachable`, `--brakes-physically-clamped`.
+`DAY 41/lua_restart.py` SHA256 `83fbd56704a701b29c36728dcc336478a4227b5726f6a80d48f4d94f9a2c5a2e` uses the existing exclusive window. It does not write parameters. It requires journal phase `parameters_confirmed` for WEB MANUAL, or `hold_only_confirmed` for the HOLD-only return. Before `MAV_CMD_SCRIPTING` it records `SYSTEM_TIME.time_boot_ms` as `restart_before_boot_ms`. That floor is not proof that a new Lua state loaded. The later active-profile window requires a session token strictly after this value. If `SYSTEM_TIME` is missing, the restart journal still records the engine texts when they are confirmed, and active-profile confirmation stays BLOCKED. Admission flags: `--lua-restart-admitted`, `--owner-down-admitted`, `--traction-isolated`, `--platform-fixed`, `--independent-stop-reachable`, `--brakes-physically-clamped`.
 
 This window was not opened.
