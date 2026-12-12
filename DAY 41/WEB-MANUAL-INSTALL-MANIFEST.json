@@ -19,6 +19,14 @@
     "fc_reboot": false,
     "scr_enable_write": false
   },
+  "active_profile": {
+    "executable": "DAY 41/active_profile.py",
+    "candidate": "DAY 41/candidate/ugv_brake.lua",
+    "candidate_sha256": "9325251d505c98f3613b51840d66ac06865a8c90554017a840feed0441bb81a9",
+    "accepted_ugv_brake_sha256": "e94c97c5b23ecea80e0d2bd1f2b0b9dac3c85836dcd5ab802898408b753058e7",
+    "deployed": false,
+    "proof": "fresh UGVB_PROFILE status text"
+  },
   "stage_b_hold_runner": {
     "path": "/var/lib/ugv-day30-4e59f5a/payload/owner/owner/stop_latch_test/hold_runner.py",
     "sha256": "ed9f67fdf45eee4e725edb46e11e58296882c5ebd17d09bda91f221c65f19488",

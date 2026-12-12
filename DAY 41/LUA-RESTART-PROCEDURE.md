@@ -59,16 +59,7 @@ After a restart, readiness of the three files is checked by reading them again f
 
 ## Active profile verification
 
-The APPLY-only branch can emit `UGVB_HOLD_RX APPLY_ONLY` after it receives a fresh `UGVBRAKE03` HOLD. The WEB MANUAL branch does not emit that text and does not emit a branch name at start.
-
-The exclusive restart window has no Owner HOLD sender. The accepted post-restore observer does not collect `STATUSTEXT`. Therefore this package can confirm that scripting restarted. It cannot confirm which `ugv_brake.lua` branch is running. After a successful engine restart the tool prints `ACTIVE_PROFILE_UNCONFIRMED`. WEB MANUAL activation stays closed.
-
-A later admitted observation can use this rule, and only with a fresh receipt:
-
-- HOLD-only branch: `UGVB_HOLD_RX APPLY_ONLY` after HOLD-only Owner HOLD.
-- WEB MANUAL branch: restart confirmed, files and parameters match, PWM remains `999/999`, and `UGVB_HOLD_RX` does not appear while HOLD-only Owner is sending HOLD. Absence alone is not enough if the earlier APPLY-only receipt was never observed on this boot.
-
-Until that observation exists, the active profile stays unconfirmed.
+The restart tool confirms the engine restart only. It prints `ACTIVE_PROFILE_UNCONFIRMED`. Branch confirmation is the later window in `ACTIVE-LUA-PROFILE-VERIFICATION.md`. That window requires a fresh `UGVB_PROFILE` text from the observability candidate. Parameter match, file hash, and `COMMAND_ACK` do not confirm the branch. The accepted `ugv_brake.lua` does not emit `UGVB_PROFILE`. Until the candidate is accepted, deployed, and freshly observed, the active profile stays unconfirmed.
 
 ## Recovery
 
