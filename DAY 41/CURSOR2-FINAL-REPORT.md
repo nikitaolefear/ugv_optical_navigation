@@ -73,7 +73,9 @@ Older agent worktrees (DAY29–DAY40) remain attached and were not modified.
 
 Branch: `backup/ugv-day41-20261212-cursor2`.
 
-Final backup SHA is the pushed tip of that branch after this closeout commit.
+Closeout: `c08add255f54ec3053084e223f0bc7cba9486861`.
+
+Final backup SHA is the pushed tip of that backup branch after this pin.
 
 LIVE MOTION: BLOCKED.
 

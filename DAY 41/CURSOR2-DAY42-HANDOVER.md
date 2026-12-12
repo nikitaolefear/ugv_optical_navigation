@@ -8,6 +8,7 @@ Offline traction software is saved. It is not a permit to move the rover.
 
 - Traction candidate: `b01f16f7a75bbd23e43f7efee1465a471fa70ced`
 - Branch: `feature/ugv-day41-real-traction-implementation`
+- Closeout: `c08add255f54ec3053084e223f0bc7cba9486861`
 - Backup: `backup/ugv-day41-20261212-cursor2`
 - Reports: `REAL-TRACTION-IMPLEMENTATION.md`, `REAL-TRACTION-INTEGRATION.md`, `CURSOR2-FINAL-REPORT.md`
 
