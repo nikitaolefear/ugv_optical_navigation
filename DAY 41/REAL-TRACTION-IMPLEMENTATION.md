@@ -70,7 +70,7 @@ Not executed here.
 
 ## GitHub candidate SHA
 
-Pending push pin of `feature/ugv-day41-real-traction-implementation`.
+Implementation: `7c791d5c2a30956444c79960e7342495b9243518` on `feature/ugv-day41-real-traction-implementation`.
 
 REAL TRACTION SOFTWARE IMPLEMENTED: YES.
 
