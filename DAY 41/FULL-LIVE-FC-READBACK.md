@@ -106,7 +106,7 @@ Windows: `C:\Users\user\Documents\UGV-Day41-secure-20261212\full-live-fc-readbac
 - Safety gates: HOLD, DISARMED, STOP latched, trusted inhibit, movement blocked, PWM 999/999, ExternalNav TX OFF, sole serial owner, no RELEASE.
 - Remaining blockers: Lua identity unconfirmed; `FULL_FC_READBACK_PASS` absent; default checker `ready=false`; WEB MANUAL / physical brake / live motion not run.
 - Evidence SHA256: journal `848b32626f775545d05de0cc2801f27d7a343a8a7982676e4fd86b5f8e2ad6ce`; Windows `SHA256SUMS` `a8ee093a21e015cd9774512dde5805aab9dcd11cf1e0a5242ac580885b177f9d`
-- GitHub SHA: pending push verification
+- GitHub SHA: `12b61c3ecf5d9a24e8232a569f0b062c6c97bc39` (`feature/ugv-day41-full-live-fc-readback`)
 
 FULL LIVE FC READBACK: FAIL.
 
