@@ -1,0 +1,21 @@
+test_observability_candidate_is_not_the_live_hash (test_sd_lua_inventory_independent.AcceptedHashTests.test_observability_candidate_is_not_the_live_hash) ... ok
+test_readback_pins_match_accepted_hashes (test_sd_lua_inventory_independent.AcceptedHashTests.test_readback_pins_match_accepted_hashes) ... ok
+test_three_accepted_lua_hashes_match_baseline (test_sd_lua_inventory_independent.AcceptedHashTests.test_three_accepted_lua_hashes_match_baseline) ... ok
+test_extra_autoload_lua_fails_closed (test_sd_lua_inventory_independent.FixtureInventoryTests.test_extra_autoload_lua_fails_closed) ... ok
+test_hash_mismatch_fails_closed (test_sd_lua_inventory_independent.FixtureInventoryTests.test_hash_mismatch_fails_closed) ... ok
+test_hidden_lua_is_recorded_and_not_autoloaded (test_sd_lua_inventory_independent.FixtureInventoryTests.test_hidden_lua_is_recorded_and_not_autoloaded) ... ok
+test_long_lua_name_is_recorded (test_sd_lua_inventory_independent.FixtureInventoryTests.test_long_lua_name_is_recorded) ... ok
+test_nested_module_lua_fails_closed (test_sd_lua_inventory_independent.FixtureInventoryTests.test_nested_module_lua_fails_closed) ... ok
+test_output_inside_sd_root_is_refused (test_sd_lua_inventory_independent.FixtureInventoryTests.test_output_inside_sd_root_is_refused) ... ok
+test_pass_fixture_records_hashes_and_leaves_sd_unchanged (test_sd_lua_inventory_independent.FixtureInventoryTests.test_pass_fixture_records_hashes_and_leaves_sd_unchanged) ... ok
+test_complete_executable_inventory_stays_unprovable (test_sd_lua_inventory_independent.MavftpLimitationTests.test_complete_executable_inventory_stays_unprovable) ... ok
+test_listed_identity_cannot_be_merged_into_completeness (test_sd_lua_inventory_independent.MavftpLimitationTests.test_listed_identity_cannot_be_merged_into_completeness) ... ok
+test_omitted_long_lua_name_still_autoloads (test_sd_lua_inventory_independent.MavftpLimitationTests.test_omitted_long_lua_name_still_autoloads) ... ok
+test_live_mode_refuses_a_writable_or_non_drive_root (test_sd_lua_inventory_independent.PowerShellScriptGuardTests.test_live_mode_refuses_a_writable_or_non_drive_root) ... ok
+test_script_does_not_write_to_sd_or_change_disk_mode (test_sd_lua_inventory_independent.PowerShellScriptGuardTests.test_script_does_not_write_to_sd_or_change_disk_mode) ... ok
+test_script_exists_and_requires_read_only_disk (test_sd_lua_inventory_independent.PowerShellScriptGuardTests.test_script_exists_and_requires_read_only_disk) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 3.250s
+
+OK

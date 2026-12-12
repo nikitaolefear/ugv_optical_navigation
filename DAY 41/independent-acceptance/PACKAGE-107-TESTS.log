@@ -1,0 +1,27 @@
+usage: full_fc_readback.py [-h] [--owner-down-admitted]
+full_fc_readback.py: error: Separate Owner-down admission and operator sudo are required
+.............usage: web_manual_profile_transition.py [-h] [--profile-transition-admitted]
+                                        [--owner-down-admitted]
+                                        [--traction-isolated]
+                                        [--platform-fixed]
+                                        [--independent-stop-reachable]
+                                        [--brakes-physically-clamped]
+                                        {to-web-manual,to-hold-only,recover-hold-only}
+web_manual_profile_transition.py: error: Separate operator sudo is required
+..............usage: lua_restart.py [-h] [--lua-restart-admitted] [--owner-down-admitted]
+                      [--traction-isolated] [--platform-fixed]
+                      [--independent-stop-reachable]
+                      [--brakes-physically-clamped]
+                      {web-manual,hold-only}
+lua_restart.py: error: Separate operator sudo is required
+..................usage: active_profile.py [-h] [--active-profile-admitted]
+                         [--owner-down-admitted] [--traction-isolated]
+                         [--platform-fixed] [--independent-stop-reachable]
+                         [--brakes-physically-clamped]
+                         {web-manual,hold-only}
+active_profile.py: error: Separate operator sudo is required
+..............................................................
+----------------------------------------------------------------------
+Ran 107 tests in 0.153s
+
+OK
