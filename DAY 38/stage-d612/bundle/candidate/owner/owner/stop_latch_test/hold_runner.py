@@ -308,7 +308,7 @@ def main(*, interlock_io=None, native_interlock=None):
     gpio_observer = None
     xy_window = None
     if args.web_disarm_socket:
-        from disarm_control.engine import DisarmEngine, disarm_sender
+        from disarm_control.engine import DisarmEngine, Rejected, disarm_sender
         from disarm_control.ipc import BRAKE_OPERATIONS, MISSION_OPERATIONS, OwnerServer, SocketPolicy
         from disarm_control.inhibit import InhibitedControl, InhibitLatch
         control = DisarmEngine(reader, bench, disarm_sender(encoder=encoder), args.web_disarm_db,
@@ -787,6 +787,28 @@ def main(*, interlock_io=None, native_interlock=None):
         from mission_owner_hook import attach_existing_owner_runtime
         mission_runtime = attach_existing_owner_runtime(production, reader, nav, diagnostics)
 
+        def _runtime_mission_status(actor_id, actor, request_id, payload):
+            del actor, payload
+            if mission_runtime is None or mission_runtime.closed:
+                raise Rejected('MISSION_RUNTIME_UNAVAILABLE')
+            status = mission_runtime.mission.backend.status()
+            return {
+                'id': request_id,
+                'actor_id': actor_id,
+                'runtime': 'owner',
+                'closed': False,
+                'generation': mission_runtime.generation,
+                'state': status.get('state'),
+                'mission_id': status.get('mission_id') or '',
+                'real_hardware': False,
+                'auto_resume': False,
+                'physical_stop': status.get('physical_stop') or 'UNKNOWN',
+            }
+
+        def _runtime_mission_blocked(actor_id, actor, request_id, payload):
+            del actor_id, actor, request_id, payload
+            raise Rejected('MISSION_START_BLOCKED')
+
         def owner_tick(fd):
             nonlocal heartbeat_sent_at, auto_bench_tick_ok, last_bench_sync
             guarded.tick(fd)
@@ -858,8 +880,15 @@ def main(*, interlock_io=None, native_interlock=None):
                               if (op in ('BRAKE_APPLY', 'BRAKE_RELEASE', 'BRAKE_WEB_KEEP') if args.isolated_brake_cycle
                                   else (op != 'BRAKE_WEB_KEEP' and
                                         (not (planar_tx or args.local_ekf_bench_action) or op == 'BRAKE_APPLY')))},
-            mission_operations={op: partial(mission.command, op) for op in MISSION_OPERATIONS}
-            if mission is not None else None,
+            mission_operations=(
+                {op: partial(mission.command, op) for op in MISSION_OPERATIONS}
+                if mission is not None else
+                None if mission_runtime is None else {
+                    'MISSION_STATUS': _runtime_mission_status,
+                    'MISSION_PREVIEW': _runtime_mission_blocked,
+                    'MISSION_REQUEST': _runtime_mission_blocked,
+                }
+            ),
             arm_operations={'ARM': arm.request, 'ARM_READY': arm.ready, 'ARM_STATUS': arm.status} if arm else None,
             stage3_dispatch=dispatch, log_enabled=log_queue is not None,
             disarm_request=priority_disarm,

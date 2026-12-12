@@ -259,6 +259,69 @@ class MissionHmi:
             raise MissionRejected('Дані застарілі')
 
 
+class RemoteMissionDesk:
+    """Read the existing Owner runtime through the command IPC. No second Owner."""
+
+    def __init__(self, client):
+        if client is None or not hasattr(client, 'call'):
+            raise MissionRejected('Owner IPC client is required')
+        self.client = client
+        self.runtime = None
+
+    def view(self):
+        import uuid
+        actor = getattr(g, 'user', None)
+        if not isinstance(actor, dict) or type(actor.get('id')) is not int:
+            raise MissionRejected('Потрібен вхід.')
+        try:
+            reply = self.client.call('MISSION_STATUS', actor, str(uuid.uuid4()), payload={})
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise MissionRejected('Owner IPC недоступний') from exc
+        if type(reply) is not dict or reply.get('ok') is not True or type(reply.get('command')) is not dict:
+            raise MissionRejected('Owner IPC не підтвердив runtime')
+        command = reply['command']
+        if command.get('runtime') != 'owner' or command.get('closed') is not False:
+            raise MissionRejected('Owner runtime не підтверджено')
+        return {
+            'phase': 'Не готовий',
+            'ready': 'Не готовий',
+            'start_allowed': False,
+            'start_block': 'Реальний запуск заблоковано',
+            'real_launch': False,
+            'auto_resume': False,
+            'live_mission': 'LIVE MISSION: BLOCKED',
+            'mission_id': command.get('mission_id') or '',
+            'owner': 'Owner: доступний',
+            'connection': 'Зв’язок є',
+            'runtime': command.get('runtime'),
+            'generation': command.get('generation'),
+            'state': command.get('state'),
+            'physical_stop': command.get('physical_stop') or 'UNKNOWN',
+            'brake_physical': 'Фізичний стан гальм: UNKNOWN',
+        }
+
+    def prepare(self):
+        raise MissionRejected('Реальний запуск заблоковано')
+
+    def confirm(self):
+        raise MissionRejected('Реальний запуск заблоковано')
+
+    def start(self, _token):
+        raise MissionRejected('Реальний запуск заблоковано')
+
+    def cancel(self):
+        raise MissionRejected('Реальний запуск заблоковано')
+
+    def stop(self):
+        raise MissionRejected('STOP з цього каналу не підтверджено')
+
+    def observe(self, _body):
+        raise MissionRejected('Спостереження не змінює блокування')
+
+    def select_scenario(self, _name):
+        return self.view()
+
+
 def register(app: Flask, desk: MissionHmi):
     """Attach mission routes to the existing HMI app. No new server."""
 

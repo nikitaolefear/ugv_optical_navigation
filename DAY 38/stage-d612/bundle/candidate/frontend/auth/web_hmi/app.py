@@ -52,11 +52,23 @@ def _published_runtime():
     return None
 
 
-def _bind_existing_mission(mission_desk):
+def _bind_existing_mission(mission_desk, client=None):
     """Attach the existing MissionBackend. Do not construct an Owner or a second one."""
     runtime = _published_runtime()
     if runtime is None:
-        return mission_desk
+        if mission_desk is not None:
+            return mission_desk
+        if client is None:
+            return None
+        import sys
+        for parent in Path(__file__).resolve().parents:
+            mission_dir = parent / 'DAY 36' / 'stage-d4'
+            if (mission_dir / 'hmi_mission.py').is_file():
+                if str(mission_dir) not in sys.path:
+                    sys.path.insert(0, str(mission_dir))
+                break
+        from hmi_mission import RemoteMissionDesk
+        return RemoteMissionDesk(client)
     if mission_desk is not None and getattr(mission_desk, 'mission', None) is not runtime.mission:
         raise RuntimeError('Refusing a second MissionBackend')
     if runtime.desk is not None:
@@ -620,7 +632,7 @@ def create_app(simulator=None, telemetry=None, *, config=None, auth_store=None, 
         return jsonify(result), {'BLOCKED': 409, 'UNKNOWN': 503}.get(state, 202)
 
     app.extensions['route_permissions'] = route_permissions
-    mission_desk = _bind_existing_mission(mission_desk)
+    mission_desk = _bind_existing_mission(mission_desk, disarm)
     if mission_desk is not None:
         import sys
         for parent in Path(__file__).resolve().parents:
