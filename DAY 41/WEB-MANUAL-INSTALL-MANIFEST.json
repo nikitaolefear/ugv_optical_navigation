@@ -1,5 +1,24 @@
 {
   "installed": false,
+  "execution_order": [
+    "full_fc_readback",
+    "active_lua_verification",
+    "profile_transition",
+    "lua_restart",
+    "active_profile_confirmation",
+    "launcher_installation",
+    "web_manual_owner_start",
+    "physical_brake_card",
+    "hold_only_recovery"
+  ],
+  "lua_restart": {
+    "executable": "DAY 41/lua_restart.py",
+    "command": "MAV_CMD_SCRIPTING",
+    "command_id": 42701,
+    "param1": 3,
+    "fc_reboot": false,
+    "scr_enable_write": false
+  },
   "stage_b_hold_runner": {
     "path": "/var/lib/ugv-day30-4e59f5a/payload/owner/owner/stop_latch_test/hold_runner.py",
     "sha256": "ed9f67fdf45eee4e725edb46e11e58296882c5ebd17d09bda91f221c65f19488",
