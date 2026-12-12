@@ -12,6 +12,7 @@ Physical CAN is not used. Steering is not encoded; Lua applies throttle only.
 from __future__ import annotations
 
 import math
+import os
 import struct
 import sys
 from pathlib import Path
@@ -76,14 +77,33 @@ def x25_crc(data: bytes) -> int:
 
 
 class OwnerEncoder:
-    """Same identity brake_link uses: sys 255, comp 190, incrementing seq."""
+    """Same identity brake_link uses: sys 255, comp 190, incrementing seq.
+
+    When wrapped around the production pymavlink encoder, seq is shared so
+    brake NAMED_VALUE_INT and traction milliduty stay on one stream.
+    """
 
     def __init__(self, encoder=None):
-        self.seq = int(getattr(encoder, 'seq', 0) or 0) % 256
-        self.srcSystem = int(getattr(encoder, 'srcSystem', OWNER_SYS) or OWNER_SYS)
-        self.srcComponent = int(getattr(encoder, 'srcComponent', OWNER_COMP) or OWNER_COMP)
+        peer = encoder
+        if isinstance(encoder, OwnerEncoder):
+            peer = encoder._peer
+        self._peer = peer if peer is not None and not isinstance(peer, OwnerEncoder) else None
+        src = encoder if encoder is not None else None
+        self.seq = int(getattr(src, 'seq', 0) or 0) % 256
+        self.srcSystem = int(getattr(src, 'srcSystem', OWNER_SYS) or OWNER_SYS)
+        self.srcComponent = int(getattr(src, 'srcComponent', OWNER_COMP) or OWNER_COMP)
         if self.srcSystem != OWNER_SYS or self.srcComponent != OWNER_COMP:
             raise TractionRefused('OWNER_ENCODER_IDENTITY')
+
+    def sync_from_peer(self) -> None:
+        if self._peer is None:
+            return
+        self.seq = int(getattr(self._peer, 'seq', self.seq) or 0) % 256
+
+    def bump(self) -> None:
+        self.seq = (self.seq + 1) % 256
+        if self._peer is not None:
+            self._peer.seq = self.seq
 
 
 def owner_encoder(encoder=None):
@@ -92,10 +112,24 @@ def owner_encoder(encoder=None):
     return OwnerEncoder(encoder)
 
 
+def write_owner_fd(fd, packet, write=None):
+    """Write onto the existing Owner descriptor. Does not open a port."""
+    if write is not None:
+        return write(fd, packet)
+    if isinstance(fd, int):
+        return os.write(fd, packet)
+    if fd is None:
+        return None
+    if hasattr(fd, 'write'):
+        return fd.write(packet)
+    raise TractionRefused('NO_OWNER_FD')
+
+
 def pack_milliduty(milli: int, *, now_s: float = 0.0, encoder=None) -> bytes:
     if milli < -MAX_MILLI or milli > MAX_MILLI:
         raise TractionRefused('DUTY_LIMIT')
     link = owner_encoder(encoder)
+    link.sync_from_peer()
     sent_ms = int(now_s * 1000) & 0xffffffff
     name = WIRE_NAME[:10].ljust(10, b'\x00')
     payload = struct.pack('<I i 10s', sent_ms, int(milli), name)
@@ -115,7 +149,7 @@ def pack_milliduty(milli: int, *, now_s: float = 0.0, encoder=None) -> bytes:
         (msgid >> 16) & 0xFF,
     ))
     crc = x25_crc(header[1:] + payload + bytes((NAMED_VALUE_INT_CRC_EXTRA,)))
-    link.seq = (link.seq + 1) % 256
+    link.bump()
     return header + payload + struct.pack('<H', crc)
 
 
@@ -187,10 +221,11 @@ def motion_brake_ok(ctx: dict | None) -> bool:
 class OwnerTractionTransport:
     """Writes milliduty NAMED_VALUE_INT frames onto a caller-supplied Owner fd."""
 
-    def __init__(self, encoder=None):
+    def __init__(self, encoder=None, write=None):
         if VESC_DUTY_LIMIT != 0.02:
             raise TractionRefused('DUTY_LIMIT_CHANGED')
         self.encoder = owner_encoder(encoder)
+        self.write = write
         self.published_bytes = 0
         self.last_milli = 0
         self.last_reason = ''
@@ -235,13 +270,23 @@ class OwnerTractionTransport:
             self.published_bytes = 0
             self.last_reason = str(exc)
             return self._result(False, 0, [str(exc)], 0.0)
-        if fd is None or not hasattr(fd, 'write'):
+        if fd is None and self.write is None:
             self.published_bytes = 0
             self.last_milli = milli
             self.last_reason = blocks[0] if blocks else 'NO_OWNER_FD'
             return self._result(False, 0, blocks or ['NO_OWNER_FD'], duty_from_milli(milli))
         packet = pack_milliduty(milli, now_s=float(ctx.get('now_s') or 0.0), encoder=self.encoder)
-        written = fd.write(packet)
+        try:
+            written = write_owner_fd(fd, packet, write=self.write)
+        except TractionRefused as exc:
+            self.published_bytes = 0
+            self.last_reason = str(exc)
+            return self._result(False, 0, [str(exc)], 0.0)
+        if written is None:
+            self.published_bytes = 0
+            self.last_milli = milli
+            self.last_reason = blocks[0] if blocks else 'NO_OWNER_FD'
+            return self._result(False, 0, blocks or ['NO_OWNER_FD'], duty_from_milli(milli))
         if written != len(packet):
             self.published_bytes = 0
             self.last_reason = 'PARTIAL_WRITE'
