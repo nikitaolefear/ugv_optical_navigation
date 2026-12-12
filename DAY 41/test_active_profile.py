@@ -14,6 +14,8 @@ import web_manual_profile_transition as profile
 ROOT = Path(__file__).resolve().parents[1]
 ACCEPTED = ROOT / "DAY 31" / "patches" / "web-manual-service" / "payload" / "pixhawk" / "ugv_brake.lua"
 ADMITTED = {name: True for name in active.ADMISSION}
+SESSION = 1000
+FC_TIME = 1200
 
 
 def observation(branch, **changes):
@@ -22,16 +24,17 @@ def observation(branch, **changes):
         "window_opened": True,
         "window_opened_at": 10.0,
         "decided_at": 10.4,
-        "session": "current",
+        "session": SESSION,
+        "fc_time_boot_ms": FC_TIME,
         "timeout": False,
         "lua_error": None,
         "profile_matches": True,
         "candidate_matches": True,
-        "command_ack": 0,
+        "command_ack": None,
         "messages": [{
-            "text": f"UGVB_PROFILE {branch} 1200",
+            "text": f"UGVB_PROFILE {branch} {SESSION} {FC_TIME}",
             "received_at": 10.2,
-            "session": "current",
+            "session": SESSION,
         }],
     }
     row.update(changes)
@@ -83,9 +86,9 @@ class ActiveProfileTests(unittest.TestCase):
 
     def test_stale_profile_evidence(self):
         stale = observation("WEB_MANUAL", messages=[{
-            "text": "UGVB_PROFILE WEB_MANUAL 900",
+            "text": f"UGVB_PROFILE WEB_MANUAL {SESSION} {FC_TIME}",
             "received_at": 9.5,
-            "session": "previous",
+            "session": SESSION,
         }])
         result = active.confirm("web-manual", stale)
         self.assertFalse(result["confirmed"])
@@ -107,9 +110,9 @@ class ActiveProfileTests(unittest.TestCase):
         failed = observation("WEB_MANUAL", lua_error="Lua: ugv_brake.lua")
         self.assertEqual(active.confirm("web-manual", failed)["reason"], "Lua initialization failure")
         not_ready = observation("WEB_MANUAL", messages=[{
-            "text": "UGVB_PROFILE WEB_MANUAL NOT_READY 1200",
+            "text": f"UGVB_PROFILE WEB_MANUAL NOT_READY {SESSION} {FC_TIME}",
             "received_at": 10.2,
-            "session": "current",
+            "session": SESSION,
         }])
         self.assertEqual(active.confirm("web-manual", not_ready)["reason"], "Lua initialization failure")
 
@@ -152,10 +155,70 @@ class ActiveProfileTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(candidate).hexdigest(), active.CANDIDATE_SHA256)
         text = candidate.decode("utf-8")
         self.assertIn("UGVB_PROFILE", text)
+        self.assertIn("profile_session", text)
         self.assertIn('profile_name = "WEB_MANUAL"', text)
         self.assertIn('profile_name = "APPLY_ONLY"', text)
         self.assertEqual(accepted.decode("utf-8").count("set_output_pwm"), text.count("set_output_pwm"))
         self.assertNotIn("UGVB_PROFILE", accepted.decode("utf-8"))
+
+    def test_legacy_text_without_session_token_is_rejected(self):
+        delayed = observation("WEB_MANUAL", session="current", messages=[{
+            "text": "UGVB_PROFILE WEB_MANUAL 50",
+            "received_at": 10.2,
+            "session": "current",
+        }])
+        result = active.confirm("web-manual", delayed)
+        self.assertFalse(result["confirmed"])
+        self.assertEqual(result["status"], "ACTIVE_PROFILE_UNCONFIRMED")
+
+    def test_command_ack_without_init_is_not_restart(self):
+        result = active.confirm("web-manual", observation(
+            "WEB_MANUAL", restart_confirmed=False, command_ack=0,
+            messages=[{
+                "text": f"UGVB_PROFILE WEB_MANUAL {SESSION} {FC_TIME}",
+                "received_at": 10.2,
+                "session": SESSION,
+            }]))
+        self.assertFalse(result["confirmed"])
+        self.assertEqual(result["reason"], "restart is not confirmed")
+
+    def test_millis_must_match_fc_clock(self):
+        parsed = active.parse_profile_text("UGVB_PROFILE WEB_MANUAL 50")
+        self.assertEqual(parsed["millis"], 50)
+        result = active.confirm("web-manual", observation(
+            "WEB_MANUAL", session=SESSION, fc_time_boot_ms=FC_TIME, messages=[{
+                "text": f"UGVB_PROFILE WEB_MANUAL {SESSION} 50",
+                "received_at": 10.2,
+                "session": SESSION,
+            }]))
+        self.assertFalse(result["confirmed"])
+
+    def test_unknown_session_duplicates_are_rejected(self):
+        result = active.confirm("web-manual", observation("WEB_MANUAL", session="current", messages=[
+            {"text": "UGVB_PROFILE WEB_MANUAL 900", "received_at": 10.15, "session": "current"},
+            {"text": "UGVB_PROFILE WEB_MANUAL 1200", "received_at": 10.25, "session": "current"},
+        ]))
+        self.assertFalse(result["confirmed"])
+
+    def test_wrong_session_token_is_stale(self):
+        result = active.confirm("web-manual", observation(
+            "WEB_MANUAL", session=SESSION, messages=[{
+                "text": f"UGVB_PROFILE WEB_MANUAL 50 {FC_TIME}",
+                "received_at": 10.2,
+                "session": 50,
+            }]))
+        self.assertFalse(result["confirmed"])
+        self.assertEqual(result["reason"], "stale profile evidence")
+
+    def test_source_does_not_hardcode_session_or_restart(self):
+        source = Path(active.__file__).read_text(encoding="utf-8")
+        self.assertNotIn('"restart_confirmed": True', source)
+        self.assertNotIn('"session": "current"', source)
+
+    def test_telemetry_loss_stays_unconfirmed(self):
+        result = active.confirm("web-manual", observation("WEB_MANUAL", timeout=True, messages=[]))
+        self.assertFalse(result["confirmed"])
+        self.assertFalse(result["release_permitted"])
 
 
 if __name__ == "__main__":

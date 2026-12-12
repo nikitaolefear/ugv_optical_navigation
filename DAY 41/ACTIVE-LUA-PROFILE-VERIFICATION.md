@@ -39,29 +39,33 @@ The accepted file is unchanged:
 
 The candidate is a separate file for independent acceptance:
 
-`DAY 41/candidate/ugv_brake.lua` SHA256 `9325251d505c98f3613b51840d66ac06865a8c90554017a840feed0441bb81a9`
+`DAY 41/candidate/ugv_brake.lua` SHA256 `626683d99973ea028216e6781899f910a688b8734f3e63b23ce16af8109aa217`
 
-After the selected branch has initialized, the candidate repeats one `STATUSTEXT` at most once per second:
+After the selected branch has initialized, the candidate repeats one `STATUSTEXT` at most once per second. Each report includes this Lua state's session token (millis captured once at script load) and the generation time. Neither field alone is session identity.
 
-- `UGVB_PROFILE APPLY_ONLY <millis>`
-- `UGVB_PROFILE WEB_MANUAL <millis>`
-- `UGVB_PROFILE WEB_MANUAL NOT_READY <millis>` if WEB MANUAL started and the modules did not become ready
-- `UGVB_PROFILE SERVICE_<n> <millis>` for the other service branches
+- `UGVB_PROFILE APPLY_ONLY <session> <millis>`
+- `UGVB_PROFILE WEB_MANUAL <session> <millis>`
+- `UGVB_PROFILE WEB_MANUAL NOT_READY <session> <millis>` if WEB MANUAL started and the modules did not become ready
+- `UGVB_PROFILE SERVICE_<n> <session> <millis>` for the other service branches
 
 The report is sent with `pcall`. A GCS failure does not stop the brake loop. The candidate does not change `set_output_pwm` calls, SERVICE checks, APPLY, RELEASE, or the handoff conditions. It is not deployed.
 
 ## Freshness
 
-`DAY 41/active_profile.py` opens a new exclusive window after journal phase `lua_restart_confirmed`. The serial input is flushed before the window. A profile text confirms the branch only when all of these are true:
+`DAY 41/active_profile.py` opens a new exclusive window after journal phase `lua_restart_confirmed`. Evidence I/O happens first. The serial input is then flushed and the MAVLink parser is reset immediately before the observation window. A profile text confirms the branch only when all of these are true:
 
 - The text arrived after the window opened.
-- The text belongs to this observation session.
+- The text carries this Lua state's session token. Legacy `UGVB_PROFILE <branch> <millis>` texts have no token and do not confirm.
+- The observation session is that integer token. The string `current` is not an identity.
+- Generation `millis` is clock-correlated with `SYSTEM_TIME.time_boot_ms` from FC `1/1` within 2 seconds, and is not before the session token.
+- `millis` is not treated as session identity by itself.
 - The decision is no more than 2 seconds after that receipt.
+- `restart_confirmed` is derived from candidate match, APPLY PWM, parameter match, the token, and clock correlation in this window. It is not hardcoded. `COMMAND_ACK` is ignored.
 - The branch matches the requested profile.
 - WEB MANUAL is ready.
 - No `Lua:` error was received.
 
-A text from the previous Lua session, a text received before the window, or a text older than 2 seconds is stale. Stale evidence does not confirm the new profile. Parameter match, file hash, and `COMMAND_ACK` do not confirm the branch. The candidate hash is a prerequisite for trusting the report. It is not the report.
+A text from the previous Lua session, a text received before the window, a text older than 2 seconds, a text without a session token, or a text whose generation time does not match the FC clock is stale. Stale evidence does not confirm the new profile. Parameter match, file hash, and `COMMAND_ACK` do not confirm the branch. The candidate hash is a prerequisite for trusting the report. It is not the report.
 
 ## Fail-closed
 

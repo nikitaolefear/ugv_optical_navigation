@@ -15,14 +15,17 @@ REPLACEMENTS = (
         """local period, lease = 50, 350
 -- Observability only. The selected branch is reported after it has initialized.
 -- This text does not change brake outputs or RELEASE permission.
+-- profile_session is captured once at Lua-state load. It is not FC-boot identity.
 local profile_name, profile_ready, last_profile_report
+local profile_session = millis()
 local function report_profile(now)
     if not profile_name then return end
     if last_profile_report and (now - last_profile_report):toint() < 1000 then return end
     local label = profile_name
     if profile_ready == false then label = label .. " NOT_READY" end
     local ok = pcall(function()
-        gcs:send_text(6, string.format("UGVB_PROFILE %s %u", label, now:toint()))
+        gcs:send_text(6, string.format("UGVB_PROFILE %s %u %u",
+                                      label, profile_session:toint(), now:toint()))
     end)
     if ok then last_profile_report = now end
 end
