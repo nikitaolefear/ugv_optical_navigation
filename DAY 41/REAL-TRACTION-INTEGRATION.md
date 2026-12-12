@@ -65,7 +65,7 @@ None for this integration package. Wiring `bind_serial_tick` into the live `hold
 
 ## GitHub candidate SHA
 
-Pending push pin of this integration commit.
+Integration: `82ba276b0db9ce588d8c178cd00aa55f27e9d95b` on `feature/ugv-day41-real-traction-implementation`.
 
 TRACTION INTEGRATION COMPLETE: YES.
 
