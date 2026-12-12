@@ -196,7 +196,7 @@ Residuals, not blockers of this offline re-acceptance:
 - Additional negative tests: PASS (31/31, including the new pin check)
 - Remaining blockers: candidate not on FC; live windows unrun; live new Lua session unproven; `check_hold_only.py` `ready=false` without fresh `UGVB_APPLY_ONLY`
 - Accepted full package SHA: `34aee8f92ed66e71f48fc09c88fc80c5c792dab167b61be7ea48b7a174b931cb`
-- GitHub report SHA: `7f6a0c584c1084c697dc93c8b847dea3e62873f6` (`feature/ugv-day41-web-manual-final-reacceptance`)
+- GitHub report SHA: `9147b86d0658fa9a1180670b1b1624b04bc2d346` (`feature/ugv-day41-web-manual-final-reacceptance`)
 
 FULL FC READBACK ACCEPTANCE: PASS.
 
