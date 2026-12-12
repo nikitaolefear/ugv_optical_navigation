@@ -1,0 +1,28 @@
+{
+  "mission": "HOME_2M_HOME",
+  "route_m": [0.0, 2.0, 0.0],
+  "turns": false,
+  "steering": 0.0,
+  "duty_limit": 0.02,
+  "arrival_tol_m": 0.05,
+  "stop_speed_m_s": 0.02,
+  "direction_change": "confirmed_full_stop_only",
+  "stop": "absolute_priority_no_auto_resume",
+  "source": "AUTO",
+  "hardware": {
+    "motors": "Pixhawk Rover MANUAL throttle to VESC C/D",
+    "lua_apply": "vehicle:set_steering_and_throttle(0, duty)",
+    "brakes": "SERVO5/6 functions 94/95 unchanged",
+    "can": "disconnected_not_used",
+    "rc_override": "blocked_by_RC_OPTIONS_bit_1"
+  },
+  "owner_wire": {
+    "sys": 255,
+    "comp": 190,
+    "msgid": 252,
+    "name": "UGVTRACTN1",
+    "value": "milliduty = duty * 10000",
+    "max_milliduty": 200,
+    "channel_param": "UGVB_LINK"
+  }
+}
