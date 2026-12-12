@@ -1,0 +1,56 @@
+{"declared_size": 0, "directory": "/APM/scripts", "ftp_list_parse_error": true, "offset": 0, "payload_hex": "", "source": "1/1"}
+{"declared_size": 0, "directory": "/APM/scripts", "ftp_list_parse_error": true, "offset": 0, "payload_hex": "", "source": "1/1"}
+test_directory_named_lua_is_not_treated_as_an_extra_script (test_parser_independent_negative.CompletenessAndExtraLuaTests.test_directory_named_lua_is_not_treated_as_an_extra_script) ... ok
+test_listed_extra_lua_is_rejected (test_parser_independent_negative.CompletenessAndExtraLuaTests.test_listed_extra_lua_is_rejected) ... ok
+test_listed_extra_module_is_rejected (test_parser_independent_negative.CompletenessAndExtraLuaTests.test_listed_extra_module_is_rejected) ... ok
+test_listing_cannot_prove_absence_of_firmware_omitted_lua (test_parser_independent_negative.CompletenessAndExtraLuaTests.test_listing_cannot_prove_absence_of_firmware_omitted_lua)
+Firmware can omit a dirent. The client listing then has no name to reject. ... ok
+test_skip_s_does_not_hide_a_listed_extra_lua (test_parser_independent_negative.CompletenessAndExtraLuaTests.test_skip_s_does_not_hide_a_listed_extra_lua) ... ok
+test_uppercase_lua_is_not_rejected_by_the_case_sensitive_gate (test_parser_independent_negative.CompletenessAndExtraLuaTests.test_uppercase_lua_is_not_rejected_by_the_case_sensitive_gate) ... ok
+test_ack_offset_match_is_accepted (test_parser_independent_negative.PaginationAndEofTests.test_ack_offset_match_is_accepted) ... ok
+test_ack_offset_mismatch_is_rejected (test_parser_independent_negative.PaginationAndEofTests.test_ack_offset_mismatch_is_rejected) ... ok
+test_empty_ack_is_not_treated_as_eof (test_parser_independent_negative.PaginationAndEofTests.test_empty_ack_is_not_treated_as_eof) ... ok
+test_eof_nak_completes_listing (test_parser_independent_negative.PaginationAndEofTests.test_eof_nak_completes_listing) ... ok
+test_eof_with_errno_byte_is_rejected (test_parser_independent_negative.PaginationAndEofTests.test_eof_with_errno_byte_is_rejected) ... ok
+test_non_eof_nak_is_rejected (test_parser_independent_negative.PaginationAndEofTests.test_non_eof_nak_is_rejected) ... ok
+test_pagination_limit_is_enforced (test_parser_independent_negative.PaginationAndEofTests.test_pagination_limit_is_enforced) ... ok
+test_pagination_offset_counts_dot_entries (test_parser_independent_negative.PaginationAndEofTests.test_pagination_offset_counts_dot_entries) ... ok
+test_parse_error_logs_payload_hex_and_still_fails_closed (test_parser_independent_negative.PaginationAndEofTests.test_parse_error_logs_payload_hex_and_still_fails_closed) ... ok
+test_repeated_page_at_next_offset_is_not_silently_deduplicated (test_parser_independent_negative.PaginationAndEofTests.test_repeated_page_at_next_offset_is_not_silently_deduplicated) ... ok
+test_visible_only_offset_would_reread_serialized_skips (test_parser_independent_negative.PaginationAndEofTests.test_visible_only_offset_would_reread_serialized_skips) ... ok
+test_documented_skip_s_is_omitted_from_visible_listing (test_parser_independent_negative.ParserAcceptanceTests.test_documented_skip_s_is_omitted_from_visible_listing) ... ok
+test_dot_directories_are_serialized_and_omitted_from_visible_listing (test_parser_independent_negative.ParserAcceptanceTests.test_dot_directories_are_serialized_and_omitted_from_visible_listing) ... ok
+test_double_nul_file_and_directory (test_parser_independent_negative.ParserAcceptanceTests.test_double_nul_file_and_directory) ... ok
+test_empty_ack_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_empty_ack_is_rejected) ... ok
+test_malformed_file_without_size_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_malformed_file_without_size_is_rejected) ... ok
+test_multiple_records_keep_order (test_parser_independent_negative.ParserAcceptanceTests.test_multiple_records_keep_order) ... ok
+test_overflow_size_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_overflow_size_is_rejected) ... ok
+test_signed_size_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_signed_size_is_rejected) ... ok
+test_single_nul_file_and_directory (test_parser_independent_negative.ParserAcceptanceTests.test_single_nul_file_and_directory) ... ok
+test_skip_s_with_payload_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_skip_s_with_payload_is_rejected) ... ok
+test_tab_in_name_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_tab_in_name_is_rejected) ... ok
+test_triple_nul_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_triple_nul_is_rejected) ... ok
+test_truncated_response_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_truncated_response_is_rejected) ... ok
+test_uint32_max_size_is_listed_then_rejected_by_file_limit (test_parser_independent_negative.ParserAcceptanceTests.test_uint32_max_size_is_listed_then_rejected_by_file_limit) ... ok
+test_unknown_type_is_rejected (test_parser_independent_negative.ParserAcceptanceTests.test_unknown_type_is_rejected) ... ok
+test_zero_size_is_listed_then_rejected_by_file_limit (test_parser_independent_negative.ParserAcceptanceTests.test_zero_size_is_listed_then_rejected_by_file_limit) ... ok
+test_fixed_parser_accepts_the_same_source_shaped_double_nul_page (test_parser_independent_negative.PreviousParserReproductionTests.test_fixed_parser_accepts_the_same_source_shaped_double_nul_page) ... ok
+test_previous_parser_accepts_single_nul_spec_page (test_parser_independent_negative.PreviousParserReproductionTests.test_previous_parser_accepts_single_nul_spec_page) ... ok
+test_previous_parser_rejects_source_shaped_double_nul_page (test_parser_independent_negative.PreviousParserReproductionTests.test_previous_parser_rejects_source_shaped_double_nul_page) ... ok
+test_burst_flag_is_rejected (test_parser_independent_negative.SafetyPreservationTests.test_burst_flag_is_rejected) ... ok
+test_declared_payload_size_is_used_not_trailing_mavlink_padding (test_parser_independent_negative.SafetyPreservationTests.test_declared_payload_size_is_used_not_trailing_mavlink_padding) ... ok
+test_read_only_opcodes_and_no_param_set (test_parser_independent_negative.SafetyPreservationTests.test_read_only_opcodes_and_no_param_set) ... ok
+test_seven_parameters_firmware_and_restore_gates_remain (test_parser_independent_negative.SafetyPreservationTests.test_seven_parameters_firmware_and_restore_gates_remain) ... ok
+test_short_ftp_reply_is_rejected (test_parser_independent_negative.SafetyPreservationTests.test_short_ftp_reply_is_rejected) ... ok
+test_brake_pwm_call_count_is_unchanged (test_new_readback_pin.NewReadbackPinTests.test_brake_pwm_call_count_is_unchanged) ... ok
+test_historical_independent_test_still_pins_the_old_candidate (test_new_readback_pin.NewReadbackPinTests.test_historical_independent_test_still_pins_the_old_candidate) ... ok
+test_historical_reacceptance_tests_still_pin_the_previous_readback (test_new_readback_pin.NewReadbackPinTests.test_historical_reacceptance_tests_still_pin_the_previous_readback) ... ok
+test_independent_sha256_is_the_parser_fix_package (test_new_readback_pin.NewReadbackPinTests.test_independent_sha256_is_the_parser_fix_package) ... ok
+test_independent_sha256_is_the_parser_fix_readback (test_new_readback_pin.NewReadbackPinTests.test_independent_sha256_is_the_parser_fix_readback) ... ok
+test_observability_candidate_pin_is_unchanged (test_new_readback_pin.NewReadbackPinTests.test_observability_candidate_pin_is_unchanged) ... ok
+test_transition_tool_pins_the_new_readback (test_new_readback_pin.NewReadbackPinTests.test_transition_tool_pins_the_new_readback) ... ok
+
+----------------------------------------------------------------------
+Ran 48 tests in 0.008s
+
+OK

@@ -1,0 +1,83 @@
+test_admission_is_required (test_full_fc_readback.FullReadbackTests.test_admission_is_required) ... usage: full_fc_readback.py [-h] [--owner-down-admitted]
+full_fc_readback.py: error: Separate Owner-down admission and operator sudo are required
+ok
+test_ftp_is_read_only_and_confined (test_full_fc_readback.FullReadbackTests.test_ftp_is_read_only_and_confined) ... ok
+test_pins_and_no_parameter_write (test_full_fc_readback.FullReadbackTests.test_pins_and_no_parameter_write) ... ok
+test_seven_parameters_and_profiles (test_full_fc_readback.FullReadbackTests.test_seven_parameters_and_profiles) ... ok
+test_source_and_value_gates (test_full_fc_readback.FullReadbackTests.test_source_and_value_gates) ... ok
+test_candidate_adds_only_the_existing_selector (test_full_fc_readback.LauncherTests.test_candidate_adds_only_the_existing_selector) ... ok
+test_missing_inhibit_refuses (test_full_fc_readback.LauncherTests.test_missing_inhibit_refuses) ... ok
+test_production_launcher_stays_hold_only (test_full_fc_readback.LauncherTests.test_production_launcher_stays_hold_only) ... ok
+test_drop_in_changes_only_the_launcher (test_web_manual_profile_transition.LauncherAcceptanceTests.test_drop_in_changes_only_the_launcher) ... ok
+test_launcher_pin_and_stage_b_selector (test_web_manual_profile_transition.LauncherAcceptanceTests.test_launcher_pin_and_stage_b_selector) ... ok
+test_hold_only_return_writes_apply_only_first (test_web_manual_profile_transition.ProfileTransitionTests.test_hold_only_return_writes_apply_only_first) ... ok
+test_liveport_drains_echo_and_rejects_ambiguous_confirmation (test_web_manual_profile_transition.ProfileTransitionTests.test_liveport_drains_echo_and_rejects_ambiguous_confirmation) ... ok
+test_lua_hash_mismatch_refuses_before_write (test_web_manual_profile_transition.ProfileTransitionTests.test_lua_hash_mismatch_refuses_before_write) ... ok
+test_missing_admission_refuses (test_web_manual_profile_transition.ProfileTransitionTests.test_missing_admission_refuses) ... usage: web_manual_profile_transition.py [-h] [--profile-transition-admitted]
+                                        [--owner-down-admitted]
+                                        [--traction-isolated]
+                                        [--platform-fixed]
+                                        [--independent-stop-reachable]
+                                        [--brakes-physically-clamped]
+                                        {to-web-manual,to-hold-only,recover-hold-only}
+web_manual_profile_transition.py: error: Separate operator sudo is required
+ok
+test_no_traction_permission (test_web_manual_profile_transition.ProfileTransitionTests.test_no_traction_permission) ... ok
+test_param_set_echo_is_not_independent_readback (test_web_manual_profile_transition.ProfileTransitionTests.test_param_set_echo_is_not_independent_readback) ... ok
+test_param_set_echo_must_be_drained_in_set_parameter (test_web_manual_profile_transition.ProfileTransitionTests.test_param_set_echo_must_be_drained_in_set_parameter) ... ok
+test_parameter_mismatch_refuses_before_write (test_web_manual_profile_transition.ProfileTransitionTests.test_parameter_mismatch_refuses_before_write) ... ok
+test_partial_transition_does_not_retry (test_web_manual_profile_transition.ProfileTransitionTests.test_partial_transition_does_not_retry) ... ok
+test_recovery_returns_a_partial_profile (test_web_manual_profile_transition.ProfileTransitionTests.test_recovery_returns_a_partial_profile) ... ok
+test_release_stays_forbidden (test_web_manual_profile_transition.ProfileTransitionTests.test_release_stays_forbidden) ... ok
+test_serial_loss_stops_before_the_second_write (test_web_manual_profile_transition.ProfileTransitionTests.test_serial_loss_stops_before_the_second_write) ... ok
+test_source_identity_mismatch (test_web_manual_profile_transition.ProfileTransitionTests.test_source_identity_mismatch) ... ok
+test_timeout_stops_the_window (test_web_manual_profile_transition.ProfileTransitionTests.test_timeout_stops_the_window) ... ok
+test_unconfirmed_readback_is_not_accepted (test_web_manual_profile_transition.ProfileTransitionTests.test_unconfirmed_readback_is_not_accepted) ... ok
+test_firmware_and_no_traction (test_lua_restart.LuaRestartTests.test_firmware_and_no_traction) ... ok
+test_hold_only_recovery_restart (test_lua_restart.LuaRestartTests.test_hold_only_recovery_restart) ... ok
+test_missing_admission_refuses (test_lua_restart.LuaRestartTests.test_missing_admission_refuses) ... usage: lua_restart.py [-h] [--lua-restart-admitted] [--owner-down-admitted]
+                      [--traction-isolated] [--platform-fixed]
+                      [--independent-stop-reachable]
+                      [--brakes-physically-clamped]
+                      {web-manual,hold-only}
+lua_restart.py: error: Separate operator sudo is required
+ok
+test_missing_lua_script_refuses (test_lua_restart.LuaRestartTests.test_missing_lua_script_refuses) ... ok
+test_partial_transition_refuses_restart (test_lua_restart.LuaRestartTests.test_partial_transition_refuses_restart) ... ok
+test_restart_failure_does_not_retry (test_lua_restart.LuaRestartTests.test_restart_failure_does_not_retry) ... ok
+test_successful_restart_leaves_profile_unconfirmed (test_lua_restart.LuaRestartTests.test_successful_restart_leaves_profile_unconfirmed) ... ok
+test_timeout_stops_the_restart (test_lua_restart.LuaRestartTests.test_timeout_stops_the_restart) ... ok
+test_unconfirmed_active_profile (test_lua_restart.LuaRestartTests.test_unconfirmed_active_profile) ... ok
+test_unconfirmed_brake_outputs_refuse (test_lua_restart.LuaRestartTests.test_unconfirmed_brake_outputs_refuse) ... ok
+test_candidate_is_observability_only (test_active_profile.ActiveProfileTests.test_candidate_is_observability_only) ... ok
+test_clock_and_pwm_without_new_session_do_not_confirm (test_active_profile.ActiveProfileTests.test_clock_and_pwm_without_new_session_do_not_confirm) ... ok
+test_command_ack_without_init_is_not_restart (test_active_profile.ActiveProfileTests.test_command_ack_without_init_is_not_restart) ... ok
+test_correct_hold_only_profile (test_active_profile.ActiveProfileTests.test_correct_hold_only_profile) ... ok
+test_correct_web_manual_profile (test_active_profile.ActiveProfileTests.test_correct_web_manual_profile) ... ok
+test_failed_observation_is_not_retried (test_active_profile.ActiveProfileTests.test_failed_observation_is_not_retried) ... ok
+test_incorrect_profile (test_active_profile.ActiveProfileTests.test_incorrect_profile) ... ok
+test_legacy_text_without_session_token_is_rejected (test_active_profile.ActiveProfileTests.test_legacy_text_without_session_token_is_rejected) ... ok
+test_lua_initialization_failure (test_active_profile.ActiveProfileTests.test_lua_initialization_failure) ... ok
+test_millis_must_match_fc_clock (test_active_profile.ActiveProfileTests.test_millis_must_match_fc_clock) ... ok
+test_missing_admission_and_no_commands (test_active_profile.ActiveProfileTests.test_missing_admission_and_no_commands) ... usage: active_profile.py [-h] [--active-profile-admitted]
+                         [--owner-down-admitted] [--traction-isolated]
+                         [--platform-fixed] [--independent-stop-reachable]
+                         [--brakes-physically-clamped]
+                         {web-manual,hold-only}
+active_profile.py: error: Separate operator sudo is required
+ok
+test_missing_profile_evidence (test_active_profile.ActiveProfileTests.test_missing_profile_evidence) ... ok
+test_missing_session_floor_stays_blocked (test_active_profile.ActiveProfileTests.test_missing_session_floor_stays_blocked) ... ok
+test_old_session_fresh_messages_after_ack_are_rejected (test_active_profile.ActiveProfileTests.test_old_session_fresh_messages_after_ack_are_rejected) ... ok
+test_recovery_to_hold_only (test_active_profile.ActiveProfileTests.test_recovery_to_hold_only) ... ok
+test_restart_timeout (test_active_profile.ActiveProfileTests.test_restart_timeout) ... ok
+test_source_does_not_hardcode_session_or_restart (test_active_profile.ActiveProfileTests.test_source_does_not_hardcode_session_or_restart) ... ok
+test_stale_profile_evidence (test_active_profile.ActiveProfileTests.test_stale_profile_evidence) ... ok
+test_telemetry_loss_stays_unconfirmed (test_active_profile.ActiveProfileTests.test_telemetry_loss_stays_unconfirmed) ... ok
+test_unknown_session_duplicates_are_rejected (test_active_profile.ActiveProfileTests.test_unknown_session_duplicates_are_rejected) ... ok
+test_wrong_session_token_is_stale (test_active_profile.ActiveProfileTests.test_wrong_session_token_is_stale) ... ok
+
+----------------------------------------------------------------------
+Ran 56 tests in 0.149s
+
+OK

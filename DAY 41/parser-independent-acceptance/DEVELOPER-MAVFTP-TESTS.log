@@ -1,0 +1,46 @@
+test_backslash_in_name_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_backslash_in_name_is_rejected) ... ok
+test_directory_entry_limit_is_enforced (test_mavftp_directory.AdditionalNegativeTests.test_directory_entry_limit_is_enforced) ... ok
+test_directory_with_tab_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_directory_with_tab_is_rejected) ... ok
+test_dot_entries_do_not_hide_extra_lua (test_mavftp_directory.AdditionalNegativeTests.test_dot_entries_do_not_hide_extra_lua) ... ok
+test_duplicate_ugv_brake_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_duplicate_ugv_brake_is_rejected) ... ok
+test_empty_ack_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_empty_ack_is_rejected) ... ok
+test_empty_directory_name_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_empty_directory_name_is_rejected) ... ok
+test_empty_file_name_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_empty_file_name_is_rejected) ... ok
+test_file_signed_size_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_file_signed_size_is_rejected) ... ok
+test_file_size_overflow_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_file_size_overflow_is_rejected) ... ok
+test_file_without_tab_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_file_without_tab_is_rejected) ... ok
+test_foreign_open_path_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_foreign_open_path_is_rejected) ... ok
+test_hash_mismatch_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_hash_mismatch_is_rejected) ... ok
+test_listing_of_only_skips_still_fails_file_gate (test_mavftp_directory.AdditionalNegativeTests.test_listing_of_only_skips_still_fails_file_gate) ... ok
+test_lone_nul_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_lone_nul_is_rejected) ... ok
+test_lowercase_type_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_lowercase_type_is_rejected) ... ok
+test_missing_ugv_brake_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_missing_ugv_brake_is_rejected) ... ok
+test_nak_eof_with_extra_byte_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_nak_eof_with_extra_byte_is_rejected) ... ok
+test_nak_non_eof_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_nak_non_eof_is_rejected) ... ok
+test_non_ascii_name_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_non_ascii_name_is_rejected) ... ok
+test_size_with_spaces_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_size_with_spaces_is_rejected) ... ok
+test_skip_does_not_hide_extra_lua (test_mavftp_directory.AdditionalNegativeTests.test_skip_does_not_hide_extra_lua) ... ok
+test_skip_marker_with_payload_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_skip_marker_with_payload_is_rejected) ... ok
+test_slash_in_name_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_slash_in_name_is_rejected) ... ok
+test_triple_nul_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_triple_nul_is_rejected) ... ok
+test_truncated_page_without_nul_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_truncated_page_without_nul_is_rejected) ... ok
+test_unexpected_lua_module_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_unexpected_lua_module_is_rejected) ... ok
+test_unexpected_lua_script_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_unexpected_lua_script_is_rejected) ... ok
+test_unknown_type_among_valid_files_is_not_skipped (test_mavftp_directory.AdditionalNegativeTests.test_unknown_type_among_valid_files_is_not_skipped) ... ok
+test_unknown_type_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_unknown_type_is_rejected) ... ok
+test_write_opcode_is_rejected (test_mavftp_directory.AdditionalNegativeTests.test_write_opcode_is_rejected) ... ok
+test_documented_skip_entries (test_mavftp_directory.DirectoryParserTests.test_documented_skip_entries) ... ok
+test_eof_completes_listing (test_mavftp_directory.DirectoryParserTests.test_eof_completes_listing) ... ok
+test_firmware_and_hash_gates_remain (test_mavftp_directory.DirectoryParserTests.test_firmware_and_hash_gates_remain) ... ok
+test_live_like_scripts_page_is_accepted (test_mavftp_directory.DirectoryParserTests.test_live_like_scripts_page_is_accepted) ... ok
+test_mixed_nul_widths_on_one_page (test_mavftp_directory.DirectoryParserTests.test_mixed_nul_widths_on_one_page) ... ok
+test_pagination_counts_serialized_skips (test_mavftp_directory.DirectoryParserTests.test_pagination_counts_serialized_skips) ... ok
+test_parse_error_logs_raw_payload_hex (test_mavftp_directory.DirectoryParserTests.test_parse_error_logs_raw_payload_hex) ... ok
+test_valid_directory_rover_double_nul (test_mavftp_directory.DirectoryParserTests.test_valid_directory_rover_double_nul) ... ok
+test_valid_file_rover_double_nul (test_mavftp_directory.DirectoryParserTests.test_valid_file_rover_double_nul) ... ok
+test_valid_file_single_nul (test_mavftp_directory.DirectoryParserTests.test_valid_file_single_nul) ... ok
+
+----------------------------------------------------------------------
+Ran 41 tests in 0.004s
+
+OK
