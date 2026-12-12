@@ -204,7 +204,7 @@ A is not blocked by D. Their independence is confirmed: readback is read-only, d
 - Critical blockers: active-profile session identity/freshness not proven (`DAY 41/active_profile.py`)
 - Accepted component SHA: `full_fc_readback.py` `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd`
 - Accepted full package SHA: none
-- GitHub report SHA: recorded after push of this report
+- GitHub report SHA: this branch HEAD (`feature/ugv-day41-web-manual-independent-acceptance`)
 
 FULL FC READBACK ACCEPTANCE: PASS.
 
