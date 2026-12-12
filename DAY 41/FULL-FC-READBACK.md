@@ -20,9 +20,9 @@ A missing, non-finite, or stale value fails the gate. The historical DAY 40 valu
 
 ## Tool
 
-`DAY 41/full_fc_readback.py` SHA256 `41eaee7e8aad7d8dea7728d212eb219f76d12d12e01177775554a903a06b6918`.
+`DAY 41/full_fc_readback.py` SHA256 `00c68b7178c31d82489f16e417bf23f7b2d8871fe31e29398cb15ac5ec3bb42a`.
 
-The previous pin `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd` remains in the independent acceptance report. This revision records `AUTOPILOT_VERSION.flight_sw_version`, refuses anything other than Rover 4.7.2, and refuses unexpected `*.lua` in `/APM/scripts` as well as `/APM/scripts/modules`. Firmware mismatch or extra Lua fails closed before `FULL_FC_READBACK_PASS`. There is still no `PARAM_SET`.
+The previous pin `41eaee7e8aad7d8dea7728d212eb219f76d12d12e01177775554a903a06b6918` remains the live-readback candidate. The independent acceptance report still records `089bcb4051510dc242d875c91ea39c20ba3dbf873f5ec25cc46d82a1f9fee7fd`. This revision keeps `AUTOPILOT_VERSION.flight_sw_version`, refuses anything other than Rover 4.7.2, and refuses unexpected `*.lua` in `/APM/scripts` as well as `/APM/scripts/modules`. The ListDirectory parser walks Rover 4.7.2 double-NUL packing (`GCS_FTP.cpp` `gen_dir_entry` / `list_dir`, `index += required_space + 1`) and still fails closed on malformed, truncated, unknown, or ambiguous entries. A parse failure prints one JSON diagnostic with `payload_hex` of the declared payload (at most 239 bytes) for a future agreed read-only window. Firmware mismatch or extra Lua fails closed before `FULL_FC_READBACK_PASS`. There is still no `PARAM_SET`.
 
 It reuses the exclusive window in `DAY 39/readback/exclusive_readback.py` SHA256 `ddcdeb6bd23eba0082031e7a831f64635de987b400ff4f588301d02d02d6f888`. The earlier DAY 40 report pin `5383eaae…` is the previous revision at `2031f346a7df`. This preparation pins the file that is in the DAY 41 baseline.
 
@@ -56,4 +56,4 @@ PASS needs source `1/1`, Rover 4.7.2 `flight_sw_version`, all seven values, FTP 
 
 ## Offline tests
 
-`python -m unittest test_full_fc_readback.py` — 8 tests, PASS. No serial port was opened.
+`python -m unittest test_full_fc_readback.py test_mavftp_directory.py` — 8 previous tests plus MAVFTP parser fixtures, PASS. No serial port was opened.

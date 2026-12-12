@@ -135,24 +135,58 @@ def web_manual_errors(params):
     return errors
 
 
-def parse_directory(data):
-    if not data.endswith(b"\0"):
-        raise RuntimeError("Incomplete FTP directory page")
-    entries = []
-    for raw in data[:-1].split(b"\0"):
-        if raw in (b"D.", b"D.."):
-            continue
-        try:
-            text = raw.decode("ascii")
-        except UnicodeDecodeError as exc:
-            raise RuntimeError("Unsupported FTP directory entry") from exc
-        name, separator, size = text[1:].partition("\t")
-        if text.startswith("D") and not separator and name:
-            entries.append(("D", name, None))
-        elif text.startswith("F") and separator and size.isdecimal() and name:
-            entries.append(("F", name, int(size)))
-        else:
+SKIP_RECORDS = (b"S", b"D.", b"D..")
+
+
+def directory_records(data):
+    """Walk one Rover 4.7.2 ListDirectory payload.
+
+    ArduPilot Rover-4.7.2 GCS_FTP.cpp gen_dir_entry formats Fname\\tsize%c and
+    Dname%c with an explicit NUL. list_dir then does index += required_space + 1,
+    so each packed record is followed by the snprintf terminator NUL.
+    response.size is that packed length. MAVLink spec pages may use a single
+    NUL. Consume one optional extra NUL after each record. Empty records,
+    missing delimiters, and leftover bytes fail closed.
+    """
+    if not data:
+        raise RuntimeError("Empty FTP directory ACK")
+    cursor = 0
+    while cursor < len(data):
+        end = data.find(b"\0", cursor)
+        if end == -1:
+            raise RuntimeError("Incomplete FTP directory page")
+        if end == cursor:
             raise RuntimeError("Unsupported FTP directory entry")
+        yield data[cursor:end]
+        cursor = end + 1
+        if data[cursor:cursor + 1] == b"\0":
+            cursor += 1
+
+
+def parse_directory_record(raw):
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise RuntimeError("Unsupported FTP directory entry") from exc
+    if raw == b"S":
+        return ("S", None, None)
+    name, separator, size = text[1:].partition("\t")
+    if not name or "/" in name or "\\" in name:
+        raise RuntimeError("Unsupported FTP directory entry")
+    if text.startswith("D") and not separator:
+        return ("D", name, None)
+    if (text.startswith("F") and separator and size.isdecimal()
+            and len(size) <= 10 and int(size) <= 0xFFFFFFFF):
+        return ("F", name, int(size))
+    raise RuntimeError("Unsupported FTP directory entry")
+
+
+def parse_directory(data):
+    entries = []
+    for raw in directory_records(data):
+        if raw in SKIP_RECORDS:
+            continue
+        entries.append(parse_directory_record(raw))
     return entries
 
 
@@ -322,10 +356,26 @@ def list_directory(link, path):
             return entries
         if opcode != ACK:
             raise RuntimeError(f"Directory listing rejected: {path}")
-        page = parse_directory(data)
+        try:
+            records = list(directory_records(data))
+            page = []
+            for raw in records:
+                if raw in SKIP_RECORDS:
+                    continue
+                page.append(parse_directory_record(raw))
+        except RuntimeError:
+            print(json.dumps({
+                "source": "1/1",
+                "directory": path,
+                "ftp_list_parse_error": True,
+                "offset": offset,
+                "declared_size": len(data),
+                "payload_hex": data[:MAX_DATA].hex(),
+            }, sort_keys=True), flush=True)
+            raise
         entries.extend(page)
-        offset += len(page)
-        if len(entries) > 512:
+        offset += len(records)
+        if offset > 512:
             raise RuntimeError("FTP directory entry limit")
     raise RuntimeError("FTP directory pagination limit")
 
