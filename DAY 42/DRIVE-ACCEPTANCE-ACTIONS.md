@@ -6,7 +6,7 @@ LIVE MOTION: BLOCKED.
 1. Окремий допуск live persist STOP cutoff. Виконати `DAY 42/PERSIST-CUTOFF-PROCEDURE.md`. Без цього reboot знову втратить `/run` маркери.
 2. Після persist deploy підтвердити HOLD/DISARMED, STOP latch, inhibit, APPLY 999/999, `UGVSTOPC1`, тяга заблокована.
 3. Окремий допуск reboot persistence check. Після reboot cutoff лишається встановленим, тяга заблокована до пізнішого допуску руху.
-4. Окремий допуск ізольованої перевірки реального output з фізично ізольованими C/D. Процедура: `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md`. На boot `b1efeac9-4748-4679-8426-54d46ab4f252` baseline записано; чекає лівий стік уперед. Duty VESC не спостерігався.
+4. Окремий допуск ізольованої перевірки реального output з фізично ізольованими C/D. Процедура: `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md`. На boot `b1efeac9-4748-4679-8426-54d46ab4f252` лівий стік уперед записано; чекає лівий стік назад. DUTY_NOT_OBSERVED.
 5. Підтвердити VESC duty ±0.02 на ізольованому стенді. PWM не є duty.
 6. Лише після цих кроків готувати окремий допуск practical drive acceptance.
 7. Перший ручний прогін не стартувати з цього списку.

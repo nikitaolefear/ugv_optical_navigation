@@ -1,9 +1,10 @@
 # DAY42 — ізольована перевірка реального traction output
 
-Статус: IN PROGRESS.
+Статус: IN PROGRESS. NEED_LEFT_STICK_REVERSE.
 Фізичне підтвердження на boot `b1efeac9-4748-4679-8426-54d46ab4f252` отримано.
-DISARMED baseline нейтраль записано. Перше вікно лівого стіка уперед не побачило відхилення.
-Duty VESC не спостерігався: немає DISARMED шляху виміру. PWM не є duty.
+DISARMED baseline нейтраль записано.
+Лівий стік уперед спостерігався: CH3=2011. PWM servo1/3/4 лишились 1500/1500/1500, гальма 999/999.
+DUTY_NOT_OBSERVED. PWM не є duty.
 ARM і рух ця процедура для DISARMED спостереження не вимагає.
 
 LIVE MOTION: BLOCKED.
