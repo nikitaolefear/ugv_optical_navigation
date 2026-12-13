@@ -26,3 +26,9 @@ One SET_MODE attempt target 1 mode 4 at 11:33:17 UTC was confirmed by fresh HOLD
 Windows transition journal SHA256 d089cdd1ef9d0e027a2a5f8dab2f4b2d9767ad0ae9cc35540eff5f06a17d6890. Restore-only log SHA256 1662b900dba2f2066ee7b227387522f37322148c8973d284429bc7cc333a26e5. Private evidence remains in C:/Users/user/Documents/UGV-Day42-secure-20261213/startup/.
 
 At this checkpoint the 5MIN USB window is pending fresh admission. The 35MIN window requires its own admission after 5MIN PASS. LIVE MOTION remains BLOCKED.
+
+## 5MIN USB/Pixhawk acceptance — PASS
+
+Separate operator admission confirmed physical restraints, C/D isolation, both brakes clamped, independent STOP and operator presence. At 11:37:42 UTC the fresh preflight passed for unchanged boot a4172e74-6f6b-43ab-b707-b104b6d91696 and sole Owner PID 20185. One unmodified DAY36 recorder run completed with exit 0, elapsed 301.511 s, 206/206 valid samples, max heartbeat age 0.999446 s, FC uptime 1860925 → 2161925 ms without regression. No USB events, resets or Pi/FC reboot were detected. Post-snapshot at 11:42:59 UTC passed, with continuous kernel coverage from the preflight cursor, sole Owner PID 20185, all three units active/running, NRestarts=0, HOLD/DISARMED, fresh PWM999/999, STOP and trusted inhibit active, movement and RELEASE/STOP RESET blocked, ExternalNav OFF/0.
+
+Windows raw evidence: day42-usb-300s-20261213-113742.jsonl in C:/Users/user/Documents/UGV-Day42-secure-20261213/startup/. SHA256 e26b074db1e918fdeb0ccd06839ff8c7bab672ae0db49925d89e550b1eba5091. The 35MIN HOLD window was not started. No repeat, FC readback, SET_MODE or service restart occurred.
