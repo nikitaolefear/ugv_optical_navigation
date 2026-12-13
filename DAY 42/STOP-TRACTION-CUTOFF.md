@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `d1455c415903913f07a0d56887e030094d97c5f7`.
+Поточний GitHub SHA: `51ff90f8615720763b9bbe151327510355832a32`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
@@ -706,7 +706,7 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 
 Процедури:
 - `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано; reboot check: persist збережено, `UGVSTOPC1` підтверджено після `sudo -v`
-- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output, NOT RUN
+- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output BLOCKED: новий boot без повного фізичного підтвердження
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
 ## Допущений reboot persistence check: WAITING_FOR_OPERATOR_REBOOT
@@ -832,10 +832,38 @@ Persist лишився валідним:
 Тяга лишається заблокованою. `--first-motion-traction` вимкнений.
 Немає автоматичного ARM/RELEASE/RESET/руху.
 
+## Допущена ізольована перевірка реального VESC duty: BLOCKED
+
+Оператор допустив ізольовану перевірку реального VESC duty з фізично ізольованими C/D.
+ARM, RELEASE, STOP RESET, рух і фізичний STOP не допущені і не виконувались.
+Це новий boot `b1efeac9-4748-4679-8426-54d46ab4f252`.
+
+`DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` не вимагає ARM і не вимагає руху для DISARMED спостереження.
+Кроки нейтралі, лівого стіка уперед і лівого стіка назад лишаються DISARMED.
+Вимірюваний traction output ±0.02 названий лише як пізніший окремий допуск.
+
+Перевірку зупинено до live дій. Точна причина: процедура вимагає свіже фізичне підтвердження на цьому допуску.
+У поточному допуску названо лише C/D фізично ізольовані.
+Не названо на цьому новому boot:
+- ровер зафіксований
+- обидва гальма фізично затиснуті
+- фізичний STOP досяжний
+- оператор присутній
+
+Останній відомий фізичний стан з раніше сьогодні не переносився як підтвердження нового boot.
+Підтвердження не вигадувалось.
+
+Live SSH зріз, exclusive window, спостереження лівого стіка і правого стіка, PWM і duty VESC у цьому запуску не виконувались.
+Duty VESC не спостерігався. PWM не є duty.
+`--first-motion-traction` не вмикався. PARAM_SET не виконувався. Фізичний STOP не натискався.
+SA/SB/SC/SD у цьому запуску не знімались: перевірка зупинена до live дій.
+
+Статус: BLOCKED / NOT RUN.
+
 ## Залишкові блокери
 
+- Ізольована перевірка реального VESC duty BLOCKED. На новому boot немає повного фізичного підтвердження.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
-- Ізольована перевірка реального VESC duty NOT RUN.
 - Production cutoff не прийнятий як дозволений рух.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
@@ -845,8 +873,9 @@ Persist лишився валідним:
 
 ## Наступний практичний крок
 
-Ізольована перевірка реального VESC duty лишається NOT RUN і потребує окремого допуску.
-Тяга лишається заблокованою, рух закритим.
+Оператор на цьому boot повторно підтверджує: ровер зафіксований, обидва гальма фізично затиснуті, C/D фізично ізольовані, фізичний STOP досяжний, оператор присутній.
+Після цього окремий допуск може відкрити DISARMED ізольовану перевірку без ARM і без руху.
+Duty VESC підтверджувати лише якщо є DISARMED/ізольований шлях спостереження. PWM не є duty.
 Перший ручний прогін не починати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, live TX enable без нового допуску, зміна файлів Owner, reboot агентом.
