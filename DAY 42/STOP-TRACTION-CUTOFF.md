@@ -4,11 +4,12 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `91fb93cc3c1d5fa26e832fd0eed4be0e6423dae3`.
+Поточний GitHub SHA: буде записаний після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
 Офлайн реалізовано persist cutoff і інтеграцію production traction без увімкнення руху.
+Допущений live persist STOP cutoff розгорнуто на поточному boot. Reboot не виконувався.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET і safety bypass не виконувались.
 Фізичний STOP повторно не натискався.
 USB/HOLD аудити і TX map повторно не виконувались.
@@ -635,8 +636,6 @@ PWM лишається командою DISARMED нейтралі, не вимі
 
 ## Офлайн persist і production traction
 
-Реалізовано в репозиторії. Живий Pi не змінювався.
-
 - `DAY 42/stop_traction_cutoff/persist.py` — постійний fail-closed install/readiness
 - `/run` маркери лишаються лише поточним boot-допуском і не є persist proof
 - після reboot валідний persist відновлює лише cutoff TX `UGVSTOPC1`; тяга і рух лишаються закритими
@@ -648,19 +647,68 @@ PWM лишається командою DISARMED нейтралі, не вимі
 - duty ±0.02, steering 0, лише вперед/назад, без auto-resume
 - STOP RESET у production traction path заборонений
 
-Короткий read-only зріз цього boot: `4e0a2473-5b51-4fec-9323-c2606cefbb1b`, Owner active, inhibit YES, `/run` маркери PRESENT, `/var/lib/ugv-day42-stop-cutoff` ABSENT.
-
 Тести: `DAY 42/test_stop_traction_cutoff.py` 28/28 PASS.
 
+## Допущений live persist STOP cutoff: виконано
+
+Оператор допустив live persist на boot `4e0a2473-5b51-4fec-9323-c2606cefbb1b`.
+Фізично підтверджено: ровер зафіксований, гальма затиснуті, C/D ізольовані, фізичний STOP досяжний, оператор присутній.
+Фізичний STOP не натискався. Lua не змінювалась. PARAM_SET не виконувався. Reboot не виконувався.
+Не виконувалось: ARM, RELEASE, STOP RESET, рух, `--first-motion-traction`.
+
+Свіжий зріз перед deploy, Pi UTC 17:20:28, uptime 3809.57 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| Owner | PID 40240, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Movement | `movement_allowed=false` |
+| Канали | CH1=1500, CH2=1500, CH3=1491, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| `sudo -n true` | PASS |
+| `--first-motion-traction` | не в командному рядку Owner |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+
+Deploy 17:21:04–17:21:06 UTC за `DAY 42/PERSIST-CUTOFF-PROCEDURE.md`:
+- backup `/var/lib/ugv-day30-4e59f5a/day42-persist-backup-20261213T172104Z`
+- `hold_runner.py` `e0f7ac9d415258402b7fe2f22fecb11f329db858d7b95badb98e80b59073ed1d`
+- `owner_hook.py` `5e9e7808f7e6d5aace57c5023442faadeafe2004d0357522f00acbe2a08802a4`
+- `cutoff.py` `4e41e701fe0c413f9c79a11003b853189d24ab9d385421c20655b617f750a636`
+- `persist.py` `f250f9942953b2817d16b38e57689c51895ae99aed0de920263a09d6d38e5df0`
+- `wire.py` / `owner_cutoff.py` без зміни hash
+- `start_hold_only.py` не змінювався
+- Lua `fb6913cba4cc8910a22a6c2779fb0151e1160a7372edc923bafc72255b5206a8` не змінювалась
+- persist `/var/lib/ugv-day42-stop-cutoff/install-record` і `readiness` записані як root-файли
+- `/run` маркери лишились лише як поточний boot-допуск
+- Owner restart HOLD-only, PWM гальм 999/999 APPLY
+
+Persist зміст:
+- `install-record`: `STOP_CUTOFF_INSTALLED`, `wire=UGVSTOPC1`, `motion=BLOCKED`, `traction=BLOCKED`, `auto_resume=0`
+- `readiness`: `CUTOFF_INSTALLED_READY`, `motion=BLOCKED`, `traction=BLOCKED`, `live_motion=BLOCKED`
+
+Після deploy зріз Pi UTC 17:21:12, Owner PID 54241:
+HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`.
+Єдиний serial owner `/dev/ttyACM1`. `--first-motion-traction` не увімкнений.
+
+`UGVSTOPC1` підтверджено на serial без другого serial owner:
+- MAVLink2 `NAMED_VALUE_INT`, sys 255, comp 190, msgid 252, value 1
+- 87 кадрів за 3 s від Owner PID 54241
+- `live_tx=true` лише для STOP cutoff
+- persist install підтверджено, motion не допущений
+
 Процедури:
-- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist, NOT RUN
+- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано на поточному boot; reboot check NOT RUN
 - `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output, NOT RUN
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
 ## Залишкові блокери
 
-- Live persist STOP cutoff не розгорнутий. Потрібен окремий допуск `BLOCKED_WAITING_LIVE_ADMISSION`.
-- `/run` маркери на поточному boot ще є, але persist каталог відсутній. Після reboot без persist live TX cutoff не відновиться з постійного запису.
+- Reboot persistence check не виконувався. Потрібен окремий допуск reboot.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Ізольована перевірка реального VESC duty NOT RUN.
 - Production cutoff не прийнятий як дозволений рух.
@@ -672,10 +720,10 @@ PWM лишається командою DISARMED нейтралі, не вимі
 
 ## Наступний практичний крок
 
-Окремий допуск live persist STOP cutoff за `DAY 42/PERSIST-CUTOFF-PROCEDURE.md`.
-Без цього допуску живі файли, Owner restart і persist-запис не виконуються.
+Окремий допуск reboot persistence check. Без цього reboot не виконується.
+Після reboot cutoff має лишитись встановленим, тяга заблокованою, рух закритим.
 Перший ручний прогін не починати.
 
-Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
+Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, reboot без окремого допуску.
 
 LIVE MOTION: BLOCKED.

@@ -1,7 +1,7 @@
 # DAY42 — процедура persistent STOP cutoff
 
-Цей документ готує пізніший live deploy персистентності.
-Зараз live install, Owner restart, запис `/var/lib` і reboot не виконуються.
+Live persist на поточному boot виконано за окремим допуском.
+Reboot persistence check не виконувався і потребує окремого допуску.
 
 LIVE MOTION: BLOCKED.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET заборонені.
