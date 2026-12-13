@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `c19afc91a7bdad4b037e396676f62383859486e7`.
+Поточний GitHub SHA: `284bd0a1f17bcf187416a81d8d0142d47ff16b43`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
@@ -706,7 +706,7 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 
 Процедури:
 - `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано; reboot check: persist збережено, `UGVSTOPC1` підтверджено після `sudo -v`
-- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output BLOCKED: новий boot без повного фізичного підтвердження
+- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — DISARMED baseline записано; чекає лівий стік уперед; duty VESC шлях відсутній
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
 ## Допущений reboot persistence check: WAITING_FOR_OPERATOR_REBOOT
@@ -860,22 +860,71 @@ SA/SB/SC/SD у цьому запуску не знімались: перевір
 
 Статус: BLOCKED / NOT RUN.
 
+## Допущена ізольована перевірка реального VESC duty: baseline записано, duty не спостерігався
+
+Оператор підтвердив на boot `b1efeac9-4748-4679-8426-54d46ab4f252`:
+ровер зафіксований, обидва гальма фізично затиснуті, C/D ізольовані, фізичний STOP досяжний, оператор присутній.
+Фізичний STOP не натискався.
+ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction` не виконувались.
+
+Свіжий зріз перед baseline, Pi UTC 17:32:16, uptime 292.70 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `b1efeac9-4748-4679-8426-54d46ab4f252` |
+| Owner | PID 967, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Movement | `movement_allowed=false` |
+| Канали | CH1=1500, CH2=1500, CH3=1490, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| Persist | валідний, `traction=BLOCKED`, `motion=BLOCKED` |
+| `UGVSTOPC1` | 86 кадрів за 3 s |
+| `sudo -n true` | PASS |
+| `--first-motion-traction` | не в командному рядку Owner |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+
+Baseline нейтраль, Pi UTC 17:32:45: HOLD/DISARMED, STOP latch, inhibit, APPLY, TX OFF, `movement_allowed=false`, CH3=1490.
+
+Шлях спостереження duty VESC:
+- HTTP Owner API не містить duty, VESC, milliduty, `UGVTRACTN`
+- окремого VESC USB/UART немає: лише Pixhawk `/dev/ttyACM0` і `/dev/ttyACM1`
+- CAN інтерфейсів немає
+- процесів duty/VESC немає
+- `--first-motion-traction` вимкнений
+- exclusive `SERVO_OUTPUT_RAW` лишається PWM, не duty
+- ARM і рух не відкривають наявний DISARMED шлях виміру duty, бо такого шляху немає
+
+Duty VESC не спостерігався. PWM не є duty. Exclusive PWM window у цьому запуску не відкривався.
+
+Перше вікно очікування лівого стіка уперед 17:32:49–17:34:18 UTC, 90 s:
+CH3 лишався 1490–1491. Лівий стік уперед не спостерігався.
+HOLD/DISARMED, STOP latch, inhibit, APPLY, TX OFF, `movement_allowed=false` збережені.
+Після вікна зріз Pi UTC 17:34:24: той самий boot, Owner PID 967, CH3=1490, SA/SB/SC/SD вгору.
+
+Статус: IN PROGRESS. Baseline нейтраль записано. Дія оператора лівим стіком уперед ще потрібна.
+Лівий стік назад ще не спостерігався.
+
 ## Залишкові блокери
 
-- Ізольована перевірка реального VESC duty BLOCKED. На новому boot немає повного фізичного підтвердження.
+- Потрібна дія оператора: лівий стік уперед, потім лівий стік назад, без ARM і без руху.
+- Duty VESC не спостерігається: немає DISARMED/ізольованого шляху виміру. PWM не є duty.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Production cutoff не прийнятий як дозволений рух.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
-- PWM не є виміром duty VESC.
 - LIVE MOTION лишається BLOCKED.
 - Перший ручний прогін не допущений.
 
 ## Наступний практичний крок
 
-Оператор на цьому boot повторно підтверджує: ровер зафіксований, обидва гальма фізично затиснуті, C/D фізично ізольовані, фізичний STOP досяжний, оператор присутній.
-Після цього окремий допуск може відкрити DISARMED ізольовану перевірку без ARM і без руху.
-Duty VESC підтверджувати лише якщо є DISARMED/ізольований шлях спостереження. PWM не є duty.
+Оператор відхиляє лівий стік уперед і тримає його, поки триває наступне вікно спостереження.
+Після цього лівий стік назад, потім нейтраль.
+ARM, RELEASE, STOP RESET, рух і фізичний STOP не виконувати.
+Duty VESC лишається неспостереженим, доки немає окремого шляху виміру. PWM не є duty.
 Перший ручний прогін не починати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, live TX enable без нового допуску, зміна файлів Owner, reboot агентом.
