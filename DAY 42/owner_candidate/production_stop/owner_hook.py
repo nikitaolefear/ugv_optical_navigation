@@ -111,3 +111,33 @@ class OwnerCutoffHook:
         self.last['hook_live_tx'] = self.cutoff.live_tx
         self.last['decision'] = evaluate_cutoff(ctx)
         return self.last
+
+
+def maybe_enable_live_tx(hook, *, install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER) -> bool:
+    """Enable cutoff TX only after both admitted markers exist.
+
+    Missing markers keep live_tx false. This is the same OwnerCutoffHook,
+    not a second mechanism. Constructor still refuses live_tx=True.
+    """
+    if hook is None:
+        return False
+    if getattr(getattr(hook, 'cutoff', None), 'live_tx', False) is True:
+        return True
+    if not live_tx_allowed(
+        install_admitted=True,
+        live_tx_admitted=True,
+        install_marker=install_marker,
+        live_tx_marker=live_tx_marker,
+    ):
+        return False
+    try:
+        hook.enable_live_tx(
+            install_admitted=True,
+            live_tx_admitted=True,
+            install_marker=install_marker,
+            live_tx_marker=live_tx_marker,
+        )
+    except Exception:
+        return False
+    return getattr(getattr(hook, 'cutoff', None), 'live_tx', False) is True
+

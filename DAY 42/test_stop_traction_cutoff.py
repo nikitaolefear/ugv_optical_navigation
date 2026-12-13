@@ -16,7 +16,7 @@ from cutoff import DUTY_LIMIT, evaluate_cutoff, native_manual_conflict  # noqa: 
 from isolated_check import evaluate_isolated_check  # noqa: E402
 from live_install_plan import evaluate_install_plan  # noqa: E402
 from owner_cutoff import OwnerStopCutoff  # noqa: E402
-from owner_hook import OwnerCutoffHook, live_tx_allowed  # noqa: E402
+from owner_hook import OwnerCutoffHook, live_tx_allowed, maybe_enable_live_tx  # noqa: E402
 from wire import CUTOFF, WIRE_NAME, CutoffRefused, decode_cutoff, pack_cutoff  # noqa: E402
 
 LUA = HERE / 'stop_traction_cutoff' / 'ugv_stop_cutoff.lua'
@@ -200,6 +200,78 @@ class CutoffTests(unittest.TestCase):
         start = START_HOLD.read_text(encoding='utf-8')
         self.assertNotIn('live_tx', start)
         self.assertNotIn('stop-cutoff-live-tx', start)
+        self.assertIn('maybe_enable_live_tx', text)
+        self.assertIn('enable_stop_cutoff_tx(stop_cutoff)', text)
+        construct_at = text.index('stop_cutoff = OwnerCutoffHook(')
+        startup_enable_at = text.index('enable_stop_cutoff_tx(stop_cutoff)')
+        tick_enable_at = text.index('enable_stop_cutoff_tx(stop_cutoff)', startup_enable_at + 1)
+        self.assertLess(construct_at, startup_enable_at)
+        self.assertLess(tick_enable_at, hook_at)
+
+    def test_no_markers_keeps_live_tx_false_and_no_ugvstopc1(self):
+        hook = OwnerCutoffHook(live_tx=False)
+        packets = []
+        hook.cutoff.write = lambda fd, packet: packets.append(packet) or len(packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / 'install-admitted'
+            live = Path(tmp) / 'live-tx-admitted'
+            self.assertFalse(maybe_enable_live_tx(
+                hook, install_marker=install, live_tx_marker=live))
+            result = hook.tick(1)
+        self.assertFalse(result['live_tx'])
+        self.assertEqual(result['written'], 0)
+        self.assertEqual(packets, [])
+        self.assertTrue(result['cutoff'])
+
+    def test_markers_call_enable_live_tx_and_set_live_tx_true(self):
+        hook = OwnerCutoffHook(live_tx=False)
+        called = []
+        original = hook.enable_live_tx
+
+        def wrapped(**kwargs):
+            called.append(kwargs)
+            return original(**kwargs)
+
+        hook.enable_live_tx = wrapped
+        packets = []
+        hook.cutoff.write = lambda fd, packet: packets.append(packet) or len(packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / 'install-admitted'
+            live = Path(tmp) / 'live-tx-admitted'
+            install.write_text('admitted\n', encoding='utf-8')
+            live.write_text('admitted\n', encoding='utf-8')
+            self.assertTrue(maybe_enable_live_tx(
+                hook, install_marker=install, live_tx_marker=live))
+            result = hook.tick(1)
+        self.assertEqual(len(called), 1)
+        self.assertTrue(called[0]['install_admitted'])
+        self.assertTrue(called[0]['live_tx_admitted'])
+        self.assertTrue(result['live_tx'])
+        self.assertGreater(result['written'], 0)
+        decoded = decode_cutoff(packets[0])
+        self.assertEqual(decoded['name'], WIRE_NAME)
+        self.assertEqual(decoded['value'], CUTOFF)
+
+    def test_missing_or_stale_evidence_remains_cutoff_with_live_tx(self):
+        hook = OwnerCutoffHook(live_tx=False)
+        packets = []
+        hook.cutoff.write = lambda fd, packet: packets.append(packet) or len(packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / 'install-admitted'
+            live = Path(tmp) / 'live-tx-admitted'
+            install.write_text('admitted\n', encoding='utf-8')
+            live.write_text('admitted\n', encoding='utf-8')
+            self.assertTrue(maybe_enable_live_tx(
+                hook, install_marker=install, live_tx_marker=live))
+            result = hook.tick(1)
+        self.assertTrue(result['live_tx'])
+        self.assertTrue(result['cutoff'])
+        self.assertEqual(result['duty'], 0.0)
+        self.assertTrue(result['decision']['cutoff'])
+        self.assertIn('GPIO17_STALE', result['decision']['reasons'])
+        stale = evaluate_cutoff(safe_ctx(lease_fresh=False, gpio17_fresh=False, duty=0.02))
+        self.assertTrue(stale['cutoff'])
+        self.assertEqual(stale['duty'], 0.0)
 
     def test_install_plan_blocked_without_remaining_admissions(self):
         result = evaluate_install_plan({}, {'hold': True, 'disarmed': True, 'stop_latch': True})

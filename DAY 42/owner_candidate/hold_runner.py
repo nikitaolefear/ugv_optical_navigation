@@ -339,13 +339,17 @@ def main(*, interlock_io=None, native_interlock=None):
         atexit.register(production.close)
         gpio_observer = production.gpio_observed
         stop_cutoff = None
+        enable_stop_cutoff_tx = None
         try:
-            from production_stop.owner_hook import OwnerCutoffHook
+            from production_stop.owner_hook import OwnerCutoffHook, maybe_enable_live_tx
             stop_cutoff = OwnerCutoffHook(
                 encoder=encoder, production=production, reader=reader,
                 inhibit_file=args.inhibit_file, live_tx=False)
+            enable_stop_cutoff_tx = maybe_enable_live_tx
+            enable_stop_cutoff_tx(stop_cutoff)
         except Exception:
             stop_cutoff = None
+            enable_stop_cutoff_tx = None
 
         from pathlib import Path
         from production_stop.web_arm import WebArm, arm_sender
@@ -790,6 +794,8 @@ def main(*, interlock_io=None, native_interlock=None):
             if brake is not None:
                 brake.tick(fd)
             if stop_cutoff is not None:
+                if enable_stop_cutoff_tx is not None:
+                    enable_stop_cutoff_tx(stop_cutoff)
                 stop_cutoff.tick(fd)
             production.tick()
             if arm is not None:

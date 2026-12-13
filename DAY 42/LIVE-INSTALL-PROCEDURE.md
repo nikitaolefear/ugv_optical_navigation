@@ -55,14 +55,39 @@ SHA256 бази: `6c4c0ac8367472b863eb93cd59faf755b1d4a8e6b726b650e0cc3f10475672
 Це той самий один cutoff, не другий механізм.
 
 `OwnerCutoffHook` створюється з `live_tx=False`.
+Конструктор і далі відмовляє `live_tx=True`.
 Репозиторний default: `live_tx=false`.
-Увімкнути TX можна лише пізніше через `enable_live_tx()`, і лише якщо одночасно є:
+Це той самий `OwnerCutoffHook`, не другий TX механізм.
 
-- окремий допуск install
-- окремий допуск live TX
-- маркери `/run/ugv-day42-stop-cutoff/install-admitted` і `/run/ugv-day42-stop-cutoff/live-tx-admitted`
+Точний Owner call site у `DAY 42/owner_candidate/hold_runner.py`:
+
+1. Після створення `OwnerCutoffHook(..., live_tx=False)` Owner startup викликає `maybe_enable_live_tx(stop_cutoff)`.
+2. У `hold_runner.owner_tick`, перед `stop_cutoff.tick(fd)`, Owner знову викликає `maybe_enable_live_tx(stop_cutoff)`.
+3. `maybe_enable_live_tx()` викликає `OwnerCutoffHook.enable_live_tx(install_admitted=True, live_tx_admitted=True)` лише якщо одночасно існують обидва файли-маркери:
+   - `/run/ugv-day42-stop-cutoff/install-admitted`
+   - `/run/ugv-day42-stop-cutoff/live-tx-admitted`
+4. Якщо хоча б одного маркера немає, `enable_live_tx()` не викликається, `live_tx` лишається false, `UGVSTOPC1` у serial не пишеться.
+5. `start_hold_only.py` як і раніше не вмикає `live_tx`.
+
+Правило маркерів:
+- обидва шляхи мають бути звичайними файлами
+- маркери створює лише пізніший допущений live-TX run після окремого допуску install і окремого допуску live TX
+- `/run` не переживає reboot; новий boot вимагає нового допуску
+- без маркерів Owner лишається `live_tx=false`
+
+Після маркерів і Owner restart cutoff TX — це `UGVSTOPC1` `NAMED_VALUE_INT`, sys 255, comp 190, msgid 252, value 1.
+Це не ExternalNav TX. ExternalNav TX має лишатись OFF, sent 0.
+
+Підтвердження `UGVSTOPC1` після пізнішого допущеного enable:
+- Owner єдиний serial owner
+- HOLD/DISARMED, STOP latch, inhibit, APPLY 999/999
+- ExternalNav TX OFF
+- на serial видно свіжий `UGVSTOPC1` від Owner 255/190
+- `live_tx=true` лише для STOP cutoff
+- немає автоматичного ARM/RELEASE/RESET/руху
 
 Без цих допусків TX не пише в serial. Cutoff лишається fail-closed: Lua без свіжого `UGVSTOPC1` все одно HOLD+DISARM.
+Відсутня або застаріла evidence лишається CUTOFF навіть після `live_tx=true`.
 
 Duty limit лишається ±0.02. Steering 0. Лише вперед/назад. Auto-resume немає.
 
@@ -97,7 +122,7 @@ Owner restart: зупинити `ugv-hmi.service`, очистити `/run/ugv-pi
 5. Скопіювати Owner candidate з `live_tx=false`. Restart Owner. TX ще вимкнений.
 6. Замінити лише `ugv_brake.lua` наявним `web-direct-lua-install.py`. Lua restart. PWM 999/999.
 7. Перевірити HOLD/DISARMED, STOP, inhibit, APPLY, TX OFF, traction PWM 1500, Lua присутня як єдиний autoload.
-8. Окремий допуск live TX. Лише тоді `enable_live_tx()`. Restart Owner. Підтвердити `UGVSTOPC1` і що HOLD/DISARMED/APPLY збережені.
+8. Окремий допуск live TX. Спочатку поставити оновлений Owner candidate з call site `maybe_enable_live_tx()`. Створити обидва маркери `/run/ugv-day42-stop-cutoff/install-admitted` і `/run/ugv-day42-stop-cutoff/live-tx-admitted`. Restart Owner. Owner startup/tick викликає `enable_live_tx()`. Підтвердити `UGVSTOPC1`, HOLD/DISARMED, STOP latch, inhibit, APPLY 999/999 і ExternalNav TX OFF. Lua для цього кроку не змінювати, якщо єдиний `ugv_brake.lua` уже містить cutoff. PWM гальм під час Owner restart має лишатись 999/999 APPLY.
 
 Не ставити `ugv_stop_cutoff.lua` поруч.
 Не змінювати Pixhawk params без окремого PARAM_SET допуску.
@@ -111,6 +136,8 @@ Owner restart: зупинити `ugv-hmi.service`, очистити `/run/ugv-pi
 - Lua restart admitted
 - Owner restart admitted
 - live TX admitted, окремо від install
+- оновлений Owner candidate з call site `maybe_enable_live_tx()` допущений до копіювання
+- маркери `/run/ugv-day42-stop-cutoff/install-admitted` і `/run/ugv-day42-stop-cutoff/live-tx-admitted`
 - PARAM_SET APPLY-only admitted, лише якщо параметри ще не APPLY-only
 - фізичні підтвердження: C/D, фіксація, гальма, фізичний STOP, оператор
 - свіжий HOLD/DISARMED і STOP latch
@@ -119,5 +146,6 @@ Owner restart: зупинити `ugv-hmi.service`, очистити `/run/ugv-pi
 Поки цих допусків немає, live install лишається закритим.
 
 Офлайн імпорт Owner candidate виправлено: `cutoff.py` більше не вимагає `linear_controller`.
-Live install після цього виправлення не виконувався.
-Підтвердження, що фізичний STOP досяжний, ще чекає оператора. Фізичний STOP не натискати.
+Live install після цього виправлення виконано з `live_tx=false`.
+Офлайн підготовлено Owner call site `maybe_enable_live_tx()`. Живий Owner цим документом не оновлюється.
+Live TX на ровері зараз не вмикається. Фізичний STOP не натискати.

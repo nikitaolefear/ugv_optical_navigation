@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `72866c47cbd4b35fc34ec1af3cc8b46d1b686a76`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений з `live_tx=false`. Live TX не вмикався.
@@ -427,6 +427,38 @@ Read-only звірка підготовленого шляху live TX, без �
 Немає автоматичного відновлення команд тяги.
 `live_tx` лишився false. `UGVSTOPC1` live TX не підтверджений, бо TX не вмикався.
 
+## Офлайн підготовка Owner call site live TX
+
+Live TX на ровері не вмикався. Живі Lua/Owner файли і служби не змінювались.
+Owner не перезапускався. PARAM_SET, ARM, RELEASE, STOP RESET, рух і фізичний STOP не виконувались.
+
+Підготовлено той самий Owner механізм, без другого TX шляху:
+
+- `DAY 42/owner_candidate/hold_runner.py` SHA256 `0dca7ef7288fb424dabe72161e7ac4ea6dc1d6da0f1a6d4a16a4977adc7215c1`
+- `DAY 42/owner_candidate/production_stop/owner_hook.py` SHA256 `64bde2b02a058b814806efca1b78a4d312c543be4a0f912a6822f38c322d0d1f`
+- call site: після `OwnerCutoffHook(..., live_tx=False)` startup викликає `maybe_enable_live_tx(stop_cutoff)`
+- у `owner_tick`, перед `stop_cutoff.tick(fd)`, знову викликається `maybe_enable_live_tx(stop_cutoff)`
+- `maybe_enable_live_tx()` викликає `enable_live_tx()` лише якщо існують обидва маркери:
+  - `/run/ugv-day42-stop-cutoff/install-admitted`
+  - `/run/ugv-day42-stop-cutoff/live-tx-admitted`
+- без маркерів `live_tx` лишається false і `UGVSTOPC1` не пишеться
+- конструктор і далі відмовляє `live_tx=True`
+- `start_hold_only.py` не вмикає `live_tx`
+- ExternalNav TX лишається окремим і має бути OFF
+- cutoff TX після пізнішого enable — `UGVSTOPC1`
+
+`DAY 42/LIVE-INSTALL-PROCEDURE.md` тепер містить цей call site, правило маркерів, Owner restart і підтвердження `UGVSTOPC1` зі збереженням HOLD/DISARMED/APPLY.
+
+Тести: `DAY 42/test_stop_traction_cutoff.py` 21/21 PASS.
+Без маркерів `live_tx=false` і немає `UGVSTOPC1`.
+З маркерами викликається `enable_live_tx()` і `live_tx=true`.
+Відсутня або застаріла evidence лишається CUTOFF.
+
+Опційний read-only зріз Pi UTC 16:40:05, той самий boot, Owner PID 16245:
+HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`.
+Живий `hold_runner.py` лишився `ee895e8e…`. Живий `owner_hook.py` лишився `bdcec9f4…`.
+Маркери live TX відсутні. Exclusive window не відкривався.
+
 ## Реалізовані зміни
 
 Офлайн-пакет і допущений live install з `live_tx=false`:
@@ -438,10 +470,10 @@ Read-only звірка підготовленого шляху live TX, без �
 - `DAY 42/stop_traction_cutoff/ugv_brake.lua` — єдиний autoload кандидат: гальма APPLY + HOLD/DISARM
 - `DAY 42/stop_traction_cutoff/ugv_stop_cutoff.lua` — довідковий контракт, не другий autoload
 - `DAY 42/stop_traction_cutoff/live_install_plan.py` — офлайн planner, live install NOT_RUN
-- `DAY 42/owner_candidate/` — кандидат `hold_runner.py`, незмінений launcher, production_stop modules
-- `DAY 42/LIVE-INSTALL-PROCEDURE.md` — підготовлена процедура
+- `DAY 42/owner_candidate/` — кандидат `hold_runner.py` з call site `maybe_enable_live_tx()`, незмінений launcher, production_stop modules
+- `DAY 42/LIVE-INSTALL-PROCEDURE.md` — підготовлена процедура, включно з live-TX call site і маркерами
 - `DAY 42/stop_traction_cutoff/isolated_check.py` — підготовка ізольованої перевірки
-- `DAY 42/test_stop_traction_cutoff.py` — 18/18 PASS, включно з імпортом hook без `linear_controller`
+- `DAY 42/test_stop_traction_cutoff.py` — 21/21 PASS, включно з імпортом hook без `linear_controller` і правилом маркерів live TX
 
 Після допуску Owner і Lua встановлені з `live_tx=false`. `--first-motion-traction` не вмикався.
 
@@ -466,7 +498,7 @@ Read-only звірка підготовленого шляху live TX, без �
 
 ## Залишкові блокери
 
-- Live TX допущений, але не вмикався: у встановленому Owner немає call site `enable_live_tx()`. Lua без свіжого `UGVSTOPC1` лишається fail-closed HOLD+DISARM.
+- Live TX на ровері не вмикався. Офлайн call site підготовлений, але живий Owner ще без `maybe_enable_live_tx()`. Lua без свіжого `UGVSTOPC1` лишається fail-closed HOLD+DISARM.
 - Production cutoff не прийнятий як дозволений рух.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
@@ -477,9 +509,9 @@ Read-only звірка підготовленого шляху live TX, без �
 
 ## Наступний практичний крок
 
-Live TX не вмикати другим шляхом.
-Наступний крок — офлайн дописати в підготовлену процедуру точний Owner call site: після маркерів `hold_runner` викликає `enable_live_tx()`, потім Owner restart, потім підтвердження `UGVSTOPC1`.
-Після цього потрібен новий допуск виконання цього call site. Без нього TX лишається вимкненим.
+Live TX на ровері зараз не вмикати.
+Наступний крок — новий допуск оператора: поставити оновлений Owner candidate з `maybe_enable_live_tx()`, створити маркери install/live-TX, Owner restart, підтвердити `UGVSTOPC1` і зберегти HOLD/DISARMED/APPLY.
+Без цього допуску TX лишається вимкненим.
 Перший ручний прогін не готувати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
