@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `7ffcba7d31d6f8759a6400c2673a29d93a3467ab`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff не прийнятий і live не встановлений.
@@ -144,6 +144,63 @@ Owner відновлено: PID 967 → 4731. NRestarts 0. Після restore Ow
 Немає автоматичного відновлення команд тяги після power restore:
 FC лишився DISARMED, traction PWM 1500/1500/1500, гальма APPLY, рух заборонений.
 
+## Live install після допуску оператора
+
+Оператор допустив live install готового програмного компонента: Lua HOLD+DISARM і Owner TX.
+Агент живлення не відновлював і не знімав.
+
+Свіжий зріз перед рішенням про install, Pi UTC 16:21:37, uptime 278.52 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| Owner | PID 4731, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Movement | `movement_allowed=false` |
+| Канали | CH1=1500, CH2=1500, CH3=1495, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| `sudo -n true` | PASS |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+HOLD/DISARMED і STOP latch були активні, тому перевірка процедури install могла продовжитись.
+
+### Результат install: BLOCKED
+
+Live install не виконаний. Новий live-шлях не вигадувався.
+Файли Owner, Lua на Pixhawk і `ugv-hmi.service` не змінювались.
+Owner PID лишився 4731.
+
+Точні відсутні частини наявної процедури:
+
+1. У `DAY 42/` немає процедури live install cutoff. Немає install-скрипта для `ugv_stop_cutoff.lua` і немає Owner update path для `UGVSTOPC1`.
+2. Наявний Pixhawk Lua install path — `DAY 30/web-direct-lua-install.py`. Він замінює лише `/APM/scripts/ugv_brake.lua`. Окремого запису другого autoload-файлу `ugv_stop_cutoff.lua` цей шлях не робить.
+3. Прийнятий Lua inventory вимагає в `/APM/scripts` рівно один autoload `.lua`: `ugv_brake.lua`. Зайвий autoload `.lua` = FAIL. Додати `ugv_stop_cutoff.lua` поруч означало б новий механізм, не наявну процедуру.
+4. Наявний Owner/Lua install script `DAY 30/install-web-release-15s.sh` викликає `force_apply_only` і робить PARAM_SET `UGVB_APPLY_ONLY` / `UGVB_SERVICE`. Цей допуск PARAM_SET забороняє.
+5. Живий Owner: `ugv-hmi.service` → `/usr/local/libexec/ugv/start_hold_only.py`, WorkingDirectory `/var/lib/ugv-day30-4e59f5a/payload/owner`. У цьому payload немає `UGVSTOPC1`, `OwnerStopCutoff`, `owner_cutoff` і `ugv_stop_cutoff`.
+6. `DAY 42/stop_traction_cutoff/owner_cutoff.py` лишається офлайн-класом з `live_tx=false`. У встановленому Owner немає гачка, який увімкнув би цей TX без нової інтеграції в `hold_runner.py` / `start_hold_only.py`.
+
+Тому Lua HOLD+DISARM на Pixhawk не встановлювалась.
+Owner TX `UGVSTOPC1` не вмикався.
+Exclusive window `SERVO_OUTPUT_RAW` у цьому вікні не відкривався: install не відбувся, попередній PWM 1500/1500/1500 і гальма 999/999 лишаються останнім допущеним readback цього boot.
+
+Після BLOCKED зріз Pi UTC 16:22:56, той самий boot:
+
+- Owner PID 4731, єдиний serial owner
+- HOLD / DISARMED
+- програмний STOP latched, `reset_available=false`
+- inhibit YES
+- brake PWM 999/999 APPLY, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`
+- SA/SB/SC/SD вгору, стіки близько нейтралі
+- `UGVB_HOLD_RX APPLY_ONLY`
+
+Немає автоматичного відновлення команд тяги.
+Lua cutoff на Pixhawk відсутня. Owner `UGVSTOPC1` live TX вимкнений.
+
 ## Реалізовані зміни
 
 Офлайн-пакет, live install не виконувався:
@@ -168,38 +225,38 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 | Програмний STOP latch / inhibit / APPLY | підтверджено на новому boot |
 | Автоматичне відновлення ARM/RELEASE/RESET/руху | не спостерігалось |
 | Traction PWM на новому boot | 1500/1500/1500, DISARMED нейтраль; гальма 999/999 |
-| Owner після exclusive window | відновлено, PID 4731, єдиний serial owner |
+| Owner | PID 4731, єдиний serial owner |
+| Live install cutoff | BLOCKED; файли і служби не змінювались |
 | Lua cutoff на Pixhawk | не встановлено |
 | Owner `UGVSTOPC1` live TX | вимкнено |
 | Прийняття production cutoff | не прийнято |
 
 ## Залишкові блокери
 
-- Live install cutoff Lua / Owner TX: не допущений, не виконаний.
+- Немає наявної DAY42 процедури live install Lua cutoff і Owner TX.
+- Наявний Lua install path пише лише `ugv_brake.lua`; зайвий autoload `.lua` не допущений inventory.
+- Живий Owner не має інтеграції `OwnerStopCutoff` / `UGVSTOPC1`.
+- Наявний Lua/Owner install script вимагає PARAM_SET APPLY-only, а цей допуск PARAM_SET забороняє.
 - Production traction live install: не виконаний.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
 - PWM не є виміром duty VESC.
 - `MODE1` / `MODE6` / `MOT_THR_MAX` на новому boot без PARAM_VALUE readback.
 - LIVE MOTION лишається BLOCKED.
+- Перший ручний прогін не допущений.
 
 ## Наступний практичний крок
 
-Live install у цьому прогоні не виконувався.
-Traction PWM на новому boot уже підтверджено. Наступний крок — окремий допуск оператора на live install.
+Не імпровізувати live install.
+Спочатку потрібна окрема підготовлена і допущена процедура, яка використовує наявний шлях, а не другий механізм відсікання:
 
-Готовий програмний компонент:
+1. Визначити, як cutoff Lua потрапляє на Pixhawk через наявний єдиний autoload `ugv_brake.lua`, без зайвого `/APM/scripts/*.lua`.
+2. Визначити Owner update path: куди в живому payload підключається `OwnerStopCutoff` і як вмикається `live_tx` без ARM/RELEASE/руху.
+3. Окремо допустити або заборонити PARAM_SET APPLY-only gate наявного install script.
+4. Окремо допустити Lua restart після зміни файлу, з PWM 999/999 і фізичним підтвердженням гальм.
 
-1. `DAY 42/stop_traction_cutoff/ugv_stop_cutoff.lua` — Pixhawk Lua: HOLD + DISARM, без ARM/RELEASE.
-2. `DAY 42/stop_traction_cutoff/owner_cutoff.py` — Owner tick, зараз `live_tx=false`.
-3. `DAY 42/stop_traction_cutoff/wire.py` — пакет `UGVSTOPC1`.
-4. `DAY 42/stop_traction_cutoff/cutoff.py` — fail-closed рішення для обох VESC.
-
-Перед live install ще потрібні:
-
-- окремий допуск оператора на live install Lua і Owner TX
-- свіже фізичне підтвердження на новому boot: ровер зафіксований, гальма затиснуті, C/D ізольовані, фізичний STOP досяжний, оператор присутній
-- `sudo -v` в SSH оператора, якщо install потребує root
+До появи такої процедури live install лишається BLOCKED.
+Перший ручний прогін не готувати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
 
