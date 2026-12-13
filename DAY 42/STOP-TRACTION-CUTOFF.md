@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `f0cabefb1c074356080c05887449c3e3938bdb57`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff не прийнятий і live не встановлений.
@@ -60,7 +60,7 @@ Boot до знеструмлення: `bfaeb733-d222-49eb-8db1-85b0321cc8cd`.
 Це новий boot. Старі допуски не переносились, крім поточної інструкції короткого захищеного startup.
 
 Коротке вікно probe: SSH з’явився о 16:17:03 UTC після трьох timeout.
-Зріз Owner: Pi UTC 16:07:34, uptime 22.88 s. Команд керування не було.
+Перший зріз Owner: Pi UTC 16:07:34, uptime 22.88 s. Команд керування не було.
 
 | Перевірка | Результат |
 | --- | --- |
@@ -79,7 +79,7 @@ Boot до знеструмлення: `bfaeb733-d222-49eb-8db1-85b0321cc8cd`.
 | ELRS | present/enabled/health=true, `rc_state=FRESH` |
 | Канали | CH1=1500, CH2=1500, CH3=1496, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
 | Interlock | `physical_drive_interlocked=false`, `native_elrs_interlock=UNVERIFIED` |
-| `sudo -n true` | FAIL, password required |
+| `sudo -n true` на першому startup | FAIL, password required |
 
 SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
 
@@ -89,11 +89,60 @@ SA/SB/SC/SD вгору. Лівий стік і правий стік близь�
 Немає дозволу руху: `movement_allowed=false`.
 ExternalNav TX лишився OFF.
 
-Owner diagnostics показали гальма 999/999 і не показали traction PWM.
-Exclusive window `SERVO_OUTPUT_RAW` не відкривався: `sudo -n` вимагає пароль.
-Оператор має виконати `sudo -v`, якщо потрібне підтвердження servo1/3/4 після нового boot.
-Без цього зрізу traction PWM після power restore лишається неперевіреним на новому boot.
-Попередній DISARMED PWM 1500 належить старому boot і на новий boot не переноситься як live readback.
+На першому startup exclusive window `SERVO_OUTPUT_RAW` не відкривався: `sudo -n` вимагав пароль.
+
+## Traction PWM на новому boot після `sudo -v`
+
+Оператор підтвердив, що на boot `4e0a2473-5b51-4fec-9323-c2606cefbb1b` виконав `sudo -v` у своєму SSH.
+Повторна перевірка агента: `sudo -n true` PASS. Обходу пароля не було.
+
+Свіжий зріз перед exclusive window, Pi UTC 16:19:20, uptime 141.20 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| Owner | PID 967, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Канали | CH1=1500, CH2=1500, CH3=1496, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| `sudo -n true` | PASS |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+
+Коротке exclusive window 16:19:30–16:19:35 UTC: Owner stop, `SERVO_OUTPUT_RAW` і HEARTBEAT, Owner restore одразу.
+PARAM_SET, ARM, RELEASE, STOP RESET, рух і live install не виконувались.
+
+`SERVO_OUTPUT_RAW` source 1/1:
+
+| Канал | Значення |
+| --- | --- |
+| servo1 | 1500 |
+| servo3 | 1500 |
+| servo4 | 1500 |
+| servo5 | 999 |
+| servo6 | 999 |
+| HEARTBEAT | DISARMED, HOLD, `base_mode=1` |
+
+Traction PWM на новому boot — нейтральна DISARMED-команда 1500/1500/1500.
+Гальма 999/999 APPLY.
+Це PWM команди, не вимір duty VESC.
+
+Owner відновлено: PID 967 → 4731. NRestarts 0. Після restore Owner знову єдиний serial owner `/dev/ttyACM1`.
+Післявіконний зріз Pi UTC 16:19:39, той самий boot:
+
+- HOLD / DISARMED
+- програмний STOP latched, `reset_available=false`
+- inhibit YES
+- brake PWM 999/999 APPLY, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`
+- SA/SB/SC/SD вгору, стіки близько нейтралі
+
+Немає автоматичного відновлення команд тяги після power restore:
+FC лишився DISARMED, traction PWM 1500/1500/1500, гальма APPLY, рух заборонений.
 
 ## Реалізовані зміни
 
@@ -118,7 +167,8 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 | HOLD / DISARMED | підтверджено на новому boot |
 | Програмний STOP latch / inhibit / APPLY | підтверджено на новому boot |
 | Автоматичне відновлення ARM/RELEASE/RESET/руху | не спостерігалось |
-| Traction PWM на новому boot | не зчитано: потрібен `sudo -v` для exclusive window |
+| Traction PWM на новому boot | 1500/1500/1500, DISARMED нейтраль; гальма 999/999 |
+| Owner після exclusive window | відновлено, PID 4731, єдиний serial owner |
 | Lua cutoff на Pixhawk | не встановлено |
 | Owner `UGVSTOPC1` live TX | вимкнено |
 | Прийняття production cutoff | не прийнято |
@@ -127,7 +177,6 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 
 - Live install cutoff Lua / Owner TX: не допущений, не виконаний.
 - Production traction live install: не виконаний.
-- Traction PWM `SERVO_OUTPUT_RAW` на новому boot не зчитано: `sudo -n` вимагає пароль.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
 - PWM не є виміром duty VESC.
@@ -137,6 +186,7 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 ## Наступний практичний крок
 
 Live install у цьому прогоні не виконувався.
+Traction PWM на новому boot уже підтверджено. Наступний крок — окремий допуск оператора на live install.
 
 Готовий програмний компонент:
 
@@ -149,8 +199,7 @@ Live install у цьому прогоні не виконувався.
 
 - окремий допуск оператора на live install Lua і Owner TX
 - свіже фізичне підтвердження на новому boot: ровер зафіксований, гальма затиснуті, C/D ізольовані, фізичний STOP досяжний, оператор присутній
-- `sudo -v` в SSH оператора, якщо install або PWM read потребують root
-- короткий exclusive `SERVO_OUTPUT_RAW` після `sudo -v`, щоб підтвердити traction PWM на новому boot
+- `sudo -v` в SSH оператора, якщо install потребує root
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
 
