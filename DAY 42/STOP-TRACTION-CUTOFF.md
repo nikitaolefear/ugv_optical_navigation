@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `6ac5b4755d96c7ac7b83bc7a3fd80a5824dc38d6`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
@@ -555,19 +555,28 @@ Baseline exclusive PWM: servo1/3/4=1500/1500/1500, servo5/6=999/999, HOLD/DISARM
 - одна повторна перевірка, CH3=2011
 - продовження 90 s і повтор 40 s, CH3 лишався 2011
 - нове вікно 120 s з 16:51:23: CH3 лишався 2011 до 16:52:47
-- о 16:52:49 CH3 пішов з 2011 на 1496; reverse CH3<=1300 не спостерігався
-- reverse PWM не знімався, бо лівий стік назад не спостерігався
-- потрібна дія оператора: лівий стік назад
+- о 16:52:49 CH3 пішов з 2011 на 1496; reverse тоді не спостерігався
+- вікно 120 s з нейтралі 16:54:39–16:56:39: CH3 лишався 1496
+- о 16:57:08 лівий стік уже був назад: CH3=988
+- до exclusive PWM 16:57:13: CH3=988
+- exclusive PWM на reverse, Pi UTC 16:57:18: servo1/3/4=1500/1500/1500, servo5/6=999/999, HOLD/DISARMED
+- Owner після restore PID 37234
+- після PWM 16:57:23: CH3=988
+- HOLD/DISARMED, STOP latch, APPLY, `movement_allowed=false` під час reverse лишились
 
 Нейтраль і відсутність автоматичного відновлення:
-- лівий стік повернувся в нейтраль: CH3=1496 з 16:52:49
+- лівий стік повернувся в нейтраль після уперед: CH3=1496 з 16:52:49
 - exclusive PWM на спостереженій нейтралі, Pi UTC 16:53:53: servo1/3/4=1500/1500/1500, servo5/6=999/999, HOLD/DISARMED
-- Owner після restore PID 33477
+- Owner після того restore PID 33477
 - після restore, Pi UTC 16:53:59: HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`, CH3=1496
 - SA/SB/SC/SD вгору
 - `UGVSTOPC1` лишився присутнім, 119 кадрів за 3 s
-- автоматичного ARM/RELEASE/RESET/руху після повернення лівого стіка в нейтраль не було
-- перевірка нейтралі не замінює відсутній reverse PWM
+- автоматичного ARM/RELEASE/RESET/руху після повернення лівого стіка в нейтраль після уперед не було
+- нейтраль після reverse не спостерігалась: вікно 90 s з 16:57:23, CH3 лишався 988
+- потрібна дія оператора: лівий стік у нейтраль після reverse
+
+Зріз після reverse PWM і очікування нейтралі, Pi UTC 16:59:00, той самий boot, Owner PID 37234:
+HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`, CH3=988, SA/SB/SC/SD вгору, `UGVSTOPC1` 120 кадрів за 3 s.
 
 Зріз після reverse recheck, Pi UTC 16:47:57, той самий boot, Owner PID 24727:
 HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`, CH3=2011, `UGVSTOPC1` 117 кадрів за 3 s.
@@ -603,7 +612,7 @@ PWM лишається командою DISARMED нейтралі, не вимі
 | Програмний STOP latch / inhibit / APPLY | підтверджено на новому boot |
 | Автоматичне відновлення ARM/RELEASE/RESET/руху | не спостерігалось |
 | Traction PWM на новому boot | 1500/1500/1500, DISARMED нейтраль; гальма 999/999 |
-| Owner | PID 33477 після neutral exclusive restore, єдиний serial owner |
+| Owner | PID 37234 після reverse exclusive restore, єдиний serial owner |
 | Live install cutoff | виконано, потім допущений live TX |
 | Lua cutoff на Pixhawk | встановлено в єдиному `ugv_brake.lua`, Lua не змінювалась під час live TX |
 | Owner hook | оновлений candidate з `maybe_enable_live_tx()` |
@@ -614,7 +623,7 @@ PWM лишається командою DISARMED нейтралі, не вимі
 
 ## Залишкові блокери
 
-- Ізольована перевірка cutoff після live TX не завершена: лівий стік назад не спостерігався, reverse PWM не знятий. Нейтраль після уперед записана.
+- Ізольована перевірка cutoff після live TX не завершена: reverse записаний, нейтраль після reverse не спостерігалась.
 - Production cutoff не прийнятий як дозволений рух. Live TX зараз лише STOP cutoff `UGVSTOPC1`.
 - `/run` маркери не переживають reboot; новий boot вимагає нового допуску.
 - `native_elrs_interlock=UNVERIFIED`.
@@ -627,8 +636,8 @@ PWM лишається командою DISARMED нейтралі, не вимі
 ## Наступний практичний крок
 
 Live TX STOP cutoff увімкнено. LIVE MOTION лишається BLOCKED.
-Ізольована перевірка після live TX часткова: лівий стік уперед і повернення в нейтраль записані, лівий стік назад ні.
-Наступний крок — лівий стік назад, exclusive PWM на reverse і підтвердження, що HOLD/DISARMED, STOP latch, APPLY і `UGVSTOPC1` лишаються.
+Ізольована перевірка після live TX часткова: уперед, нейтраль після уперед і reverse записані.
+Наступний крок — лівий стік у нейтраль після reverse і підтвердження відсутності автоматичного відновлення.
 Перший ручний прогін не готувати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
