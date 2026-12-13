@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `668a5aa7c7db6732921ffcab811dcb0dfba12046`.
+Поточний GitHub SHA: `bd264947f4d1fd5a9656ae92571d48a4288bfce2`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
