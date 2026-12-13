@@ -840,6 +840,9 @@ def main(*, interlock_io=None, native_interlock=None):
         if args.first_motion_traction:
             import sys
             root = os.environ.get('UGV_FIRST_MOTION_ROOT', '/var/lib/ugv-day42-first-motion')
+            lock = os.path.join(root, 'TRACTION.lock')
+            if os.path.isfile(lock):
+                raise SystemExit('TRACTION_LOCKED_EXISTING_HARDWARE')
             if root not in sys.path:
                 sys.path.insert(0, root)
             from owner_wiring import attach_owner_traction
