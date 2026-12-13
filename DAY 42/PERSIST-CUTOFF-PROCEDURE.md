@@ -1,9 +1,10 @@
 # DAY42 — процедура persistent STOP cutoff
 
-Live persist на поточному boot виконано за окремим допуском.
-Reboot persistence check допущено. Оператор reboot ще не виконав.
-Коротке SSH вікно: boot лишився `4e0a2473-5b51-4fec-9323-c2606cefbb1b`.
-Статус: `WAITING_FOR_OPERATOR_REBOOT`. Агент reboot не робить.
+Live persist на попередньому boot виконано за окремим допуском.
+Оператор виконав reboot. Новий boot `b1efeac9-4748-4679-8426-54d46ab4f252`.
+Persist записи збереглись. `/run` маркери відсутні і не є persist proof.
+`UGVSTOPC1` після reboot не підтверджено: `sudo -n` вимагає пароль. Live TX не вмикався.
+Агент reboot не робив.
 
 LIVE MOTION: BLOCKED.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET заборонені.
@@ -42,7 +43,7 @@ ARM, RELEASE, STOP RESET, рух, PARAM_SET заборонені.
 6. `/run` маркери можна лишити лише як поточний boot-допуск. Після reboot вони зникнуть і не є persist proof.
 7. Owner restart HOLD-only. PWM гальм має лишатись 999/999 APPLY.
 8. Підтвердити: один serial owner, HOLD/DISARMED, STOP latch, inhibit, APPLY, `UGVSTOPC1`, `live_tx=true` лише для cutoff, `movement_allowed=false`, немає ARM/RELEASE/RESET/руху.
-9. Reboot persistence check — лише після окремого допуску reboot. Reboot виконує оператор. Після reboot cutoff має лишитись встановленим, тяга заблокованою, рух закритим до пізнішого допуску. Поки SSH не зникло і новий boot не з’явився, статус лишається `WAITING_FOR_OPERATOR_REBOOT`.
+9. Reboot persistence check — лише після окремого допуску reboot. Reboot виконує оператор. Після reboot cutoff має лишитись встановленим, тяга заблокованою, рух закритим до пізнішого допуску. Якщо `sudo -n` для serial observe `UGVSTOPC1` вимагає пароль, оператор виконує `sudo -v`. Live TX не вмикати без нового допуску.
 
 Не ставити другий autoload Lua.
 Не вмикати `--first-motion-traction`.

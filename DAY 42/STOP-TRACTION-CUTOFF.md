@@ -4,13 +4,15 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `37a0ec44450c947d2511a75798064ba4f9158eda`.
+Поточний GitHub SHA: `309ea233030c20a47546ec3c454e56515181b849`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
 Офлайн реалізовано persist cutoff і інтеграцію production traction без увімкнення руху.
-Допущений live persist STOP cutoff розгорнуто на поточному boot. Reboot не виконувався.
-Допущений reboot persistence check зупинено: SSH не зникло, новий boot не з’явився. Статус `WAITING_FOR_OPERATOR_REBOOT`.
+Допущений live persist STOP cutoff розгорнуто на попередньому boot.
+Оператор виконав reboot. Read-only reboot persistence check виконано на новому boot `b1efeac9-4748-4679-8426-54d46ab4f252`.
+Persist записи збереглись. `/run` маркери відсутні і не є persist proof.
+`UGVSTOPC1` після reboot не підтверджено: `sudo -n` вимагає пароль. Live TX не вмикався.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET і safety bypass не виконувались.
 Фізичний STOP повторно не натискався.
 USB/HOLD аудити і TX map повторно не виконувались.
@@ -703,7 +705,7 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 - persist install підтверджено, motion не допущений
 
 Процедури:
-- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано на поточному boot; reboot check WAITING_FOR_OPERATOR_REBOOT
+- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано; reboot check: persist збережено, `UGVSTOPC1` чекає `sudo -v`
 - `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output, NOT RUN
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
@@ -732,10 +734,67 @@ Live TX не вмикався.
 HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`, Owner PID 54241, `UGVSTOPC1` 87 кадрів за 3 s.
 Цей зріз не є reboot persistence proof.
 
+## Допущений reboot persistence check: persist збережено, UGVSTOPC1 не підтверджено
+
+Оператор підтвердив, що reboot виконано. Агент reboot, power-cycle і відновлення живлення не робив.
+Фізичний STOP не натискався.
+Не виконувалось: ARM, RELEASE, STOP RESET, рух, PARAM_SET, `--first-motion-traction`, Lua swap, live TX enable, зміна файлів Owner.
+
+Перший SSH після підтвердження оператора: новий boot уже був видимий.
+Попередній boot `4e0a2473-5b51-4fec-9323-c2606cefbb1b` не використовувався як persistence proof.
+
+Read-only зріз, Pi UTC 17:22:26, uptime 18.48 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| SSH | PASS, `ugvs2@192.168.110.60` |
+| Pi boot | `b1efeac9-4748-4679-8426-54d46ab4f252` |
+| Попередній boot | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| Owner | PID 967, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| Gateway | PID 969 |
+| Auth | PID 1602 |
+| FC | HOLD / DISARMED, firmware 4.7.2 |
+| Програмний STOP | latched, `reset_available=false`, GPIO17 FRONT=`RELEASED` |
+| Inhibit | YES |
+| Movement | `movement_allowed=false` |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| ELRS | present/enabled/health=true, `rc_state=FRESH` |
+| Канали | CH1=1500, CH2=1500, CH3=1491, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| `--first-motion-traction` | не в командному рядку Owner |
+| `sudo -n true` | FAIL, password required |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+
+Persist після reboot:
+- `/var/lib/ugv-day42-stop-cutoff/install-record` присутній, root, тіло валідне
+- `/var/lib/ugv-day42-stop-cutoff/readiness` присутній, root, тіло валідне
+- `install-record`: `STOP_CUTOFF_INSTALLED`, `wire=UGVSTOPC1`, `motion=BLOCKED`, `traction=BLOCKED`, `auto_resume=0`
+- `readiness`: `CUTOFF_INSTALLED_READY`, `motion=BLOCKED`, `traction=BLOCKED`, `live_motion=BLOCKED`
+- `/run/ugv-day42-stop-cutoff/` відсутній. Це очікувано і не є відмовою persist.
+
+Живі Owner файли без зміни hash:
+- `hold_runner.py` `e0f7ac9d415258402b7fe2f22fecb11f329db858d7b95badb98e80b59073ed1d`
+- `owner_hook.py` `5e9e7808f7e6d5aace57c5023442faadeafe2004d0357522f00acbe2a08802a4`
+- `cutoff.py` `4e41e701fe0c413f9c79a11003b853189d24ab9d385421c20655b617f750a636`
+- `persist.py` `f250f9942953b2817d16b38e57689c51895ae99aed0de920263a09d6d38e5df0`
+- `start_hold_only.py` `6c4c0ac8367472b863eb93cd59faf755b1d4a8e6b726b650e0cc3f10475672c7`
+- Lua не змінювалась. Hash `candidate.lua` на цьому зрізі не читався: потрібен `sudo -n`.
+
+`UGVSTOPC1` після reboot не спостерігався.
+Причина: serial observe потребує `sudo -n`, а `sudo -n` вимагає пароль.
+Обходу пароля не було. Оператор має виконати `sudo -v`, якщо потрібне підтвердження `UGVSTOPC1`.
+Live TX не вмикався. Відсутність підтвердженого `UGVSTOPC1` записана чесно.
+
+Немає автоматичного ARM: `pixhawk_disarmed=true`.
+Немає автоматичного RELEASE: `brake_release=HOLD`.
+Немає автоматичного STOP RESET: `reset_available=false`.
+Немає дозволу руху: `movement_allowed=false`.
+Тяга лишається заблокованою. `--first-motion-traction` вимкнений.
+
 ## Залишкові блокери
 
-- Reboot persistence check: `WAITING_FOR_OPERATOR_REBOOT`. Оператор ще не виконав reboot. Новий boot не підтверджений.
-- Persist після reboot не перевірений. `/run` маркери не є persist proof.
+- `UGVSTOPC1` після reboot не підтверджено. `sudo -n` вимагає пароль. Оператор має виконати `sudo -v` для serial observe. Live TX не вмикати без нового допуску.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Ізольована перевірка реального VESC duty NOT RUN.
 - Production cutoff не прийнятий як дозволений рух.
@@ -747,9 +806,9 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 
 ## Наступний практичний крок
 
-Оператор виконує reboot. Агент reboot не робить.
-Після повернення SSH на новому boot — лише короткий read-only persistence check.
-Після reboot cutoff має лишитись встановленим, тяга заблокованою, рух закритим.
+Оператор виконує `sudo -v` у своєму SSH, якщо потрібне підтвердження `UGVSTOPC1` після reboot.
+Після цього лише короткий read-only serial observe `UGVSTOPC1`. Live TX не вмикати.
+Тяга лишається заблокованою, рух закритим.
 Перший ручний прогін не починати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, live TX enable без нового допуску, зміна файлів Owner, reboot агентом.
