@@ -3,6 +3,7 @@
 Дата: 13.12.2026.
 Гілка збереження: `feature/ugv-day42-stop-traction-cutoff`.
 Прийнятий стан до цього closeout: `2f78ba1fcab440b07badbc3978402e3439bad6c3`.
+Документальний closeout commit: `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
 Документальне закриття. Нових тестів, аудитів, `PARAM_SET`, live install, ARM, RELEASE, STOP RESET, руху, 5MIN USB, 35MIN HOLD, merge у `main`, force push і видалення гілок не було.
 Raspberry Pi і Pixhawk агент не вимикав.
 Приватні Windows-докази в Git не входять.
@@ -177,14 +178,24 @@ SHA256 `eebbfd04fb0370e11d66c1c6f41dd3d32ccb08730ad16da5d6647630ab60cbb2`.
 ## Backup branch and SHA
 
 Backup: `backup/ugv-day42-20261213-final`.
-SHA фіксується після commit/push цього closeout і повторної remote verification.
+Перший verified backup SHA: `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
+`origin/backup/ugv-day42-20261213-final` збігся з локальним SHA.
 Проміжний обідній backup лишається: `backup/ugv-day42-20261213-midday` = `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
+Після pin-коміту backup fast-forward до pin SHA без force.
 
 ## Final GitHub SHA
 
-Буде записаний у pin-коміті після push і звірки `origin`.
+Документальний closeout: `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
+Pin SHA записується після цього pin-коміту і повторної remote verification.
 
 ## Remote verification
+
+`git ls-remote` після push:
+
+- `origin/feature/ugv-day42-stop-traction-cutoff` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced`
+- `origin/backup/ugv-day42-20261213-final` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced`
+- `origin/backup/ugv-day42-20261213-midday` = `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`
+- `origin/main` = `da29dd7d69333b7055c2aa26d1040a291973d80e`
 
 Перед closeout усі DAY42 feature refs на `origin` збігалися з локальними SHA, крім двох гілок, які існували лише на remote. Для них створено локальні tracking refs без checkout і без зміни прийнятих кандидатів:
 
@@ -251,7 +262,7 @@ DAY42 worktrees чисті:
 
 ALL DAY42 WORK SAVED: YES.
 
-GITHUB BACKUP VERIFIED: буде підтверджено після push backup.
+GITHUB BACKUP VERIFIED: YES. `origin/backup/ugv-day42-20261213-final` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
 
 READY FOR SAFE SHUTDOWN: YES після окремого фізичного підтвердження оператора. Вимкнення агент не виконує.
 

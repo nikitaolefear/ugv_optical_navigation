@@ -26,9 +26,9 @@ DAY42 закритий документально. LIVE MOTION лишаєтьс�
 6. `DAY 42/DRIVE-ACCEPTANCE-PROCEDURE.md`
 7. `DAY 42/STOP-TRACTION-CUTOFF.md`
 
-Backup: `backup/ugv-day42-20261213-final`.
+Backup: `backup/ugv-day42-20261213-final` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced` на момент першої remote verification.
 Робоча гілка CURSOR №1: `feature/ugv-day42-stop-traction-cutoff`.
-`main` не зливати.
+`main` не зливати. Pin SHA після фінальної звірки є tip backup, якщо backup fast-forward виконано.
 
 ## Останній live baseline DAY42
 
