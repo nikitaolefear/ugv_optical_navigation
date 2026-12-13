@@ -49,6 +49,11 @@ SHA256 бази: `6c4c0ac8367472b863eb93cd59faf755b1d4a8e6b726b650e0cc3f10475672
 - `owner_cutoff.py`
 - `owner_hook.py`
 
+Живий payload не містить `linear_controller.py`.
+`cutoff.py` використовує локальну константу `DUTY_LIMIT = 0.02` і не імпортує DAY 34 `linear_controller`.
+`OwnerCutoffHook` має імпортуватись як `production_stop.owner_hook` без цього модуля.
+Це той самий один cutoff, не другий механізм.
+
 `OwnerCutoffHook` створюється з `live_tx=False`.
 Репозиторний default: `live_tx=false`.
 Увімкнути TX можна лише пізніше через `enable_live_tx()`, і лише якщо одночасно є:
@@ -112,3 +117,7 @@ Owner restart: зупинити `ugv-hmi.service`, очистити `/run/ugv-pi
 - `sudo -n` або операторський `sudo -v`
 
 Поки цих допусків немає, live install лишається закритим.
+
+Офлайн імпорт Owner candidate виправлено: `cutoff.py` більше не вимагає `linear_controller`.
+Live install після цього виправлення не виконувався.
+Підтвердження, що фізичний STOP досяжний, ще чекає оператора. Фізичний STOP не натискати.

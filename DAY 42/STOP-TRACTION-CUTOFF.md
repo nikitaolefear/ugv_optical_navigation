@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `30b3173b3651e64c721423ab04dd2c1e4389fa02`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff не прийнятий і live не встановлений.
@@ -288,6 +288,32 @@ Lua swap, Lua restart, Owner file update і live TX не виконувалис�
 Немає автоматичного відновлення команд тяги.
 Lua cutoff на Pixhawk відсутня. Owner hook на живому payload відсутній.
 
+## Офлайн виправлення імпорту Owner candidate
+
+Live install лишається невиконаним. Живі Lua/Owner файли не змінювались.
+
+Read-only layout живого payload:
+- `/var/lib/ugv-day30-4e59f5a/payload/owner/stop_latch_test/hold_runner.py`
+- `/var/lib/ugv-day30-4e59f5a/payload/production_stop/` без `cutoff.py`, `owner_hook.py` і без `linear_controller.py`
+- пошук `linear_controller.py` у payload, `/opt/ugv-disarm` і `/usr/local/libexec/ugv` порожній
+
+Офлайн виправлення:
+- `DAY 42/stop_traction_cutoff/cutoff.py` і `DAY 42/owner_candidate/production_stop/cutoff.py` більше не імпортують DAY 34 `linear_controller`
+- лишилась локальна константа `DUTY_LIMIT = 0.02`
+- duty ±0.02, steering 0, лише вперед/назад, auto-resume немає
+- `live_tx=false`
+- один cutoff механізм
+
+Перевірка на Pi лише з `/tmp`, без запису в живий payload:
+`production_stop.owner_hook.OwnerCutoffHook(live_tx=False)` імпортується, `live_tx=False`.
+
+Опційний read-only зріз Pi UTC 16:32:05, той самий boot, Owner PID 12227:
+HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, TX OFF, `movement_allowed=false`.
+Exclusive window не відкривався.
+
+Підтвердження, що фізичний STOP досяжний, ще чекає оператора.
+Фізичний STOP не натискався.
+
 ## Реалізовані зміни
 
 Офлайн-пакет, live install не виконувався:
@@ -302,7 +328,7 @@ Lua cutoff на Pixhawk відсутня. Owner hook на живому payload �
 - `DAY 42/owner_candidate/` — кандидат `hold_runner.py`, незмінений launcher, production_stop modules
 - `DAY 42/LIVE-INSTALL-PROCEDURE.md` — підготовлена процедура
 - `DAY 42/stop_traction_cutoff/isolated_check.py` — підготовка ізольованої перевірки
-- `DAY 42/test_stop_traction_cutoff.py` — 16/16 PASS
+- `DAY 42/test_stop_traction_cutoff.py` — 18/18 PASS, включно з імпортом hook без `linear_controller`
 
 Live Owner не змінювався. Lua на Pixhawk не встановлювалась. `--first-motion-traction` не вмикався.
 
@@ -320,16 +346,16 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 | Owner | PID 12227 після exclusive PARAM_REQUEST_READ, єдиний serial owner |
 | Live install cutoff | STOPPED / BLOCKED; живі Lua/Owner файли не змінювались |
 | Lua cutoff на Pixhawk | не встановлено |
-| Owner hook | не встановлено; candidate не імпортується без `linear_controller` |
+| Owner hook | не встановлено; офлайн candidate тепер імпортується без `linear_controller` |
 | Owner `UGVSTOPC1` live TX | вимкнено |
 | `UGVB_APPLY_ONLY` / `UGVB_SERVICE` | 1 / 0, PARAM_SET не потрібен |
 | Прийняття production cutoff | не прийнято |
 
 ## Залишкові блокери
 
-- Немає підтвердження, що фізичний STOP досяжний, у поточному допуску install.
-- Підготовлений `cutoff.py` не імпортується на живому Pi: немає `linear_controller`.
+- Немає підтвердження, що фізичний STOP досяжний. Це ще чекає оператора.
 - Живий Owner і живий `ugv_brake.lua` ще без cutoff.
+- Live install після офлайн виправлення імпорту не виконувався.
 - Live TX окремо не допущений і не вмикався.
 - Production traction live install: не виконаний.
 - `native_elrs_interlock=UNVERIFIED`.
@@ -341,11 +367,13 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 
 ## Наступний практичний крок
 
-Не повторювати live install, доки не закриті точні відсутні частини.
+Не виконувати live install зараз.
 
-1. Оператор підтверджує, що фізичний STOP досяжний. Фізичний STOP не натискати.
-2. Офлайн виправити Owner candidate так, щоб `production_stop.owner_hook` імпортувався на живому payload без `linear_controller` і без другого механізму cutoff.
-3. Після цього знову окремо допустити виконання тієї самої процедури.
+Офлайн імпорт Owner candidate виправлено.
+Далі оператор підтверджує, що фізичний STOP досяжний. Фізичний STOP не натискати.
+
+Після цього підтвердження знову окремо допустити виконання тієї самої процедури `DAY 42/LIVE-INSTALL-PROCEDURE.md`:
+Owner candidate з `live_tx=false`, заміна єдиного `ugv_brake.lua`, Lua restart і Owner restart, PWM 999/999 APPLY.
 
 PARAM_SET для цього install не потрібен: `UGVB_APPLY_ONLY=1`, `UGVB_SERVICE=0` уже стоять.
 Live TX лишається окремим пізнішим допуском.

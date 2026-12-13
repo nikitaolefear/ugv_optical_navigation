@@ -1,7 +1,10 @@
 """Targeted STOP traction-cutoff tests. No SSH, ARM, RELEASE, or live TX."""
 from __future__ import annotations
 
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -20,6 +23,11 @@ LUA = HERE / 'stop_traction_cutoff' / 'ugv_stop_cutoff.lua'
 BRAKE_LUA = HERE / 'stop_traction_cutoff' / 'ugv_brake.lua'
 HOLD_RUNNER = HERE / 'owner_candidate' / 'hold_runner.py'
 START_HOLD = HERE / 'owner_candidate' / 'start_hold_only.py'
+CANDIDATE_STOP = HERE / 'owner_candidate' / 'production_stop'
+CUTOFF_SOURCES = (
+    HERE / 'stop_traction_cutoff' / 'cutoff.py',
+    CANDIDATE_STOP / 'cutoff.py',
+)
 
 
 def safe_ctx(**overrides):
@@ -134,6 +142,40 @@ class CutoffTests(unittest.TestCase):
         self.assertNotIn('vehicle:set_steering_and_throttle(', text)
         self.assertNotIn('arming:arm', text)
         self.assertIn('single autoload /APM/scripts/ugv_brake.lua', text)
+
+    def test_cutoff_sources_do_not_import_linear_controller(self):
+        for path in CUTOFF_SOURCES:
+            text = path.read_text(encoding='utf-8')
+            self.assertNotIn('from linear_controller', text)
+            self.assertNotIn('import linear_controller', text)
+            self.assertNotIn('VESC_DUTY_LIMIT', text)
+            self.assertIn('DUTY_LIMIT = 0.02', text)
+
+    def test_owner_hook_imports_without_linear_controller(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pkg = root / 'production_stop'
+            pkg.mkdir()
+            (pkg / '__init__.py').write_text('', encoding='utf-8')
+            for name in ('cutoff.py', 'wire.py', 'owner_cutoff.py', 'owner_hook.py'):
+                shutil.copyfile(CANDIDATE_STOP / name, pkg / name)
+            script = (
+                'import sys\n'
+                'sys.modules["linear_controller"] = None\n'
+                f'sys.path.insert(0, {str(root)!r})\n'
+                'from production_stop.owner_hook import OwnerCutoffHook\n'
+                'hook = OwnerCutoffHook(live_tx=False)\n'
+                'assert hook.cutoff.live_tx is False\n'
+                'print("IMPORT_OK")\n'
+            )
+            completed = subprocess.run(
+                [sys.executable, '-c', script],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertIn('IMPORT_OK', completed.stdout)
 
     def test_owner_hook_default_live_tx_false(self):
         hook = OwnerCutoffHook(live_tx=False)

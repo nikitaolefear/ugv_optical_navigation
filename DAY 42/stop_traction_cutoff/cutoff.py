@@ -18,15 +18,8 @@ Automatic resume is forbidden. Duty stays within ±0.02. Steering stays 0.
 from __future__ import annotations
 
 import math
-import sys
-from pathlib import Path
 
-_LINEAR = Path(__file__).resolve().parents[2] / 'DAY 34' / 'patches' / 'linear-motion'
-if str(_LINEAR) not in sys.path:
-    sys.path.insert(0, str(_LINEAR))
-
-from linear_controller import VESC_DUTY_LIMIT  # noqa: E402
-
+# Local ±0.02 duty cap. Runtime does not import DAY 34 modules.
 DUTY_LIMIT = 0.02
 HOLD_MODE = 4
 MANUAL_MODE = 0
@@ -61,8 +54,6 @@ def native_manual_conflict() -> dict:
 
 
 def _cap_duty(duty) -> float:
-    if VESC_DUTY_LIMIT != DUTY_LIMIT:
-        return 0.0
     if not _finite(duty):
         return 0.0
     value = float(duty)
