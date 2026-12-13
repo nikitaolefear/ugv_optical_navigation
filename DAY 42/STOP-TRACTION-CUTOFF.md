@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `3a9197e4ca9300ab018c0a9192288d751ef80f9e`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений з `live_tx=false`. Live TX не вмикався.
@@ -369,6 +369,64 @@ SA/SB/SC/SD вгору. Немає автоматичного відновлен
 
 `live_tx` лишився false. Production cutoff ще не прийнятий як live motion path.
 
+## Допущене увімкнення live TX: BLOCKED
+
+Оператор допустив live TX STOP cutoff: маркери install/live-TX, `enable_live_tx()`, Owner restart, підтвердження `UGVSTOPC1`, збереження HOLD/DISARMED/APPLY.
+Не допущено і не виконувалось: ARM, RELEASE, STOP RESET, рух, PARAM_SET, натискання фізичного STOP.
+Фізичний STOP досяжний. Фізичний STOP не натискався.
+
+Свіжий зріз перед рішенням, Pi UTC 16:37:56, uptime 1257.23 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| Owner | PID 16245, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Movement | `movement_allowed=false` |
+| Канали | CH1=1500, CH2=1500, CH3=1495, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| `sudo -n true` | PASS |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+
+Read-only звірка підготовленого шляху live TX, без зміни живих файлів:
+- Lua `fb6913cba4cc8910a22a6c2779fb0151e1160a7372edc923bafc72255b5206a8`
+- `hold_runner.py` `ee895e8e7bc06715e31afb4e8cd2577ee65ef61c4ff81d1c782326e5a15dc9c5`
+- `start_hold_only.py` `6c4c0ac8367472b863eb93cd59faf755b1d4a8e6b726b650e0cc3f10475672c7`
+- hook імпортується, `LIVE_HOOK_IMPORT_OK False`
+- маркери `/run/ugv-day42-stop-cutoff/` відсутні
+- `enable_live_tx()` без маркерів відмовляє `LIVE_TX_ADMISSION_REQUIRED`
+
+Увімкнення live TX зупинено до зміни живих файлів. Точна відсутня частина підготовленої процедури:
+
+1. `DAY 42/LIVE-INSTALL-PROCEDURE.md` крок 8 називає маркери, `enable_live_tx()` і Owner restart.
+2. Встановлений `hold_runner.py` створює `OwnerCutoffHook(..., live_tx=False)` і ніколи не викликає `enable_live_tx()`.
+3. `start_hold_only.py` не вмикає `live_tx`.
+4. `OwnerCutoffHook` відмовляє `live_tx=True` у конструкторі. Після Owner restart новий процес знову стартує з `live_tx=false`.
+5. Немає живого call site, який увімкнув би cutoff TX і зберіг його після Owner restart.
+6. Маркери плюс Owner restart лишили б `live_tx=false` і не дали б `UGVSTOPC1`.
+7. Додати виклик `enable_live_tx()` у `hold_runner.py` означало б другий шлях, якого немає в підготовленій процедурі.
+
+Тому маркери не створювались. `enable_live_tx()` на живому Owner не викликався. Owner restart не виконувався. Lua не змінювалась. Exclusive window не відкривався: live TX не вмикався, попередній PWM 1500/1500/1500 і гальма 999/999 лишаються останнім допущеним readback цього boot.
+
+Після BLOCKED зріз Pi UTC 16:38:13, той самий boot:
+
+- Owner PID 16245, єдиний serial owner
+- HOLD / DISARMED
+- програмний STOP latched, `reset_available=false`
+- inhibit YES
+- brake PWM 999/999 APPLY, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`
+- SA/SB/SC/SD вгору, стіки близько нейтралі
+- `UGVB_HOLD_RX APPLY_ONLY`
+
+Немає автоматичного відновлення команд тяги.
+`live_tx` лишився false. `UGVSTOPC1` live TX не підтверджений, бо TX не вмикався.
+
 ## Реалізовані зміни
 
 Офлайн-пакет і допущений live install з `live_tx=false`:
@@ -402,13 +460,13 @@ SA/SB/SC/SD вгору. Немає автоматичного відновлен
 | Live install cutoff | виконано з `live_tx=false` |
 | Lua cutoff на Pixhawk | встановлено в єдиному `ugv_brake.lua` |
 | Owner hook | встановлено, `live_tx=false` |
-| Owner `UGVSTOPC1` live TX | вимкнено |
+| Owner `UGVSTOPC1` live TX | вимкнено; допущене увімкнення BLOCKED |
 | `UGVB_APPLY_ONLY` / `UGVB_SERVICE` | 1 / 0, PARAM_SET не виконувався |
 | Прийняття production cutoff | не прийнято; live TX ще вимкнений |
 
 ## Залишкові блокери
 
-- Live TX окремо не допущений і не вмикався. Lua без свіжого `UGVSTOPC1` лишається fail-closed HOLD+DISARM.
+- Live TX допущений, але не вмикався: у встановленому Owner немає call site `enable_live_tx()`. Lua без свіжого `UGVSTOPC1` лишається fail-closed HOLD+DISARM.
 - Production cutoff не прийнятий як дозволений рух.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
@@ -419,10 +477,9 @@ SA/SB/SC/SD вгору. Немає автоматичного відновлен
 
 ## Наступний практичний крок
 
-Не вмикати live TX зараз.
-Наступний крок — окремий допуск live TX за процедурою: маркери install/live-TX, `enable_live_tx()`, Owner restart, підтвердження `UGVSTOPC1` і збереження HOLD/DISARMED/APPLY.
-
-Без цього допуску TX лишається вимкненим.
+Live TX не вмикати другим шляхом.
+Наступний крок — офлайн дописати в підготовлену процедуру точний Owner call site: після маркерів `hold_runner` викликає `enable_live_tx()`, потім Owner restart, потім підтвердження `UGVSTOPC1`.
+Після цього потрібен новий допуск виконання цього call site. Без нього TX лишається вимкненим.
 Перший ручний прогін не готувати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
