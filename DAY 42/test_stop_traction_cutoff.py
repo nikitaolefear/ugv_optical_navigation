@@ -16,7 +16,19 @@ from cutoff import DUTY_LIMIT, evaluate_cutoff, native_manual_conflict  # noqa: 
 from isolated_check import evaluate_isolated_check  # noqa: E402
 from live_install_plan import evaluate_install_plan  # noqa: E402
 from owner_cutoff import OwnerStopCutoff  # noqa: E402
-from owner_hook import OwnerCutoffHook, live_tx_allowed, maybe_enable_live_tx  # noqa: E402
+from owner_hook import (  # noqa: E402
+    OwnerCutoffHook,
+    live_tx_allowed,
+    maybe_enable_live_tx,
+    persist_cutoff_install,
+)
+from persist import (  # noqa: E402
+    persist_status,
+    persistent_cutoff_installed,
+    persistent_motion_admitted,
+    run_markers_are_persistent_proof,
+    write_persistent_install,
+)
 from wire import CUTOFF, WIRE_NAME, CutoffRefused, decode_cutoff, pack_cutoff  # noqa: E402
 
 LUA = HERE / 'stop_traction_cutoff' / 'ugv_stop_cutoff.lua'
@@ -40,6 +52,9 @@ def safe_ctx(**overrides):
         'hold': True,
         'mode': 4,
         'owner_fresh': True,
+        'rc_fresh': True,
+        'telemetry_fresh': True,
+        'movement_permission': True,
         'heartbeat_fresh': True,
         'lease_fresh': True,
         'fault': False,
@@ -157,7 +172,7 @@ class CutoffTests(unittest.TestCase):
             pkg = root / 'production_stop'
             pkg.mkdir()
             (pkg / '__init__.py').write_text('', encoding='utf-8')
-            for name in ('cutoff.py', 'wire.py', 'owner_cutoff.py', 'owner_hook.py'):
+            for name in ('cutoff.py', 'wire.py', 'owner_cutoff.py', 'owner_hook.py', 'persist.py'):
                 shutil.copyfile(CANDIDATE_STOP / name, pkg / name)
             script = (
                 'import sys\n'
@@ -182,7 +197,8 @@ class CutoffTests(unittest.TestCase):
         result = hook.tick(None)
         self.assertFalse(result['live_tx'])
         self.assertEqual(result['written'], 0)
-        self.assertFalse(live_tx_allowed())
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(live_tx_allowed(persist_dir=tmp))
         with self.assertRaises(CutoffRefused):
             OwnerCutoffHook(live_tx=True)
         with self.assertRaises(CutoffRefused):
@@ -216,7 +232,7 @@ class CutoffTests(unittest.TestCase):
             install = Path(tmp) / 'install-admitted'
             live = Path(tmp) / 'live-tx-admitted'
             self.assertFalse(maybe_enable_live_tx(
-                hook, install_marker=install, live_tx_marker=live))
+                hook, install_marker=install, live_tx_marker=live, persist_dir=tmp))
             result = hook.tick(1)
         self.assertFalse(result['live_tx'])
         self.assertEqual(result['written'], 0)
@@ -241,7 +257,7 @@ class CutoffTests(unittest.TestCase):
             install.write_text('admitted\n', encoding='utf-8')
             live.write_text('admitted\n', encoding='utf-8')
             self.assertTrue(maybe_enable_live_tx(
-                hook, install_marker=install, live_tx_marker=live))
+                hook, install_marker=install, live_tx_marker=live, persist_dir=tmp))
             result = hook.tick(1)
         self.assertEqual(len(called), 1)
         self.assertTrue(called[0]['install_admitted'])
@@ -262,7 +278,7 @@ class CutoffTests(unittest.TestCase):
             install.write_text('admitted\n', encoding='utf-8')
             live.write_text('admitted\n', encoding='utf-8')
             self.assertTrue(maybe_enable_live_tx(
-                hook, install_marker=install, live_tx_marker=live))
+                hook, install_marker=install, live_tx_marker=live, persist_dir=tmp))
             result = hook.tick(1)
         self.assertTrue(result['live_tx'])
         self.assertTrue(result['cutoff'])
@@ -291,6 +307,174 @@ class CutoffTests(unittest.TestCase):
         self.assertEqual(result['live_check'], 'NOT_RUN')
         self.assertEqual(result['live_motion'], 'BLOCKED')
         self.assertIn('SEPARATE_CUTOFF_CHECK_ADMISSION_REQUIRED', result['reasons'])
+
+    def test_run_markers_are_not_persistent_proof(self):
+        self.assertFalse(run_markers_are_persistent_proof())
+        with tempfile.TemporaryDirectory() as tmp:
+            persist = Path(tmp) / 'persist'
+            run_dir = Path(tmp) / 'run'
+            run_dir.mkdir()
+            (run_dir / 'install-admitted').write_text('admitted\n', encoding='utf-8')
+            (run_dir / 'live-tx-admitted').write_text('admitted\n', encoding='utf-8')
+            self.assertFalse(persistent_cutoff_installed(persist))
+            status = persist_status(
+                persist,
+                run_install_marker=run_dir / 'install-admitted',
+                run_live_tx_marker=run_dir / 'live-tx-admitted',
+            )
+            self.assertFalse(status['run_markers_persistent_proof'])
+            self.assertTrue(status['run_install_marker_present'])
+            self.assertFalse(status['cutoff_installed'])
+            self.assertTrue(status['traction_blocked'])
+            self.assertFalse(status['motion_admitted'])
+
+    def test_persistent_install_survives_simulated_reboot_without_motion(self):
+        hook = OwnerCutoffHook(live_tx=False)
+        packets = []
+        hook.cutoff.write = lambda fd, packet: packets.append(packet) or len(packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            persist = Path(tmp) / 'persist'
+            run_dir = Path(tmp) / 'run'
+            run_dir.mkdir()
+            install = run_dir / 'install-admitted'
+            live = run_dir / 'live-tx-admitted'
+            install.write_text('admitted\n', encoding='utf-8')
+            live.write_text('admitted\n', encoding='utf-8')
+            persist_cutoff_install(
+                hook, persist_dir=persist, install_admitted=True, live_tx_admitted=True)
+            self.assertTrue(persistent_cutoff_installed(persist))
+            self.assertFalse(persistent_motion_admitted(persist))
+            install.unlink()
+            live.unlink()
+            hook_after = OwnerCutoffHook(live_tx=False)
+            hook_after.cutoff.write = lambda fd, packet: packets.append(packet) or len(packet)
+            self.assertTrue(maybe_enable_live_tx(
+                hook_after,
+                install_marker=install,
+                live_tx_marker=live,
+                persist_dir=persist,
+            ))
+            result = hook_after.tick(1)
+        self.assertTrue(result['live_tx'])
+        self.assertTrue(result['cutoff'])
+        self.assertEqual(result['duty'], 0.0)
+        self.assertTrue(result['traction_blocked'])
+        self.assertFalse(result['motion_admitted'])
+        self.assertFalse(result['auto_resume'])
+        decoded = decode_cutoff(packets[-1])
+        self.assertEqual(decoded['name'], WIRE_NAME)
+        self.assertEqual(decoded['value'], CUTOFF)
+
+    def test_missing_persist_after_reboot_stays_fail_closed(self):
+        hook = OwnerCutoffHook(live_tx=False)
+        packets = []
+        hook.cutoff.write = lambda fd, packet: packets.append(packet) or len(packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            persist = Path(tmp) / 'persist'
+            persist.mkdir()
+            (persist / 'install-record').write_text('corrupt\n', encoding='utf-8')
+            self.assertFalse(maybe_enable_live_tx(
+                hook,
+                install_marker=Path(tmp) / 'missing-install',
+                live_tx_marker=Path(tmp) / 'missing-live',
+                persist_dir=persist,
+            ))
+            result = hook.tick(1)
+        self.assertFalse(result['live_tx'])
+        self.assertEqual(result['written'], 0)
+        self.assertEqual(packets, [])
+        self.assertTrue(result['cutoff'])
+        self.assertTrue(result['traction_blocked'])
+
+    def test_persist_write_requires_admission_and_never_admits_motion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(CutoffRefused):
+                write_persistent_install(tmp, install_admitted=True, live_tx_admitted=False)
+            status = write_persistent_install(
+                tmp, install_admitted=True, live_tx_admitted=True)
+        self.assertTrue(status['cutoff_installed'])
+        self.assertFalse(status['motion_admitted'])
+        self.assertTrue(status['traction_blocked'])
+        self.assertEqual(status['live_motion'], 'BLOCKED')
+
+    def test_owner_rc_telemetry_permission_loss_is_cutoff(self):
+        for field, reason in (
+            ('owner_fresh', 'OWNER_STALE'),
+            ('rc_fresh', 'RC_LOST'),
+            ('telemetry_fresh', 'TELEMETRY_LOST'),
+            ('movement_permission', 'MOVEMENT_PERMISSION'),
+        ):
+            decision = evaluate_cutoff(safe_ctx(**{field: False}))
+            self.assertTrue(decision['cutoff'], field)
+            self.assertEqual(decision['duty'], 0.0)
+            self.assertIn(reason, decision['reasons'])
+
+    def test_production_traction_cannot_bypass_cutoff(self):
+        first_motion = HERE / 'first-motion'
+        sys.path.insert(0, str(first_motion))
+        from owner_traction_transport import OwnerTractionTransport, TractionRefused
+        packets = []
+
+        def make_transport():
+            return OwnerTractionTransport(write=lambda fd, packet: packets.append(packet) or len(packet))
+
+        admitted = {
+            'stop': False,
+            'cutoff_active': False,
+            'owner_fresh': True,
+            'rc_fresh': True,
+            'heartbeat_fresh': True,
+            'pose_fresh': True,
+            'movement_permission': True,
+            'inhibit': False,
+            'fault': False,
+            'telemetry_fresh': True,
+            'brake_physical': 'RELEASED',
+            'brake_observation': 'OPERATOR_PHYSICAL',
+            'steering': 0,
+            'direction': 'FORWARD',
+            'now_s': 1.0,
+            'mode': 4,
+        }
+        blocked = make_transport().publish(1, 0.02, dict(admitted, cutoff_active=True))
+        self.assertEqual(blocked['milliduty'], 0)
+        self.assertEqual(blocked['duty'], 0.0)
+        self.assertIn('STOP_CUTOFF', blocked['blocks'])
+        self.assertFalse(blocked['auto_resume'])
+        owner_lost = make_transport().publish(1, 0.02, dict(admitted, owner_fresh=False))
+        self.assertEqual(owner_lost['milliduty'], 0)
+        self.assertIn('OWNER_LOST', owner_lost['blocks'])
+        rc_lost = make_transport().publish(1, 0.02, dict(admitted, rc_fresh=False))
+        self.assertEqual(rc_lost['milliduty'], 0)
+        self.assertIn('RC_LOST', rc_lost['blocks'])
+        tel_lost = make_transport().publish(1, 0.02, dict(admitted, telemetry_fresh=False))
+        self.assertEqual(tel_lost['milliduty'], 0)
+        self.assertIn('TELEMETRY_LOST', tel_lost['blocks'])
+        no_perm = make_transport().publish(1, 0.02, dict(admitted, movement_permission=False))
+        self.assertEqual(no_perm['milliduty'], 0)
+        self.assertIn('MOVEMENT_PERMISSION', no_perm['blocks'])
+        manual = make_transport().publish(1, 0.02, dict(admitted, mode=0, cutoff_active=True))
+        self.assertEqual(manual['milliduty'], 0)
+        self.assertIn('NATIVE_MANUAL_THROTTLE_PATH', manual['blocks'])
+        transport = make_transport()
+        with self.assertRaises(TractionRefused):
+            transport.reset()
+        over = make_transport().publish(1, 0.03, admitted)
+        self.assertEqual(over['milliduty'], 0)
+
+    def test_hold_runner_traction_attach_requires_cutoff_and_stays_default_off(self):
+        text = HOLD_RUNNER.read_text(encoding='utf-8')
+        start = START_HOLD.read_text(encoding='utf-8')
+        self.assertIn('--first-motion-traction', text)
+        self.assertIn('STOP_CUTOFF_REQUIRED', text)
+        self.assertIn('stop_cutoff=stop_cutoff', text)
+        self.assertNotIn('--first-motion-traction', start)
+        lua = (HERE / 'first-motion' / 'ugv_auto_traction.lua').read_text(encoding='utf-8')
+        self.assertIn('UGVSTOPC1', lua)
+        self.assertIn('cutoff_latched', lua)
+        self.assertIn('vehicle:set_mode(HOLD)', lua)
+        self.assertIn('arming:disarm()', lua)
+        self.assertNotIn('arming:arm', lua)
 
 
 if __name__ == '__main__':

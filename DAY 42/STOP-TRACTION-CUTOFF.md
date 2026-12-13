@@ -4,12 +4,14 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `3c0ececbb91ecb05ddea6464c4cfb09f5d8f10ae`.
+Поточний GitHub SHA: буде записаний після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
+Офлайн реалізовано persist cutoff і інтеграцію production traction без увімкнення руху.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET і safety bypass не виконувались.
 Фізичний STOP повторно не натискався.
+USB/HOLD аудити і TX map повторно не виконувались.
 Приватні Windows-докази в Git не входять.
 
 ## Два різні механізми STOP
@@ -631,23 +633,48 @@ PWM лишається командою DISARMED нейтралі, не вимі
 | `UGVB_APPLY_ONLY` / `UGVB_SERVICE` | 1 / 0, PARAM_SET не виконувався |
 | Прийняття production cutoff | не прийнято як дозволений рух |
 
+## Офлайн persist і production traction
+
+Реалізовано в репозиторії. Живий Pi не змінювався.
+
+- `DAY 42/stop_traction_cutoff/persist.py` — постійний fail-closed install/readiness
+- `/run` маркери лишаються лише поточним boot-допуском і не є persist proof
+- після reboot валідний persist відновлює лише cutoff TX `UGVSTOPC1`; тяга і рух лишаються закритими
+- production traction взято з готового `DAY 42/first-motion/` шляху Owner `UGVTRACTN1` і DAY 34 linear-motion
+- `OwnerTractionTransport.publish` не обходить STOP cutoff
+- втрата Owner, RC, телеметрії або movement permission = milliduty 0
+- native MANUAL не відновлює тягу, поки cutoff активний; розв’язання HOLD+DISARM плюс cutoff
+- `--first-motion-traction` у launcher не вмикається; candidate attach вимагає `stop_cutoff`
+- duty ±0.02, steering 0, лише вперед/назад, без auto-resume
+- STOP RESET у production traction path заборонений
+
+Короткий read-only зріз цього boot: `4e0a2473-5b51-4fec-9323-c2606cefbb1b`, Owner active, inhibit YES, `/run` маркери PRESENT, `/var/lib/ugv-day42-stop-cutoff` ABSENT.
+
+Тести: `DAY 42/test_stop_traction_cutoff.py` 28/28 PASS.
+
+Процедури:
+- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist, NOT RUN
+- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output, NOT RUN
+- `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
+
 ## Залишкові блокери
 
-- Поточний етап ізольованої DISARMED-перевірки після live TX завершено. Це не допуск першого ручного прогону.
-- Production cutoff не прийнятий як дозволений рух. Live TX зараз лише STOP cutoff `UGVSTOPC1`.
-- `/run` маркери не переживають reboot; новий boot вимагає нового допуску.
+- Live persist STOP cutoff не розгорнутий. Потрібен окремий допуск `BLOCKED_WAITING_LIVE_ADMISSION`.
+- `/run` маркери на поточному boot ще є, але persist каталог відсутній. Після reboot без persist live TX cutoff не відновиться з постійного запису.
+- Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
+- Ізольована перевірка реального VESC duty NOT RUN.
+- Production cutoff не прийнятий як дозволений рух.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
 - PWM не є виміром duty VESC.
-- `MODE1` / `MODE6` / `MOT_THR_MAX` на новому boot без PARAM_VALUE readback.
 - LIVE MOTION лишається BLOCKED.
 - Перший ручний прогін не допущений.
 
 ## Наступний практичний крок
 
-Live TX STOP cutoff увімкнено. LIVE MOTION лишається BLOCKED.
-Поточний етап ізольованої DISARMED-перевірки після live TX завершено: уперед, reverse і нейтраль записані, traction PWM лишався 1500, автоматичного відновлення не було.
-Наступний практичний крок — окремий допуск наступного етапу. Перший ручний прогін не готувати і не допускати з цієї перевірки.
+Окремий допуск live persist STOP cutoff за `DAY 42/PERSIST-CUTOFF-PROCEDURE.md`.
+Без цього допуску живі файли, Owner restart і persist-запис не виконуються.
+Перший ручний прогін не починати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
 

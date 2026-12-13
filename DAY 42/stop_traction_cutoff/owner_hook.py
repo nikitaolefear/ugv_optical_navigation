@@ -11,10 +11,26 @@ from pathlib import Path
 try:
     from .cutoff import evaluate_cutoff
     from .owner_cutoff import OwnerStopCutoff
+    from .persist import (
+        PERSIST_DIR,
+        persist_status,
+        persistent_cutoff_installed,
+        persistent_motion_admitted,
+        run_markers_are_persistent_proof,
+        write_persistent_install,
+    )
     from .wire import CutoffRefused
 except ImportError:
     from cutoff import evaluate_cutoff
     from owner_cutoff import OwnerStopCutoff
+    from persist import (
+        PERSIST_DIR,
+        persist_status,
+        persistent_cutoff_installed,
+        persistent_motion_admitted,
+        run_markers_are_persistent_proof,
+        write_persistent_install,
+    )
     from wire import CutoffRefused
 
 HOLD_MODE = 4
@@ -24,10 +40,15 @@ DEFAULT_LIVE_TX = False
 
 
 def live_tx_allowed(*, install_admitted=False, live_tx_admitted=False,
-                    install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER) -> bool:
+                    install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER,
+                    persist_dir=PERSIST_DIR) -> bool:
     if DEFAULT_LIVE_TX:
         return False
+    if persistent_cutoff_installed(persist_dir):
+        return True
     if install_admitted is not True or live_tx_admitted is not True:
+        return False
+    if run_markers_are_persistent_proof():
         return False
     return Path(install_marker).is_file() and Path(live_tx_marker).is_file()
 
@@ -63,6 +84,9 @@ def conservative_ctx(production=None, reader=None, inhibit_file=None) -> dict:
         'hold': hold,
         'mode': HOLD_MODE if hold else None,
         'owner_fresh': True,
+        'rc_fresh': False,
+        'telemetry_fresh': disarmed is not None,
+        'movement_permission': False,
         'heartbeat_fresh': disarmed is not None,
         'lease_fresh': False,
         'fault': False,
@@ -86,18 +110,22 @@ class OwnerCutoffHook:
         self.reader = reader
         self.inhibit_file = inhibit_file
         self.cutoff = OwnerStopCutoff(encoder=encoder, live_tx=DEFAULT_LIVE_TX)
+        self.persist_dir = PERSIST_DIR
         self.last = {}
 
     def enable_live_tx(self, *, install_admitted=False, live_tx_admitted=False,
-                       install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER) -> None:
+                       install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER,
+                       persist_dir=PERSIST_DIR) -> None:
         if not live_tx_allowed(
             install_admitted=install_admitted,
             live_tx_admitted=live_tx_admitted,
             install_marker=install_marker,
             live_tx_marker=live_tx_marker,
+            persist_dir=persist_dir,
         ):
             raise CutoffRefused('LIVE_TX_ADMISSION_REQUIRED')
         self.cutoff.live_tx = True
+        self.persist_dir = persist_dir
 
     def tick(self, fd) -> dict:
         ctx = conservative_ctx(self.production, self.reader, self.inhibit_file)
@@ -110,25 +138,35 @@ class OwnerCutoffHook:
         self.last = self.cutoff.tick(fd, ctx)
         self.last['hook_live_tx'] = self.cutoff.live_tx
         self.last['decision'] = evaluate_cutoff(ctx)
+        self.last['persist'] = persist_status(self.persist_dir)
+        self.last['motion_admitted'] = persistent_motion_admitted(self.persist_dir)
+        self.last['traction_blocked'] = True
         return self.last
 
 
-def maybe_enable_live_tx(hook, *, install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER) -> bool:
-    """Enable cutoff TX only after both admitted markers exist.
+def maybe_enable_live_tx(hook, *, install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER,
+                         persist_dir=PERSIST_DIR) -> bool:
+    """Enable cutoff TX from persistent install, or from current-boot markers.
 
-    Missing markers keep live_tx false. This is the same OwnerCutoffHook,
-    not a second mechanism. Constructor still refuses live_tx=True.
+    Persistent records survive reboot and restore cutoff TX only. They never
+    admit motion. `/run` markers are current-boot admission, not persistence
+    proof. Missing both keeps live_tx false. Constructor still refuses
+    live_tx=True. Traction stays blocked.
     """
     if hook is None:
         return False
+    hook.persist_dir = persist_dir
     if getattr(getattr(hook, 'cutoff', None), 'live_tx', False) is True:
         return True
-    if not live_tx_allowed(
+    persist_ok = persistent_cutoff_installed(persist_dir)
+    markers_ok = live_tx_allowed(
         install_admitted=True,
         live_tx_admitted=True,
         install_marker=install_marker,
         live_tx_marker=live_tx_marker,
-    ):
+        persist_dir=persist_dir,
+    )
+    if not persist_ok and not markers_ok:
         return False
     try:
         hook.enable_live_tx(
@@ -136,8 +174,24 @@ def maybe_enable_live_tx(hook, *, install_marker=INSTALL_MARKER, live_tx_marker=
             live_tx_admitted=True,
             install_marker=install_marker,
             live_tx_marker=live_tx_marker,
+            persist_dir=persist_dir,
         )
     except Exception:
         return False
     return getattr(getattr(hook, 'cutoff', None), 'live_tx', False) is True
+
+
+def persist_cutoff_install(hook=None, *, persist_dir=PERSIST_DIR,
+                           install_admitted=False, live_tx_admitted=False) -> dict:
+    """Record installed cutoff. Does not admit motion."""
+    status = write_persistent_install(
+        persist_dir,
+        install_admitted=install_admitted,
+        live_tx_admitted=live_tx_admitted,
+    )
+    if hook is not None:
+        maybe_enable_live_tx(hook, persist_dir=persist_dir)
+    status['motion_admitted'] = False
+    status['traction_blocked'] = True
+    return status
 

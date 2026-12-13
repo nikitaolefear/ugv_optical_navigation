@@ -127,6 +127,8 @@ def parse_args(argv=None):
     parser.add_argument('--functional-brake-boot-id', help='Bench-approved functional brake lease for this boot')
     parser.add_argument('--brake-hold-only', action='store_true',
                         help='Bench GPIO17 verification with HOLD as the only brake message')
+    parser.add_argument('--first-motion-traction', action='store_true',
+                        help='Attach DAY42 traction behind STOP cutoff. Default off. Does not ARM.')
     parser.add_argument('--isolated-brake-cycle', choices=('VESC_ISOLATED_OPERATOR_PRESENT', 'VESC_ISOLATED_WEB_CONFIRM', 'VESC_ISOLATED_WEB_ONLY', 'VESC_ISOLATED_WEB_MANUAL'),
                         help='One explicitly approved stationary brake service cycle')
     pwm = parser.add_mutually_exclusive_group()
@@ -347,9 +349,11 @@ def main(*, interlock_io=None, native_interlock=None):
                 inhibit_file=args.inhibit_file, live_tx=False)
             enable_stop_cutoff_tx = maybe_enable_live_tx
             enable_stop_cutoff_tx(stop_cutoff)
+            production.stop_cutoff = stop_cutoff
         except Exception:
             stop_cutoff = None
             enable_stop_cutoff_tx = None
+            production.stop_cutoff = None
 
         from pathlib import Path
         from production_stop.web_arm import WebArm, arm_sender
@@ -852,6 +856,23 @@ def main(*, interlock_io=None, native_interlock=None):
                 if sent_at is not None:
                     heartbeat_sent_at = sent_at
         reader.bench_tick = owner_tick
+        if args.first_motion_traction:
+            import sys
+            root = os.environ.get('UGV_FIRST_MOTION_ROOT', '/var/lib/ugv-day42-first-motion')
+            lock = os.path.join(root, 'TRACTION.lock')
+            if os.path.isfile(lock):
+                raise SystemExit('TRACTION_LOCKED_EXISTING_HARDWARE')
+            if stop_cutoff is None:
+                raise SystemExit('STOP_CUTOFF_REQUIRED')
+            if root not in sys.path:
+                sys.path.insert(0, root)
+            from owner_wiring import attach_owner_traction
+            owner_tick = attach_owner_traction(
+                owner_tick, owner=production, reader=reader, encoder=encoder,
+                brake=brake, nav=nav, diagnostics=diagnostics, production=production,
+                inhibit_file=args.inhibit_file, hold_only=bool(args.brake_hold_only),
+                admitted=True, stop_cutoff=stop_cutoff)
+            reader.bench_tick = owner_tick
         stop_operations = {'STOP_STATUS': production.status}
         if not args.brake_hold_only:
             stop_operations['STOP_RESET'] = production.reset

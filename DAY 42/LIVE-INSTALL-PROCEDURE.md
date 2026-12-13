@@ -69,11 +69,14 @@ SHA256 бази: `6c4c0ac8367472b863eb93cd59faf755b1d4a8e6b726b650e0cc3f10475672
 4. Якщо хоча б одного маркера немає, `enable_live_tx()` не викликається, `live_tx` лишається false, `UGVSTOPC1` у serial не пишеться.
 5. `start_hold_only.py` як і раніше не вмикає `live_tx`.
 
-Правило маркерів:
-- обидва шляхи мають бути звичайними файлами
-- маркери створює лише пізніший допущений live-TX run після окремого допуску install і окремого допуску live TX
-- `/run` не переживає reboot; новий boot вимагає нового допуску
-- без маркерів Owner лишається `live_tx=false`
+Правило маркерів і persist:
+- `/run/ugv-day42-stop-cutoff/install-admitted` і `live-tx-admitted` — лише поточний boot-допуск live TX
+- `/run` не є постійним доказом install/readiness і не переживає reboot
+- постійний fail-closed запис: `/var/lib/ugv-day42-stop-cutoff/install-record` і `readiness`
+- після reboot валідний persist лишає cutoff встановленим і може відновити лише cutoff TX `UGVSTOPC1`
+- persist ніколи не вмикає рух і не знімає блок тяги
+- без persist і без `/run` маркерів Owner лишається `live_tx=false`; Lua без свіжого `UGVSTOPC1` все одно CUTOFF
+- деталі пізнішого live deploy: `DAY 42/PERSIST-CUTOFF-PROCEDURE.md`
 
 Після маркерів і Owner restart cutoff TX — це `UGVSTOPC1` `NAMED_VALUE_INT`, sys 255, comp 190, msgid 252, value 1.
 Це не ExternalNav TX. ExternalNav TX має лишатись OFF, sent 0.
@@ -149,3 +152,4 @@ Owner restart: зупинити `ugv-hmi.service`, очистити `/run/ugv-pi
 Live install після цього виправлення виконано з `live_tx=false`.
 Офлайн підготовлено Owner call site `maybe_enable_live_tx()`. Живий Owner цим документом не оновлюється.
 Live TX на ровері зараз не вмикається. Фізичний STOP не натискати.
+Офлайн persist реалізовано. Живий запис `/var/lib/ugv-day42-stop-cutoff/` цим документом не виконується.

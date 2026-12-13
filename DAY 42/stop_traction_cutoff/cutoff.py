@@ -84,6 +84,12 @@ def evaluate_cutoff(ctx: dict | None) -> CutoffDecision:
         reasons.append('NOT_HOLD')
     if ctx.get('owner_fresh') is not True:
         reasons.append('OWNER_STALE')
+    if ctx.get('rc_fresh') is not True:
+        reasons.append('RC_LOST')
+    if ctx.get('telemetry_fresh') is not True:
+        reasons.append('TELEMETRY_LOST')
+    if ctx.get('movement_permission') is not True:
+        reasons.append('MOVEMENT_PERMISSION')
     if ctx.get('heartbeat_fresh') is not True:
         reasons.append('STALE_HEARTBEAT')
     if ctx.get('lease_fresh') is not True:
