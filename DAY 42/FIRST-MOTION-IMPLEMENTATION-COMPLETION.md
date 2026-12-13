@@ -79,7 +79,7 @@ See `DAY 42/INSTALL-ROLLBACK.md`. After a separate admission: verify Stage B SHA
 
 ## GitHub SHA
 
-Recorded after commit, push, and remote verification.
+Published implementation SHA: `24dec3e4d1a882e28f4fab683b83f754c1e9b28f`.
 
 INTEGRATED PACKAGE READY: YES.
 
