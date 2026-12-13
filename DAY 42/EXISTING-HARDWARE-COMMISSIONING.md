@@ -160,7 +160,7 @@ reach, no ARM:
 
 Branch: `feature/ugv-day42-existing-hardware-commissioning`
 
-GitHub SHA: pending-pin
+GitHub SHA: d9ecdb0456b975d772a889e5db8a6bff3c1a228b
 
 ## Remaining blockers
 
