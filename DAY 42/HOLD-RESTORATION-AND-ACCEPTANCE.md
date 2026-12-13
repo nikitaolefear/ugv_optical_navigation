@@ -16,3 +16,13 @@ Startup baseline d704f94c9b2607e8f238ebcfd45359d420312761. Pinned SSH confirmed 
 Next: operator runs sudo -v in their existing Pi SSH terminal and confirms platform fixed, C/D physically isolated, both mechanisms clamped, reachable independent STOP and operator present, with explicit permission to stop and restore Owner for the two-parameter readback. Then verify ACCEPTED and continue from the [accepted DAY41 sequence](../DAY%2041/RESTORE-HOLD-AND-FC-READBACK.md). Separate admissions remain required for the single HOLD transition and both recorder windows. Do not repeat a failed recorder automatically.
 
 No new live acceptance evidence files were produced. Original [DAY42 startup evidence](STARTUP-READINESS.md) remains private on Windows. No code changes, merge or Pi Git operations.
+
+## Continued execution — HOLD restored
+
+The operator refreshed sudo and separately admitted exclusive readback and one MANUAL → HOLD transition. sudo -n true and live phase ACCEPTED were confirmed. The accepted two-parameter tool returned APPLY_ONLY=1.0 and SERVICE=0.0 from 1/1 at 11:30:56 UTC, exit 0. Owner 962 → 18115, POST_RESTORE_60S_PASS (61.174 s). Windows log SHA256 bc2abd304f47e59a1ef5c60dade4990bc6af196b294b25637efb6b0fd5a64f92.
+
+One SET_MODE attempt target 1 mode 4 at 11:33:17 UTC was confirmed by fresh HOLD/DISARMED heartbeat from 1/1. Owner restored as 20185. The original transition exited 1 on the first generic post-restore snapshot guard. The precise failed assertion was not logged. This result remains FAIL. The subsequent read-only snapshot showed all protections valid and phase ACCEPTED. The accepted restore-only entry point then observed 60.766 seconds, 51 samples all in HOLD/DISARMED, with Owner PID unchanged throughout and no new SET_MODE. RESTORE_ONLY_60S_PASS and pinned HOLD checker ready=true. Fresh PWM999/999, STOP/inhibit active, movement/RELEASE blocked and ExternalNav OFF/0. All three services active/running and zero restarts in the post-restore snapshot. USB events zero in covered recovery samples.
+
+Windows transition journal SHA256 d089cdd1ef9d0e027a2a5f8dab2f4b2d9767ad0ae9cc35540eff5f06a17d6890. Restore-only log SHA256 1662b900dba2f2066ee7b227387522f37322148c8973d284429bc7cc333a26e5. Private evidence remains in C:/Users/user/Documents/UGV-Day42-secure-20261213/startup/.
+
+At this checkpoint the 5MIN USB window is pending fresh admission. The 35MIN window requires its own admission after 5MIN PASS. LIVE MOTION remains BLOCKED.
