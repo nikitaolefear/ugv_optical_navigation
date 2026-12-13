@@ -1,0 +1,23 @@
+{
+  "source": "accepted DAY42 readback 92/92",
+  "baseline_sha": "f60ddea6f96cf69e2a95a7ee681c11429001d2bc",
+  "readback_sha256": "accd86c2de5c2441f5d14b30e48356f4c02555c45ab9df4eeb97e606d6de1bbe",
+  "firmware": "Rover 4.7.2",
+  "unchanged": {
+    "MODE2": 4,
+    "MODE_CH": 6,
+    "FS_THR_ENABLE": 1,
+    "FS_THR_VALUE": 910,
+    "FS_TIMEOUT": 1.5,
+    "FS_OPTIONS": 0,
+    "RC_OPTIONS": 34
+  },
+  "rollback": {
+    "MODE1": 0,
+    "MODE6": 10,
+    "INITIAL_MODE": 0,
+    "FS_ACTION": 0,
+    "MOT_THR_MIN": 6,
+    "MOT_THR_MAX": 100
+  }
+}
