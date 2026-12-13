@@ -179,21 +179,23 @@ SHA256 `eebbfd04fb0370e11d66c1c6f41dd3d32ccb08730ad16da5d6647630ab60cbb2`.
 
 Backup: `backup/ugv-day42-20261213-final`.
 Перший verified backup SHA: `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
-`origin/backup/ugv-day42-20261213-final` збігся з локальним SHA.
+Pin SHA після фіксації verified backup: `fe48408bb06413473bc9980d0c523b17c1b7c7a5`.
+`origin/backup/ugv-day42-20261213-final` після fast-forward = `fe48408bb06413473bc9980d0c523b17c1b7c7a5`.
 Проміжний обідній backup лишається: `backup/ugv-day42-20261213-midday` = `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
-Після pin-коміту backup fast-forward до pin SHA без force.
+Force не використовувався.
 
 ## Final GitHub SHA
 
 Документальний closeout: `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
-Pin SHA записується після цього pin-коміту і повторної remote verification.
+Pin verified SHA: `fe48408bb06413473bc9980d0c523b17c1b7c7a5`.
+Опублікований tip після цього запису звіряється `git ls-remote` і не підставляється сам у себе.
 
 ## Remote verification
 
-`git ls-remote` після push:
+`git ls-remote` після pin і fast-forward backup:
 
-- `origin/feature/ugv-day42-stop-traction-cutoff` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced`
-- `origin/backup/ugv-day42-20261213-final` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced`
+- `origin/feature/ugv-day42-stop-traction-cutoff` = `fe48408bb06413473bc9980d0c523b17c1b7c7a5`
+- `origin/backup/ugv-day42-20261213-final` = `fe48408bb06413473bc9980d0c523b17c1b7c7a5`
 - `origin/backup/ugv-day42-20261213-midday` = `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`
 - `origin/main` = `da29dd7d69333b7055c2aa26d1040a291973d80e`
 
@@ -262,7 +264,7 @@ DAY42 worktrees чисті:
 
 ALL DAY42 WORK SAVED: YES.
 
-GITHUB BACKUP VERIFIED: YES. `origin/backup/ugv-day42-20261213-final` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
+GITHUB BACKUP VERIFIED: YES. `origin/backup/ugv-day42-20261213-final` = `fe48408bb06413473bc9980d0c523b17c1b7c7a5`.
 
 READY FOR SAFE SHUTDOWN: YES після окремого фізичного підтвердження оператора. Вимкнення агент не виконує.
 

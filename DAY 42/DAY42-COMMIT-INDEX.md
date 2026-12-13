@@ -8,7 +8,8 @@
 
 Прийнятий стан до closeout: `feature/ugv-day42-stop-traction-cutoff` = `2f78ba1fcab440b07badbc3978402e3439bad6c3`.
 Документальний closeout: `017cf7e90f08ae1c1f4b483d891d66e7a789cced`.
-Фінальний documentary backup: `backup/ugv-day42-20261213-final` = `017cf7e90f08ae1c1f4b483d891d66e7a789cced` на момент першої remote verification.
+Pin verified SHA: `fe48408bb06413473bc9980d0c523b17c1b7c7a5`.
+Фінальний documentary backup: `backup/ugv-day42-20261213-final` = `fe48408bb06413473bc9980d0c523b17c1b7c7a5` після fast-forward.
 
 ## DAY42 feature refs
 
@@ -26,15 +27,16 @@ Local і remote SHA звірені 13.12.2026 після `git fetch` і `git ls-
 | Native MANUAL commissioning | CODEX CLOUD | `feature/ugv-day42-native-manual-commissioning` | `20fe2e01b1ae6c4a20826dd7a675a5c9cfbcd9cd` | `20fe2e01b1ae6c4a20826dd7a675a5c9cfbcd9cd` | Cloud preflight без live RC. RC MANUAL BLOCKED. Локальний tracking ref створено без checkout. |
 | STOP traction-cutoff до closeout | CURSOR №1 | `feature/ugv-day42-stop-traction-cutoff` | `2f78ba1fcab440b07badbc3978402e3439bad6c3` | `2f78ba1fcab440b07badbc3978402e3439bad6c3` | Cutoff встановлений. Persist після reboot підтверджений. Фізичний STOP прийнятий. VESC телеметрія відсутня. LIVE MOTION BLOCKED. |
 | Final closeout | CURSOR №1 | `feature/ugv-day42-stop-traction-cutoff` | `017cf7e90f08ae1c1f4b483d891d66e7a789cced` | `017cf7e90f08ae1c1f4b483d891d66e7a789cced` | Документальне закриття DAY42. Нових live-дій не було. |
+| Pin verified SHA | CURSOR №1 | `feature/ugv-day42-stop-traction-cutoff` | `fe48408bb06413473bc9980d0c523b17c1b7c7a5` | `fe48408bb06413473bc9980d0c523b17c1b7c7a5` | Зафіксовано verified backup SHA. Backup fast-forward без force. |
 
-Прийняті попередні SHA не переписуються. Pin-коміт після цього індексу лише фіксує verified SHA.
+Прийняті попередні SHA не переписуються. Наступний документальний запис не підставляє власний tip SHA.
 
 ## Backup refs
 
 | Ref | Local SHA | Remote SHA | Роль |
 | --- | --- | --- | --- |
 | `backup/ugv-day42-20261213-midday` | `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8` | `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8` | Обіднє збереження. Локальний ref був `03ecd7404776f577d949512ec8d97129d43495d3` і fast-forward до remote. |
-| `backup/ugv-day42-20261213-final` | `017cf7e90f08ae1c1f4b483d891d66e7a789cced` | `017cf7e90f08ae1c1f4b483d891d66e7a789cced` | Фінальний documentary backup DAY42. Після pin SHA fast-forward без force. |
+| `backup/ugv-day42-20261213-final` | `fe48408bb06413473bc9980d0c523b17c1b7c7a5` | `fe48408bb06413473bc9980d0c523b17c1b7c7a5` | Фінальний documentary backup DAY42 після pin fast-forward. |
 | `backup/ugv-day41-20261212-final` | `46b398ce58e84b7849f9e2c7094f912755018603` | той самий на момент DAY41 closeout | База DAY42. |
 | `backup/ugv-day41-20261212-cursor2` | `96164f74be12c864a1a490d2c07b646319862adf` | той самий на момент DAY41 | CURSOR №2 DAY41 closeout. База first-motion. |
 | `main` | `da29dd7d69333b7055c2aa26d1040a291973d80e` | `da29dd7d69333b7055c2aa26d1040a291973d80e` | Не змінювався. Не зливався. |
