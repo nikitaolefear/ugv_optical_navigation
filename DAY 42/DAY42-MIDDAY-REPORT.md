@@ -149,9 +149,9 @@ SHA256 `bfa0cf59f66b9179b2e95d8324f4ce9e6aa30f5faa129f015a893369aeffac28`.
 | RC | healthy, CH1=1500, CH2=1500, CH3=1504, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
 | Interlock | `physical_drive_interlocked=false`, `native_elrs_interlock=UNVERIFIED` |
 | Missions / recorder / exclusive | ключів mission/record/session у `/api/state` немає; процесів recorder/exclusive не знайдено |
-| Sole serial owner | свіжий helper не виконано: `sudo -n` повернув password required. Останній підтверджений sole serial owner після PARAM_SET: 79462 |
+| Sole serial owner | свіжий `fuser /dev/ttyACM1` без sudo: лише PID 79462 `python`. Інших власників немає |
 
-`sudo -n` FAIL не змінює live-стан. Це обмеження цього зрізу, не новий PASS serial ownership.
+Після збереження оператор підтвердив: ровер фізично нерухомий, обидва гальма затиснуті, тяга C/D ізольована. Raspberry Pi не вимикався. Штатне вимкнення можна готувати.
 
 ## GitHub на момент збору
 
@@ -185,6 +185,6 @@ Backup: `backup/ugv-day42-20261213-midday`.
 Поточна RC-практична робота збережена в цій гілці.
 Незавершений STOP traction-cutoff позначений WIP.
 Pi лишається увімкненим.
-Вимкнення Pi — лише після збереження і фізичного підтвердження оператора.
+Збереження виконано. Оператор підтвердив фізичну безпеку. Pi лишається увімкненим до штатного вимкнення.
 
 LIVE MOTION: BLOCKED.
