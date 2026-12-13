@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `8651c27e4cc1b771feb2de05840dccd47ea9cfe8`.
+Поточний GitHub SHA: `668a5aa7c7db6732921ffcab811dcb0dfba12046`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
@@ -706,7 +706,7 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 
 Процедури:
 - `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано; reboot check: persist збережено, `UGVSTOPC1` підтверджено після `sudo -v`
-- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — лівий стік уперед записано, PWM 1500; чекає лівий стік назад; DUTY_NOT_OBSERVED
+- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — лівий стік назад записано, PWM 1500; чекає нейтраль; DUTY_NOT_OBSERVED
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
 ## Допущений reboot persistence check: WAITING_FOR_OPERATOR_REBOOT
@@ -929,11 +929,35 @@ SA/SB/SC/SD вгору. Правий стік близько нейтралі.
 PWM 1500 при CH3=2011 є DISARMED командою, не виміром duty VESC.
 DUTY_NOT_OBSERVED: DISARMED шлях виміру duty відсутній.
 
-Лівий стік назад ще не спостерігався.
+## Лівий стік назад
+
+Короткий зріз перед вікном, Pi UTC 17:36:25: CH3=2011, HOLD/DISARMED, STOP latch, APPLY.
+Вікно reverse 17:36:34–17:36:35 UTC: CH3 пішов 1491 → 988. Лівий стік назад спостерігався.
+До exclusive PWM, Pi UTC 17:36:39: CH3=988, HOLD/DISARMED, STOP latch, APPLY.
+
+Exclusive `SERVO_OUTPUT_RAW` 17:36:44–17:36:48 UTC, поки лівий стік назад:
+- HEARTBEAT HOLD / DISARMED, `base_mode=1`
+- servo1/3/4 = 1500/1500/1500
+- servo5/6 = 999/999
+- PARAM_SET false, Lua не змінювалась
+- Owner restore PID 9781 → 10722
+
+Після restore, Pi UTC 17:36:51: HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`, CH3=988.
+SA/SB/SC/SD вгору. Правий стік близько нейтралі.
+`UGVSTOPC1` 82 кадри за 3 s від Owner PID 10722.
+Тяга лишається заблокованою. `--first-motion-traction` вимкнений.
+
+PWM 1500 при CH3=988 є DISARMED командою, не виміром duty VESC.
+DUTY_NOT_OBSERVED.
+
+Вікно нейтралі після reverse 17:36:57–17:38:57 UTC, 120 s: CH3 лишався 988. Нейтраль не спостерігалась.
+Після вікна зріз Pi UTC 17:39:02: HOLD/DISARMED, STOP latched, inhibit, APPLY, TX OFF, `movement_allowed=false`, CH3=988, Owner PID 10722.
+Автоматичного ARM/RELEASE/RESET/руху під час утримання лівого стіка назад не було.
+Нейтраль після reverse ще потрібна, щоб підтвердити відсутність auto-resume після повернення стіка.
 
 ## Залишкові блокери
 
-- Потрібна дія оператора: лівий стік назад, потім нейтраль, без ARM і без руху.
+- Потрібна дія оператора: лівий стік у нейтраль після reverse, без ARM і без руху.
 - DUTY_NOT_OBSERVED. PWM не є duty.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Production cutoff не прийнятий як дозволений рух.
@@ -944,8 +968,7 @@ DUTY_NOT_OBSERVED: DISARMED шлях виміру duty відсутній.
 
 ## Наступний практичний крок
 
-Оператор відхиляє лівий стік назад і тримає його, поки триває наступне вікно спостереження.
-Потім нейтраль.
+Оператор повертає лівий стік у нейтраль і тримає його, поки триває наступне вікно спостереження.
 ARM, RELEASE, STOP RESET, рух і фізичний STOP не виконувати.
 Duty VESC лишається неспостереженим. PWM не є duty.
 Перший ручний прогін не починати.
