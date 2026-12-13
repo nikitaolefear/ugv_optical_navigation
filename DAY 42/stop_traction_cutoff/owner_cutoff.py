@@ -1,8 +1,8 @@
 """Owner-side STOP traction cutoff. Default is offline / no live TX.
 
 Uses the existing Owner fd. Does not open a second serial port, ARM, RELEASE,
-STOP RESET, or raise duty. Live SET_MODE / DISARM stay unsent unless a later
-separate admission sets live_tx=True. This task never sets that flag.
+STOP RESET, or raise duty. Live TX stays off unless a later admitted install
+calls OwnerCutoffHook.enable_live_tx(). Repo default remains live_tx=False.
 """
 from __future__ import annotations
 

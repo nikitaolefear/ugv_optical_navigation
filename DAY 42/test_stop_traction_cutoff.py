@@ -11,10 +11,15 @@ sys.path.insert(0, str(HERE / 'stop_traction_cutoff'))
 
 from cutoff import DUTY_LIMIT, evaluate_cutoff, native_manual_conflict  # noqa: E402
 from isolated_check import evaluate_isolated_check  # noqa: E402
+from live_install_plan import evaluate_install_plan  # noqa: E402
 from owner_cutoff import OwnerStopCutoff  # noqa: E402
-from wire import CUTOFF, WIRE_NAME, decode_cutoff, pack_cutoff  # noqa: E402
+from owner_hook import OwnerCutoffHook, live_tx_allowed  # noqa: E402
+from wire import CUTOFF, WIRE_NAME, CutoffRefused, decode_cutoff, pack_cutoff  # noqa: E402
 
 LUA = HERE / 'stop_traction_cutoff' / 'ugv_stop_cutoff.lua'
+BRAKE_LUA = HERE / 'stop_traction_cutoff' / 'ugv_brake.lua'
+HOLD_RUNNER = HERE / 'owner_candidate' / 'hold_runner.py'
+START_HOLD = HERE / 'owner_candidate' / 'start_hold_only.py'
 
 
 def safe_ctx(**overrides):
@@ -117,6 +122,54 @@ class CutoffTests(unittest.TestCase):
         self.assertIn('UGVSTOPC1', text)
         self.assertNotIn('vehicle:set_steering_and_throttle(', text)
         self.assertNotIn('arming:arm', text)
+
+    def test_merged_brake_lua_is_single_autoload_candidate(self):
+        text = BRAKE_LUA.read_text(encoding='utf-8')
+        self.assertIn('UGVBRAKE03', text)
+        self.assertIn('UGVSTOPC1', text)
+        self.assertIn('vehicle:set_mode(STOP_HOLD_MODE)', text)
+        self.assertIn('arming:disarm()', text)
+        self.assertIn('set_output_pwm(94', text)
+        self.assertIn('set_output_pwm(95', text)
+        self.assertNotIn('vehicle:set_steering_and_throttle(', text)
+        self.assertNotIn('arming:arm', text)
+        self.assertIn('single autoload /APM/scripts/ugv_brake.lua', text)
+
+    def test_owner_hook_default_live_tx_false(self):
+        hook = OwnerCutoffHook(live_tx=False)
+        result = hook.tick(None)
+        self.assertFalse(result['live_tx'])
+        self.assertEqual(result['written'], 0)
+        self.assertFalse(live_tx_allowed())
+        with self.assertRaises(CutoffRefused):
+            OwnerCutoffHook(live_tx=True)
+        with self.assertRaises(CutoffRefused):
+            hook.enable_live_tx()
+
+    def test_owner_candidate_calls_hook_after_brake_tick(self):
+        text = HOLD_RUNNER.read_text(encoding='utf-8')
+        self.assertIn('from production_stop.owner_hook import OwnerCutoffHook', text)
+        self.assertIn('live_tx=False', text)
+        brake_at = text.index('brake.tick(fd)')
+        hook_at = text.index('stop_cutoff.tick(fd)')
+        production_at = text.index('production.tick()')
+        self.assertLess(brake_at, hook_at)
+        self.assertLess(hook_at, production_at)
+        start = START_HOLD.read_text(encoding='utf-8')
+        self.assertNotIn('live_tx', start)
+        self.assertNotIn('stop-cutoff-live-tx', start)
+
+    def test_install_plan_blocked_without_remaining_admissions(self):
+        result = evaluate_install_plan({}, {'hold': True, 'disarmed': True, 'stop_latch': True})
+        self.assertEqual(result['status'], 'BLOCKED')
+        self.assertEqual(result['live_install'], 'NOT_RUN')
+        self.assertFalse(result['live_tx_default'])
+        self.assertEqual(result['autoload_lua'], '/APM/scripts/ugv_brake.lua')
+        self.assertEqual(result['forbidden_second_autoload'], '/APM/scripts/ugv_stop_cutoff.lua')
+        self.assertFalse(result['param_set']['web_direct_lua_install'])
+        self.assertTrue(result['param_set']['install_web_release_15s_force_apply_only'])
+        self.assertIn('LIVE_TX_SEPARATE_ADMISSION_REQUIRED', result['reasons'])
+        self.assertEqual(result['live_motion'], 'BLOCKED')
 
     def test_isolated_check_blocked_without_admission(self):
         result = evaluate_isolated_check({}, {'disarmed': True, 'hold': True, 'stop_latch': True, 'inhibit': True, 'cd_isolated': True})

@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `7f9a7127bcc7014ff6e9b290b810b29f8189542d`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff не прийнятий і live не встановлений.
@@ -201,6 +201,34 @@ Exclusive window `SERVO_OUTPUT_RAW` у цьому вікні не відкрив
 Немає автоматичного відновлення команд тяги.
 Lua cutoff на Pixhawk відсутня. Owner `UGVSTOPC1` live TX вимкнений.
 
+## Підготовлена процедура live install
+
+Live install лишається невиконаним. Підготовлено лише репозиторій.
+Процедура: `DAY 42/LIVE-INSTALL-PROCEDURE.md`.
+
+STOP cutoff входить через єдиний autoload `ugv_brake.lua`.
+Кандидат: `DAY 42/stop_traction_cutoff/ugv_brake.lua`.
+База: живий Lua `b28b96418fbd8fd42ea688d2047123a1053da149b60b5f7e11144cb60c2787bf`.
+`ugv_stop_cutoff.lua` не ставиться як другий autoload.
+Кандидат зберігає APPLY на SERVO 94/95, ставить HOLD+DISARM, не робить ARM/RELEASE.
+
+Owner TX: `start_hold_only.py` не вмикає `live_tx`.
+Виклик `OwnerCutoffHook` підготовлений у `DAY 42/owner_candidate/hold_runner.py`,
+у `owner_tick` після `brake.tick(fd)`.
+Default `live_tx=false`. Увімкнення TX лише після окремого install і live-TX допуску.
+
+PARAM_SET:
+`DAY 30/web-direct-lua-install.py` параметри лише читає.
+Якщо `UGVB_APPLY_ONLY=1` і `UGVB_SERVICE=0` уже стоять, заміна Lua можлива без PARAM_SET.
+`DAY 30/install-web-release-15s.sh` робить PARAM_SET APPLY-only і без окремого допуску не використовується.
+
+Lua restart і Owner restart вимагають PWM гальм 999/999 APPLY.
+Під час restart останній APPLY PWM лишається на виході.
+
+Read-only звірка живих файлів, без exclusive window:
+boot `4e0a2473-5b51-4fec-9323-c2606cefbb1b`, Owner PID 4731.
+Живі файли і служби не змінювались.
+
 ## Реалізовані зміни
 
 Офлайн-пакет, live install не виконувався:
@@ -208,9 +236,14 @@ Lua cutoff на Pixhawk відсутня. Owner `UGVSTOPC1` live TX вимкне
 - `DAY 42/stop_traction_cutoff/cutoff.py` — fail-closed рішення для обох VESC
 - `DAY 42/stop_traction_cutoff/wire.py` — Owner `NAMED_VALUE_INT` `UGVSTOPC1`
 - `DAY 42/stop_traction_cutoff/owner_cutoff.py` — Owner tick, `live_tx=false`
-- `DAY 42/stop_traction_cutoff/ugv_stop_cutoff.lua` — HOLD + DISARM, без ARM/RELEASE
+- `DAY 42/stop_traction_cutoff/owner_hook.py` — Owner hook, TX лише після пізнішого допуску
+- `DAY 42/stop_traction_cutoff/ugv_brake.lua` — єдиний autoload кандидат: гальма APPLY + HOLD/DISARM
+- `DAY 42/stop_traction_cutoff/ugv_stop_cutoff.lua` — довідковий контракт, не другий autoload
+- `DAY 42/stop_traction_cutoff/live_install_plan.py` — офлайн planner, live install NOT_RUN
+- `DAY 42/owner_candidate/` — кандидат `hold_runner.py`, незмінений launcher, production_stop modules
+- `DAY 42/LIVE-INSTALL-PROCEDURE.md` — підготовлена процедура
 - `DAY 42/stop_traction_cutoff/isolated_check.py` — підготовка ізольованої перевірки
-- `DAY 42/test_stop_traction_cutoff.py` — 12/12 PASS
+- `DAY 42/test_stop_traction_cutoff.py` — 16/16 PASS
 
 Live Owner не змінювався. Lua на Pixhawk не встановлювалась. `--first-motion-traction` не вмикався.
 
@@ -226,17 +259,17 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 | Автоматичне відновлення ARM/RELEASE/RESET/руху | не спостерігалось |
 | Traction PWM на новому boot | 1500/1500/1500, DISARMED нейтраль; гальма 999/999 |
 | Owner | PID 4731, єдиний serial owner |
-| Live install cutoff | BLOCKED; файли і служби не змінювались |
+| Live install cutoff | не виконано; підготовлено офлайн |
 | Lua cutoff на Pixhawk | не встановлено |
 | Owner `UGVSTOPC1` live TX | вимкнено |
 | Прийняття production cutoff | не прийнято |
 
 ## Залишкові блокери
 
-- Немає наявної DAY42 процедури live install Lua cutoff і Owner TX.
-- Наявний Lua install path пише лише `ugv_brake.lua`; зайвий autoload `.lua` не допущений inventory.
-- Живий Owner не має інтеграції `OwnerStopCutoff` / `UGVSTOPC1`.
-- Наявний Lua/Owner install script вимагає PARAM_SET APPLY-only, а цей допуск PARAM_SET забороняє.
+- Live install ще не допущений як виконуваний крок: процедура підготовлена, виконання закрите.
+- Потрібні окремі допуски: Owner update, Lua swap, Lua restart, Owner restart, live TX.
+- PARAM_SET APPLY-only потрібен лише якщо параметри ще не `UGVB_APPLY_ONLY=1` / `UGVB_SERVICE=0`.
+- Живий Owner і живий `ugv_brake.lua` ще без cutoff.
 - Production traction live install: не виконаний.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
@@ -247,15 +280,18 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 
 ## Наступний практичний крок
 
-Не імпровізувати live install.
-Спочатку потрібна окрема підготовлена і допущена процедура, яка використовує наявний шлях, а не другий механізм відсікання:
+Не виконувати live install зараз.
+Наступний крок — окремий допуск на виконання вже підготовленої процедури `DAY 42/LIVE-INSTALL-PROCEDURE.md`.
 
-1. Визначити, як cutoff Lua потрапляє на Pixhawk через наявний єдиний autoload `ugv_brake.lua`, без зайвого `/APM/scripts/*.lua`.
-2. Визначити Owner update path: куди в живому payload підключається `OwnerStopCutoff` і як вмикається `live_tx` без ARM/RELEASE/руху.
-3. Окремо допустити або заборонити PARAM_SET APPLY-only gate наявного install script.
-4. Окремо допустити Lua restart після зміни файлу, з PWM 999/999 і фізичним підтвердженням гальм.
+Перед виконанням ще потрібні:
 
-До появи такої процедури live install лишається BLOCKED.
+- свіжий HOLD/DISARMED і STOP latch
+- фізичне підтвердження: ровер зафіксований, гальма затиснуті, C/D ізольовані, фізичний STOP досяжний, оператор присутній
+- `sudo -n` або операторський `sudo -v`
+- окремі допуски Owner update, Lua swap єдиного `ugv_brake.lua`, Lua restart, Owner restart
+- окремий допуск live TX після install
+- PARAM_SET допуск лише якщо APPLY-only параметри ще не стоять
+
 Перший ручний прогін не готувати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
