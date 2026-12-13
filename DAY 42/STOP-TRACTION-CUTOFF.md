@@ -4,7 +4,8 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `810936ee3d10c3ed534d07c6a9b0517bb0f79567`.
+Поточний GitHub SHA: `324b576af4a178263cba7f35b621c8a8e45e8524`.
+База цього запуску: `324b576af4a178263cba7f35b621c8a8e45e8524`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
@@ -16,6 +17,8 @@ Persist записи збереглись. `/run` маркери відсутн�
 ARM, RELEASE, STOP RESET, рух, PARAM_SET і safety bypass не виконувались.
 Фізичний STOP повторно не натискався.
 USB/HOLD аудити і TX map повторно не виконувались.
+Обидва VESC зараз фізично знеструмлені. Живлення VESC у цьому запуску не подавалось.
+DISARMED stick checks у цьому запуску не повторювались.
 Приватні Windows-докази в Git не входять.
 
 ## Два різні механізми STOP
@@ -983,9 +986,51 @@ DUTY_NOT_OBSERVED: DISARMED шлях виміру duty не з’явився.
 
 Статус етапу: DISARMED stick/PWM спостереження записані. Duty VESC не спостерігався. Перший ручний прогін не допущений.
 
+## Підготовка подачі живлення VESC C/D
+
+Обидва VESC зараз фізично знеструмлені.
+У цьому запуску живлення не подавалось.
+DISARMED stick checks, TX map, ELRS map, USB/HOLD аудити і фізичний STOP не повторювались.
+ARM, RELEASE, STOP RESET і рух не виконувались.
+
+Короткий read-only зріз, Pi UTC 17:42:47, uptime 923.01 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `b1efeac9-4748-4679-8426-54d46ab4f252` |
+| Owner | PID 14112, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Movement | `movement_allowed=false` |
+| Канали | CH1=1500, CH2=1500, CH3=1495, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| Persist | валідний, `traction=BLOCKED`, `motion=BLOCKED`, `auto_resume=0` |
+| `UGVSTOPC1` | 80 кадрів за 3 s |
+| `--first-motion-traction` | не в командному рядку Owner |
+| `sudo -n true` | PASS |
+
+Канали відповідають SA/SB/SC/SD вгору і нейтралі лівого стіка та правого стіка.
+Stick checks у цьому запуску не виконувались.
+
+Підготовлено:
+- `DAY 42/VESC-POWER-ON-PROCEDURE.md`
+- `DAY 42/VESC-TELEMETRY-INTERFACE.md`
+- `DAY 42/DRIVE-ACCEPTANCE-PROCEDURE.md`
+
+Наявного live-інтерфейсу телеметрії VESC немає: duty cycle, RPM, motor current, battery current, fault codes VESC не спостерігаються.
+Найближчі наявні шляхи — Pixhawk PWM команди, Owner brake PWM, `UGVSTOPC1` і програмний `DUTY_LIMIT = 0.02`. Це не телеметрія VESC.
+`SERVO_OUTPUT_RAW` / PWM не є duty.
+
+Програмний ліміт команди ±0.02 підтверджується з установленого Owner `cutoff.py` без запуску моторів.
+Фактичний ліміт VESC ±0.02 без запуску моторів вимагає живлення VESC і читання конфігурації або телеметрії. VESC Tool на Pi відсутній. У цьому запуску живлення не подавалось, тому фактичний ліміт VESC не підтверджений.
+
 ## Залишкові блокери
 
-- DUTY_NOT_OBSERVED. PWM не є duty. Ліміт VESC duty ±0.02 на живому виході не підтверджений.
+- VESC C/D знеструмлені. Подача живлення чекає окремого допуску оператора.
+- Наявного live-інтерфейсу телеметрії VESC немає.
+- DUTY_NOT_OBSERVED. PWM не є duty. Фактичний ліміт VESC duty ±0.02 не підтверджений.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Production cutoff не прийнятий як дозволений рух.
 - `native_elrs_interlock=UNVERIFIED`.
@@ -995,10 +1040,11 @@ DUTY_NOT_OBSERVED: DISARMED шлях виміру duty не з’явився.
 
 ## Наступний практичний крок
 
-Потрібен окремий допуск і наявний DISARMED/ізольований шлях виміру VESC duty, якщо duty ±0.02 має бути підтверджений.
+Батьківський агент передає оператору точний текст допуску з `DAY 42/VESC-POWER-ON-PROCEDURE.md`.
+Після допуску лише оператор подає живлення на VESC C/D. Платформа лишається закріпленою, тяга заблокованою, мотори без команди.
 PWM не є duty.
 Перший ручний прогін не починати.
 
-Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, live TX enable без нового допуску, зміна файлів Owner, reboot агентом.
+Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, live TX enable без нового допуску, зміна файлів Owner, reboot агентом, подача живлення VESC агентом.
 
 LIVE MOTION: BLOCKED.
