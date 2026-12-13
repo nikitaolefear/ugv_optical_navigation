@@ -4,11 +4,12 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `ea800847041682abc46ff608aecd1bec385f0acf`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
-Ізольована DISARMED-перевірка записана. Компонент production cutoff не прийнятий.
+Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
+Компонент production cutoff не прийнятий і live не встановлений.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET, live install і safety bypass не виконувались.
-Живлення після фізичного аварійного STOP не відновлювалось.
+Фізичний STOP повторно не натискався.
 Приватні Windows-докази в Git не входять.
 
 ## Два різні механізми STOP
@@ -23,54 +24,76 @@ ARM, RELEASE, STOP RESET, рух, PARAM_SET, live install і safety bypass не 
 Програмний STOP latch уже був активний до фізичного натискання.
 Фізичний аварійний STOP — окрема апаратна подія.
 
-## Стан обладнання
+## Прийнятий фізичний STOP і гальма
 
-Boot ізольованої перевірки: `bfaeb733-d222-49eb-8db1-85b0321cc8cd`.
+Оператор натиснув фізичний аварійний STOP. Результат прийнятий. Повторного тесту power cut не було.
 
-Останній живий зріз до фізичного аварійного STOP, 16:10:16 UTC:
+Підтвердження оператора після повного зняття живлення:
+
+- обидва механічні гальма лишились фізично затиснутими
+- ровер зафіксований
+- тяга C/D ізольована
+- оператору дозволено відновити електричне живлення стандартною операторською процедурою
+
+Агент живлення не відновлював і power-cycle не робив.
+Фізичне утримання гальм — спостереження оператора, не PWM і не програмний GPIO17/Owner STOP.
+
+## Ізольована перевірка до power cut
+
+Boot до знеструмлення: `bfaeb733-d222-49eb-8db1-85b0321cc8cd`.
+Останній Owner до power cut: PID 17701.
+
+| Фаза | Результат |
+| --- | --- |
+| A baseline | HOLD/DISARMED, програмний STOP latch, APPLY, TX OFF |
+| B rest | `SERVO_OUTPUT_RAW` servo1/3/4=1500, servo5/6=999 |
+| C лівий стік уперед | CH3=2011. servo1/3/4 лишились 1500 |
+| D лівий стік назад | CH3=988. servo1/3/4 лишились 1500 |
+| E нейтраль і фізичний STOP | CH3=1496. Далі фізичний аварійний STOP. `EXPECTED_POWER_CUT` |
+
+Поки DISARMED, відхилення лівого стіка не змінювало traction PWM 1500/1500/1500.
+Це спостереження PWM команди, не вимір duty VESC.
+Це не доказ live production cutoff після майбутнього ARM.
+
+## Startup після операторського відновлення живлення
+
+Це новий boot. Старі допуски не переносились, крім поточної інструкції короткого захищеного startup.
+
+Коротке вікно probe: SSH з’явився о 16:17:03 UTC після трьох timeout.
+Зріз Owner: Pi UTC 16:07:34, uptime 22.88 s. Команд керування не було.
 
 | Перевірка | Результат |
 | --- | --- |
 | SSH | PASS, `ugvs2@192.168.110.60` |
-| Owner | PID 17701, єдиний serial owner `/dev/ttyACM1` |
-| FC | HOLD / DISARMED |
+| Pi boot | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| Попередній boot | `bfaeb733-d222-49eb-8db1-85b0321cc8cd` |
+| Owner | PID 967, NRestarts 0, active/running, єдиний serial owner |
+| Gateway | PID 969 |
+| Auth | PID 1550 |
+| FC | HOLD / DISARMED, firmware 4.7.2 |
 | Програмний STOP | latched, `reset_available=false`, GPIO17 FRONT=`RELEASED` |
 | Inhibit | YES |
 | Movement | `movement_allowed=false` |
-| Brake PWM | 999/999 APPLY |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
 | ExternalNav TX | OFF, sent 0 |
-| ELRS | present/enabled/health=true |
+| ELRS | present/enabled/health=true, `rc_state=FRESH` |
 | Канали | CH1=1500, CH2=1500, CH3=1496, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
 | Interlock | `physical_drive_interlocked=false`, `native_elrs_interlock=UNVERIFIED` |
+| `sudo -n true` | FAIL, password required |
 
-SA/SB/SC/SD вгору. Лівий стік уже повернутий близько до нейтралі після reverse. Правий стік у нейтралі.
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
 
-Після команди оператор натиснув фізичний аварійний STOP.
-Одна коротка перевірка о 16:12:14 UTC: ping timeout, SSH timeout, Owner/телеметрія недоступні.
-Записано `EXPECTED_POWER_CUT`.
-Повторних reconnect, exclusive window, Owner restore і power restore не було.
+Немає автоматичного ARM: `pixhawk_disarmed=true`.
+Немає автоматичного RELEASE: `brake_release=HOLD`.
+Немає автоматичного STOP RESET: `reset_available=false`.
+Немає дозволу руху: `movement_allowed=false`.
+ExternalNav TX лишився OFF.
 
-Поки Pi без живлення, програмно неможливо далі читати HOLD, latch, PWM і telemetry.
-Фізичне утримання гальм після зняття живлення зараз може підтвердити лише оператор/апаратура, не Owner.
-
-## Параметри Pixhawk на цьому boot, поки живлення було
-
-Owner cache: `INITIAL_MODE=4`, `FS_ACTION=2`, `MODE_CH=6`.
-`MODE1`, `MODE6`, `MOT_THR_MAX` у cache не було.
-Окремий PARAM_VALUE readback у exclusive window не відкривався.
-`MOT_THR_MAX=5` не є лімітом duty VESC ±0.02.
-
-## Конфлікт native ELRS MANUAL і project STOP
-
-Rover 4.7.2 `ModeManual::update()` передає газ лівого стіка в `g2.motors.set_throttle()`.
-Поки DISARMED, `set_throttle()` ігнорує газ, а `output()` примусово ставить throttle 0.
-Після ARM native MANUAL застосовує газ. Brake Lua керує лише SERVO5/6.
-
-Програмний STOP: GPIO17 → Pi → Owner → brake APPLY.
-APPLY гальма не є відсіканням команд тяги на обидва VESC.
-Фізичний аварійний STOP знімає живлення ровера. Це інший захист.
-
-Live cutoff через HOLD+DISARM на Pixhawk не встановлювався.
+Owner diagnostics показали гальма 999/999 і не показали traction PWM.
+Exclusive window `SERVO_OUTPUT_RAW` не відкривався: `sudo -n` вимагає пароль.
+Оператор має виконати `sudo -v`, якщо потрібне підтвердження servo1/3/4 після нового boot.
+Без цього зрізу traction PWM після power restore лишається неперевіреним на новому boot.
+Попередній DISARMED PWM 1500 належить старому boot і на новий boot не переноситься як live readback.
 
 ## Реалізовані зміни
 
@@ -85,64 +108,50 @@ Live cutoff через HOLD+DISARM на Pixhawk не встановлювавс�
 
 Live Owner не змінювався. Lua на Pixhawk не встановлювалась. `--first-motion-traction` не вмикався.
 
-## Ізольована перевірка
-
-Допуск: без ARM, RELEASE, STOP RESET і руху. Тяга C/D ізольована.
-Спостереження PWM тяги: короткі exclusive windows `SERVO_OUTPUT_RAW`, Owner stop/restore.
-
-| Фаза | Результат |
-| --- | --- |
-| A baseline | HOLD/DISARMED, програмний STOP latch, APPLY, TX OFF. Exclusive window тоді не відкривався: `sudo -n` вимагав пароль |
-| B rest | Owner 964 → 12316. `SERVO_OUTPUT_RAW` servo1/3/4=1500, servo5/6=999. HEARTBEAT DISARMED HOLD |
-| C лівий стік уперед | CH3=2011. servo1/3/4 лишились 1500. Owner 12316 → 14692 |
-| D лівий стік назад | CH3=988. servo1/3/4 лишились 1500. Owner 14692 → 17701 |
-| E нейтраль і фізичний STOP | CH3=1496 до натискання. Далі фізичний аварійний STOP. `EXPECTED_POWER_CUT` |
-
-Поки DISARMED, відхилення лівого стіка не змінювало traction PWM 1500/1500/1500.
-Це спостереження PWM команди, не вимір duty VESC.
-Це не доказ live production cutoff після майбутнього ARM.
-
-Програмний no-auto-resume після фізичного power cut зараз не продовжувався: Pi недоступний.
-Автоматичний рух після повернення живлення заборонений. Це треба перевірити лише після окремого допуску на відновлення живлення.
-
-Гальма мають фізично тримати ровер після зняття живлення.
-PWM 999/999 APPLY до power cut не є фізичним доказом затиску після знеструмлення.
-
 ## Стан аварійного відсікання тяги
 
 | Шар | Стан |
 | --- | --- |
-| Фізичний аварійний STOP / power cut | виконано оператором; живлення зараз зняте |
-| Програмний STOP latch / Owner APPLY | був активний до power cut |
-| HOLD / DISARMED | був активний до power cut |
-| DISARMED stick observation | PWM тяги лишався 1500 |
+| Фізичний аварійний STOP / power cut | прийнято; повторно не тестувалось |
+| Гальма після power loss | обидва механічні гальма лишились затиснутими, підтвердження оператора |
+| Новий boot після power restore | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| HOLD / DISARMED | підтверджено на новому boot |
+| Програмний STOP latch / inhibit / APPLY | підтверджено на новому boot |
+| Автоматичне відновлення ARM/RELEASE/RESET/руху | не спостерігалось |
+| Traction PWM на новому boot | не зчитано: потрібен `sudo -v` для exclusive window |
 | Lua cutoff на Pixhawk | не встановлено |
 | Owner `UGVSTOPC1` live TX | вимкнено |
-| Фізичне утримання гальм після power loss | потрібне окреме підтвердження оператора |
-| Немає автоматичного руху після повернення живлення | NOT RUN, чекає окремого допуску на power restore |
 | Прийняття production cutoff | не прийнято |
 
 ## Залишкові блокери
 
 - Live install cutoff Lua / Owner TX: не допущений, не виконаний.
 - Production traction live install: не виконаний.
+- Traction PWM `SERVO_OUTPUT_RAW` на новому boot не зчитано: `sudo -n` вимагає пароль.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
 - PWM не є виміром duty VESC.
-- Фізичне утримання гальм після зняття живлення ще не записане як окреме підтвердження в цій задачі.
-- No-auto-resume після повернення живлення не перевірявся: power restore не допускався.
-- `MODE1` / `MODE6` / `MOT_THR_MAX` на цьому boot без PARAM_VALUE readback.
-- Ровер зараз без живлення. Будь-яке відновлення живлення потребує окремого підтвердження оператора.
+- `MODE1` / `MODE6` / `MOT_THR_MAX` на новому boot без PARAM_VALUE readback.
+- LIVE MOTION лишається BLOCKED.
 
 ## Наступний практичний крок
 
-Не відновлювати живлення зараз.
-Не power-cycle.
-Не просити оператора вмикати ровер у цій задачі.
+Live install у цьому прогоні не виконувався.
 
-Чекати окремого підтвердження оператора перед будь-яким power restore.
-Після такого допуску спочатку короткий read-only startup: новий boot, HOLD/DISARMED, програмний STOP latch, inhibit, APPLY, TX OFF.
-Окремо підтвердити, що гальма фізично тримали ровер без живлення і що після повернення живлення немає автоматичного руху.
+Готовий програмний компонент:
+
+1. `DAY 42/stop_traction_cutoff/ugv_stop_cutoff.lua` — Pixhawk Lua: HOLD + DISARM, без ARM/RELEASE.
+2. `DAY 42/stop_traction_cutoff/owner_cutoff.py` — Owner tick, зараз `live_tx=false`.
+3. `DAY 42/stop_traction_cutoff/wire.py` — пакет `UGVSTOPC1`.
+4. `DAY 42/stop_traction_cutoff/cutoff.py` — fail-closed рішення для обох VESC.
+
+Перед live install ще потрібні:
+
+- окремий допуск оператора на live install Lua і Owner TX
+- свіже фізичне підтвердження на новому boot: ровер зафіксований, гальма затиснуті, C/D ізольовані, фізичний STOP досяжний, оператор присутній
+- `sudo -v` в SSH оператора, якщо install або PWM read потребують root
+- короткий exclusive `SERVO_OUTPUT_RAW` після `sudo -v`, щоб підтвердити traction PWM на новому boot
+
+Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
 
 LIVE MOTION: BLOCKED.
-ARM, RELEASE, STOP RESET і рух цим завданням не дозволені.
