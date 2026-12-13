@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `bd264947f4d1fd5a9656ae92571d48a4288bfce2`.
+Поточний GitHub SHA: `5c5e9f867875da07c22218182ca11c012ef3e433`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
@@ -706,7 +706,7 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 
 Процедури:
 - `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано; reboot check: persist збережено, `UGVSTOPC1` підтверджено після `sudo -v`
-- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — лівий стік назад записано, PWM 1500; чекає нейтраль; DUTY_NOT_OBSERVED
+- `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — DISARMED stick/PWM етап завершено; DUTY_NOT_OBSERVED; перший прогін не допущений
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
 ## Допущений reboot persistence check: WAITING_FOR_OPERATOR_REBOOT
@@ -950,15 +950,42 @@ SA/SB/SC/SD вгору. Правий стік близько нейтралі.
 PWM 1500 при CH3=988 є DISARMED командою, не виміром duty VESC.
 DUTY_NOT_OBSERVED.
 
-Вікно нейтралі після reverse 17:36:57–17:38:57 UTC, 120 s: CH3 лишався 988. Нейтраль не спостерігалась.
+Вікно нейтралі після reverse 17:36:57–17:38:57 UTC, 120 s: CH3 лишався 988. Нейтраль тоді не спостерігалась.
 Після вікна зріз Pi UTC 17:39:02: HOLD/DISARMED, STOP latched, inhibit, APPLY, TX OFF, `movement_allowed=false`, CH3=988, Owner PID 10722.
 Автоматичного ARM/RELEASE/RESET/руху під час утримання лівого стіка назад не було.
-Нейтраль після reverse ще потрібна, щоб підтвердити відсутність auto-resume після повернення стіка.
+
+## Нейтраль після reverse і завершення DISARMED етапу
+
+Короткий зріз, Pi UTC 17:39:31: CH3=1495. Лівий стік повернувся в нейтраль.
+До exclusive PWM, Pi UTC 17:39:39: CH3=1495, HOLD/DISARMED, STOP latch, APPLY.
+
+Exclusive `SERVO_OUTPUT_RAW` 17:39:43–17:39:47 UTC, поки лівий стік нейтраль:
+- HEARTBEAT HOLD / DISARMED, `base_mode=1`
+- servo1/3/4 = 1500/1500/1500
+- servo5/6 = 999/999
+- PARAM_SET false, Lua не змінювалась
+- Owner restore PID 10722 → 14112
+
+Після restore, Pi UTC 17:39:51: HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`, CH3=1495.
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+`UGVSTOPC1` 84 кадри за 3 s від Owner PID 14112.
+Persist валідний: `traction=BLOCKED`, `motion=BLOCKED`, `auto_resume=0`.
+`--first-motion-traction` вимкнений.
+
+Немає автоматичного ARM: `pixhawk_disarmed=true`.
+Немає автоматичного RELEASE: `brake_release=HOLD`.
+Немає автоматичного STOP RESET: `reset_available=false`.
+Немає дозволу руху: `movement_allowed=false`.
+Після повернення лівого стіка в нейтраль після reverse auto-resume не спостерігався.
+
+PWM 1500 на нейтралі, уперед і назад є DISARMED командою, не виміром duty VESC.
+DUTY_NOT_OBSERVED: DISARMED шлях виміру duty не з’явився.
+
+Статус етапу: DISARMED stick/PWM спостереження записані. Duty VESC не спостерігався. Перший ручний прогін не допущений.
 
 ## Залишкові блокери
 
-- Потрібна дія оператора: лівий стік у нейтраль після reverse, без ARM і без руху.
-- DUTY_NOT_OBSERVED. PWM не є duty.
+- DUTY_NOT_OBSERVED. PWM не є duty. Ліміт VESC duty ±0.02 на живому виході не підтверджений.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Production cutoff не прийнятий як дозволений рух.
 - `native_elrs_interlock=UNVERIFIED`.
@@ -968,9 +995,8 @@ DUTY_NOT_OBSERVED.
 
 ## Наступний практичний крок
 
-Оператор повертає лівий стік у нейтраль і тримає його, поки триває наступне вікно спостереження.
-ARM, RELEASE, STOP RESET, рух і фізичний STOP не виконувати.
-Duty VESC лишається неспостереженим. PWM не є duty.
+Потрібен окремий допуск і наявний DISARMED/ізольований шлях виміру VESC duty, якщо duty ±0.02 має бути підтверджений.
+PWM не є duty.
 Перший ручний прогін не починати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, live TX enable без нового допуску, зміна файлів Owner, reboot агентом.
