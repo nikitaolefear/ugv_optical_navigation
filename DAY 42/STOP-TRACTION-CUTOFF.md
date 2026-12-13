@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `447da366249ec86c10d4835d40ceed7f6ce58f1b`.
+Поточний GitHub SHA: `b150a50574246d4ab387c15f7377cf1a2bc3b6a1`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
@@ -12,7 +12,7 @@ Backup: `backup/ugv-day42-20261213-midday`.
 Допущений live persist STOP cutoff розгорнуто на попередньому boot.
 Оператор виконав reboot. Read-only reboot persistence check виконано на новому boot `b1efeac9-4748-4679-8426-54d46ab4f252`.
 Persist записи збереглись. `/run` маркери відсутні і не є persist proof.
-`UGVSTOPC1` після reboot не підтверджено: `sudo -n` вимагає пароль. Live TX не вмикався.
+Після операторського `sudo -v` `UGVSTOPC1` підтверджено: 41 кадр за 3 s. Live TX не вмикався. `/run` маркери не відтворювались.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET і safety bypass не виконувались.
 Фізичний STOP повторно не натискався.
 USB/HOLD аудити і TX map повторно не виконувались.
@@ -705,7 +705,7 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 - persist install підтверджено, motion не допущений
 
 Процедури:
-- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано; reboot check: persist збережено, `UGVSTOPC1` чекає `sudo -v`
+- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано; reboot check: persist збережено, `UGVSTOPC1` підтверджено після `sudo -v`
 - `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output, NOT RUN
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
@@ -792,9 +792,48 @@ Live TX не вмикався. Відсутність підтвердженог
 Немає дозволу руху: `movement_allowed=false`.
 Тяга лишається заблокованою. `--first-motion-traction` вимкнений.
 
+## Допущене підтвердження UGVSTOPC1 після sudo -v
+
+Оператор підтвердив, що на boot `b1efeac9-4748-4679-8426-54d46ab4f252` виконав `sudo -v`.
+Повторна перевірка агента: `sudo -n true` PASS. Обходу пароля не було.
+Агент reboot не робив. Live TX не вмикався. `/run` маркери не створювались. Файли Owner не змінювались.
+Не виконувалось: ARM, RELEASE, STOP RESET, рух, PARAM_SET, `--first-motion-traction`, Lua swap, фізичний STOP.
+
+Повторний read-only зріз, Pi UTC 17:29:35, uptime 131.54 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `b1efeac9-4748-4679-8426-54d46ab4f252` |
+| Owner | PID 967, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Movement | `movement_allowed=false` |
+| Канали | CH1=1500, CH2=1500, CH3=1491, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| `--first-motion-traction` | не в командному рядку Owner |
+| `sudo -n true` | PASS |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+
+Persist лишився валідним:
+- `install-record`: `STOP_CUTOFF_INSTALLED`, `wire=UGVSTOPC1`, `motion=BLOCKED`, `traction=BLOCKED`, `auto_resume=0`
+- `readiness`: `CUTOFF_INSTALLED_READY`, `motion=BLOCKED`, `traction=BLOCKED`, `live_motion=BLOCKED`
+- `/run/ugv-day42-stop-cutoff/` відсутній. Маркери не відтворювались.
+
+`UGVSTOPC1` підтверджено на serial без другого serial owner:
+- MAVLink2 `NAMED_VALUE_INT`, sys 255, comp 190, msgid 252, value 1
+- 41 кадр за 3 s від Owner PID 967, thread 1478
+- `UGVBRAKE03` 21 кадр за те саме вікно
+- cutoff TX відновився з persist після reboot
+- live TX у цьому запуску не вмикався
+
+Тяга лишається заблокованою. `--first-motion-traction` вимкнений.
+Немає автоматичного ARM/RELEASE/RESET/руху.
+
 ## Залишкові блокери
 
-- `UGVSTOPC1` після reboot не підтверджено. `sudo -n` вимагає пароль. Оператор має виконати `sudo -v` для serial observe. Live TX не вмикати без нового допуску.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Ізольована перевірка реального VESC duty NOT RUN.
 - Production cutoff не прийнятий як дозволений рух.
@@ -806,8 +845,7 @@ Live TX не вмикався. Відсутність підтвердженог
 
 ## Наступний практичний крок
 
-Оператор виконує `sudo -v` у своєму SSH, якщо потрібне підтвердження `UGVSTOPC1` після reboot.
-Після цього лише короткий read-only serial observe `UGVSTOPC1`. Live TX не вмикати.
+Ізольована перевірка реального VESC duty лишається NOT RUN і потребує окремого допуску.
 Тяга лишається заблокованою, рух закритим.
 Перший ручний прогін не починати.
 
