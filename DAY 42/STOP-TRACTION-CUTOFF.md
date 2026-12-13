@@ -4,12 +4,13 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `c050c9969f9357f3ca24ace26a5000780fc0a0c4`.
+Поточний GitHub SHA: `5d03532e357fca60c38efc790a1a336807321524`.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff встановлений. Допущений live TX STOP cutoff увімкнено.
 Офлайн реалізовано persist cutoff і інтеграцію production traction без увімкнення руху.
 Допущений live persist STOP cutoff розгорнуто на поточному boot. Reboot не виконувався.
+Допущений reboot persistence check зупинено: SSH не зникло, новий boot не з’явився. Статус `WAITING_FOR_OPERATOR_REBOOT`.
 ARM, RELEASE, STOP RESET, рух, PARAM_SET і safety bypass не виконувались.
 Фізичний STOP повторно не натискався.
 USB/HOLD аудити і TX map повторно не виконувались.
@@ -702,13 +703,39 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 - persist install підтверджено, motion не допущений
 
 Процедури:
-- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано на поточному boot; reboot check NOT RUN
+- `DAY 42/PERSIST-CUTOFF-PROCEDURE.md` — live persist виконано на поточному boot; reboot check WAITING_FOR_OPERATOR_REBOOT
 - `DAY 42/ISOLATED-REAL-OUTPUT-CHECK.md` — ізольований real-output, NOT RUN
 - `DAY 42/DRIVE-ACCEPTANCE-ACTIONS.md` — мінімальний список, перший прогін не стартує
 
+## Допущений reboot persistence check: WAITING_FOR_OPERATOR_REBOOT
+
+Оператор допустив reboot persistence check. Reboot виконує лише оператор.
+Агент reboot, power-cycle і відновлення живлення не робив.
+Фізичний STOP не натискався.
+Не виконувалось: ARM, RELEASE, STOP RESET, рух, PARAM_SET, `--first-motion-traction`, Lua swap, live TX enable, зміна файлів Owner.
+
+Коротке вікно probe 17:25:01–17:26:34 UTC, 10 спроб:
+- SSH лишався доступним на всіх спробах
+- ping PASS
+- boot лишився `4e0a2473-5b51-4fec-9323-c2606cefbb1b`
+- Owner PID лишився 54241
+- SSH drop не спостерігався
+- новий boot ID не з’явився
+
+Статус: `WAITING_FOR_OPERATOR_REBOOT`.
+Перевірку persist після reboot не розпочато.
+Старі `/run` маркери не використовувались як постійний доказ.
+`UGVSTOPC1` після reboot не перевірявся, бо нового boot немає.
+Live TX не вмикався.
+
+Останній підтверджений зріз лишається post-deploy на старому boot, Pi UTC 17:21:12:
+HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`, Owner PID 54241, `UGVSTOPC1` 87 кадрів за 3 s.
+Цей зріз не є reboot persistence proof.
+
 ## Залишкові блокери
 
-- Reboot persistence check не виконувався. Потрібен окремий допуск reboot.
+- Reboot persistence check: `WAITING_FOR_OPERATOR_REBOOT`. Оператор ще не виконав reboot. Новий boot не підтверджений.
+- Persist після reboot не перевірений. `/run` маркери не є persist proof.
 - Production traction інтегрована офлайн і не встановлена як live motion path. `--first-motion-traction` вимкнений.
 - Ізольована перевірка реального VESC duty NOT RUN.
 - Production cutoff не прийнятий як дозволений рух.
@@ -720,10 +747,11 @@ HOLD/DISARMED, STOP latched, inhibit, APPLY 999/999, ExternalNav TX OFF, `moveme
 
 ## Наступний практичний крок
 
-Окремий допуск reboot persistence check. Без цього reboot не виконується.
+Оператор виконує reboot. Агент reboot не робить.
+Після повернення SSH на новому boot — лише короткий read-only persistence check.
 Після reboot cutoff має лишитись встановленим, тяга заблокованою, рух закритим.
 Перший ручний прогін не починати.
 
-Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, reboot без окремого допуску.
+Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`, live TX enable без нового допуску, зміна файлів Owner, reboot агентом.
 
 LIVE MOTION: BLOCKED.
