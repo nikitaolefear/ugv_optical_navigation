@@ -4,7 +4,7 @@
 Гілка: `feature/ugv-day42-stop-traction-cutoff`.
 Базовий SHA: `63ebc9fc38681d9d52bacb6fd51a5fef76907ae8`.
 Backup: `backup/ugv-day42-20261213-midday`.
-Поточний GitHub SHA: `a8a75e2e213abf77be636e4441be3d48ae988718`.
+Поточний GitHub SHA: буде зафіксовано після push.
 
 Ізольована DISARMED-перевірка записана. Фізичний аварійний STOP прийнятий.
 Компонент production cutoff не прийнятий і live не встановлений.
@@ -229,6 +229,65 @@ Read-only звірка живих файлів, без exclusive window:
 boot `4e0a2473-5b51-4fec-9323-c2606cefbb1b`, Owner PID 4731.
 Живі файли і служби не змінювались.
 
+## Виконання допущеного install: STOPPED / BLOCKED
+
+Оператор допустив виконання підготовленої процедури: заміна єдиного `ugv_brake.lua`, Owner update, Lua restart і Owner restart.
+Live TX і PARAM_SET не допущені. ARM, RELEASE, STOP RESET, рух і фізичний STOP не виконувались.
+
+Свіжий зріз перед рішенням, Pi UTC 16:29:57, uptime 778.40 s:
+
+| Перевірка | Результат |
+| --- | --- |
+| Pi boot | `4e0a2473-5b51-4fec-9323-c2606cefbb1b` |
+| Owner | PID 4731, NRestarts 0, active/running, єдиний serial owner `/dev/ttyACM1` |
+| FC | HOLD / DISARMED |
+| Програмний STOP | latched, `reset_available=false` |
+| Inhibit | YES |
+| Brake PWM | 999/999 APPLY, `brake_release=HOLD` |
+| ExternalNav TX | OFF, sent 0 |
+| Movement | `movement_allowed=false` |
+| Канали | CH1=1500, CH2=1500, CH3=1495, CH4=1500, CH5=999, CH6=999, CH7=999, CH8=999 |
+| `sudo -n true` | PASS |
+
+SA/SB/SC/SD вгору. Лівий стік і правий стік близько нейтралі.
+
+Owner GET не містить `UGVB_APPLY_ONLY` / `UGVB_SERVICE`.
+Коротке exclusive вікно лише `PARAM_REQUEST_READ`, без PARAM_SET, 16:30:34–16:30:38 UTC:
+
+- `UGVB_APPLY_ONLY=1`
+- `UGVB_SERVICE=0`
+- PARAM_SET не потрібен і не виконувався
+
+Owner після цього вікна: PID 4731 → 12227. HOLD/DISARMED, STOP latch, inhibit, APPLY 999/999, TX OFF збережені.
+
+Install зупинено до зміни живих файлів. Точні причини:
+
+1. Процедура вимагає підтвердження, що фізичний STOP досяжний. У цьому допуску повторно названі: обидва механічні гальма затиснуті, ровер зафіксований, C/D ізольовані, оператор присутній. Досяжність фізичного STOP у цьому допуску не названа. Фізичний STOP не натискався.
+2. Підготовлений Owner candidate на живому Pi не імпортується. `cutoff.py` вимагає `linear_controller`. У живому payload немає `linear_controller.py`. Пакетний імпорт `production_stop.owner_hook` FAIL. `hold_runner.py` ловить цю помилку і лишає `stop_cutoff=None`. Копіювання такого candidate не поставило б робочий Owner hook.
+
+Живі файли Lua і Owner не змінювались:
+- attested Lua `b28b96418fbd8fd42ea688d2047123a1053da149b60b5f7e11144cb60c2787bf`
+- `hold_runner.py` `ed9f67fdf45eee4e725edb46e11e58296882c5ebd17d09bda91f221c65f19488`
+- `start_hold_only.py` `6c4c0ac8367472b863eb93cd59faf755b1d4a8e6b726b650e0cc3f10475672c7`
+
+Lua swap, Lua restart, Owner file update і live TX не виконувались.
+`live_tx` лишився false.
+
+Після STOP зріз Pi UTC 16:31:01, той самий boot:
+
+- Owner PID 12227, єдиний serial owner
+- HOLD / DISARMED
+- програмний STOP latched, `reset_available=false`
+- inhibit YES
+- brake PWM 999/999 APPLY, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`
+- SA/SB/SC/SD вгору, стіки близько нейтралі
+- `UGVB_HOLD_RX APPLY_ONLY`
+
+Немає автоматичного відновлення команд тяги.
+Lua cutoff на Pixhawk відсутня. Owner hook на живому payload відсутній.
+
 ## Реалізовані зміни
 
 Офлайн-пакет, live install не виконувався:
@@ -258,18 +317,20 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 | Програмний STOP latch / inhibit / APPLY | підтверджено на новому boot |
 | Автоматичне відновлення ARM/RELEASE/RESET/руху | не спостерігалось |
 | Traction PWM на новому boot | 1500/1500/1500, DISARMED нейтраль; гальма 999/999 |
-| Owner | PID 4731, єдиний serial owner |
-| Live install cutoff | не виконано; підготовлено офлайн |
+| Owner | PID 12227 після exclusive PARAM_REQUEST_READ, єдиний serial owner |
+| Live install cutoff | STOPPED / BLOCKED; живі Lua/Owner файли не змінювались |
 | Lua cutoff на Pixhawk | не встановлено |
+| Owner hook | не встановлено; candidate не імпортується без `linear_controller` |
 | Owner `UGVSTOPC1` live TX | вимкнено |
+| `UGVB_APPLY_ONLY` / `UGVB_SERVICE` | 1 / 0, PARAM_SET не потрібен |
 | Прийняття production cutoff | не прийнято |
 
 ## Залишкові блокери
 
-- Live install ще не допущений як виконуваний крок: процедура підготовлена, виконання закрите.
-- Потрібні окремі допуски: Owner update, Lua swap, Lua restart, Owner restart, live TX.
-- PARAM_SET APPLY-only потрібен лише якщо параметри ще не `UGVB_APPLY_ONLY=1` / `UGVB_SERVICE=0`.
+- Немає підтвердження, що фізичний STOP досяжний, у поточному допуску install.
+- Підготовлений `cutoff.py` не імпортується на живому Pi: немає `linear_controller`.
 - Живий Owner і живий `ugv_brake.lua` ще без cutoff.
+- Live TX окремо не допущений і не вмикався.
 - Production traction live install: не виконаний.
 - `native_elrs_interlock=UNVERIFIED`.
 - `physical_drive_interlocked=false`.
@@ -280,18 +341,14 @@ Live Owner не змінювався. Lua на Pixhawk не встановлюв
 
 ## Наступний практичний крок
 
-Не виконувати live install зараз.
-Наступний крок — окремий допуск на виконання вже підготовленої процедури `DAY 42/LIVE-INSTALL-PROCEDURE.md`.
+Не повторювати live install, доки не закриті точні відсутні частини.
 
-Перед виконанням ще потрібні:
+1. Оператор підтверджує, що фізичний STOP досяжний. Фізичний STOP не натискати.
+2. Офлайн виправити Owner candidate так, щоб `production_stop.owner_hook` імпортувався на живому payload без `linear_controller` і без другого механізму cutoff.
+3. Після цього знову окремо допустити виконання тієї самої процедури.
 
-- свіжий HOLD/DISARMED і STOP latch
-- фізичне підтвердження: ровер зафіксований, гальма затиснуті, C/D ізольовані, фізичний STOP досяжний, оператор присутній
-- `sudo -n` або операторський `sudo -v`
-- окремі допуски Owner update, Lua swap єдиного `ugv_brake.lua`, Lua restart, Owner restart
-- окремий допуск live TX після install
-- PARAM_SET допуск лише якщо APPLY-only параметри ще не стоять
-
+PARAM_SET для цього install не потрібен: `UGVB_APPLY_ONLY=1`, `UGVB_SERVICE=0` уже стоять.
+Live TX лишається окремим пізнішим допуском.
 Перший ручний прогін не готувати.
 
 Лишається забороненим: ARM, RELEASE, STOP RESET, рух, PARAM_SET, safety bypass, повтор фізичного STOP, `--first-motion-traction`.
