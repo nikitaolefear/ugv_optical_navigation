@@ -54,6 +54,8 @@ SHA256 `f6c9d61f31a12b39ea458aea7175faea3e63baf44dc66790825335870c1a3bef`.
 SHA256 `166bbb25508e4492197bc645e7e3230bcc2d3c1dd7b6ead8ecb25739ba6f9f15`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\protect-now-drive-setup.txt`
 SHA256 `c154e8d0b931a7e55a566ab0c056603cf8b4c8d8a08776ab0cc97360b7216853`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\preinstall-snapshot.txt`
+SHA256 `9fb4d1e78b5fceec052effab2e9b06e4b6701227ef8277d5bfe694ce2d171383`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -1467,8 +1469,82 @@ Live HMI ще без `vesc_rtdata`.
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
+## Live install RTData: зупинка через sudo -n
+
+Оператор допустив live install кандидата DAY43 RTData і маркер
+`/run/ugv-day43-vesc-rtdata/can-forward-admitted`.
+Окремо допущено read-only читання лімітів через USB/VESC Tool.
+
+Фізичне підтвердження оператора на цьому кроці:
+платформа закріплена, гальма затиснуті, фізичний STOP досяжний, оператор присутній,
+SA вгору, SB вгору, SC вгору, SD вгору, лівий стік у нейтралі, правий стік у нейтралі.
+
+Свіжий зріз UTC 2026-12-14T13:02:40Z.
+Boot повторно прочитаний: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+
+Захисти:
+- HOLD mode 4 / DISARMED
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `drive_control_activated=false`
+- Owner PID 962, NRestarts 0
+- `/dev/ttyACM1` тримає лише PID 962
+- `/dev/ttyACM0` вільний і не відкривався
+
+`sudo -n true` = FAIL. Пароль потрібен.
+Live payload файли root:root 0644, для `ugvs2` не записувані.
+`/run` для `ugvs2` не записуваний.
+Тому backup root-файлів, копіювання кандидата, створення `/run` маркера і restart Owner/HMI не виконувались.
+Обхід `sudo` не робився.
+
+Install не виконано.
+Маркер не створено.
+`CAN_FORWARD` на Owner FD не вмикався.
+Живий `/api/telemetry` як і раніше без `vesc_rtdata`.
+Живі слоти ESC: слот 1 = 64.25 V, слот 2 = 64.56 V.
+
+Ліміти VESC:
+USB зараз не підключений.
+Pi USB: hub, MyMedia, Pixhawk6C. VESC USB немає.
+Windows COM список порожній.
+Статус лімітів: `USB_NOT_CONNECTED` / `NEED_OPERATOR_USB_CONNECT`.
+Значення лімітів не вигадувались.
+Це пауза читання лімітів, не відмова оператора.
+
+Перший пуск моторів не виконувався.
+CAN Mode не змінювався і не повертався.
+Pixhawk `PARAM_SET` не виконувався.
+VESC settings не записувались.
+ARM, RELEASE, STOP RESET, рух не виконувались.
+CAN discovery, перевірки пульта і загальні аудити не повторювались.
+
+## Залишкові блокери після зупинки sudo
+
+- Оператор має виконати `sudo -v` на Pi, після чого `sudo -n` має знову проходити.
+- Live install кандидата ще не виконано.
+- Маркер `/run/ugv-day43-vesc-rtdata/can-forward-admitted` ще не створено.
+- Живий RTData в Owner/HMI ще відсутній.
+- Ліміти обох VESC: `NEED_OPERATOR_USB_CONNECT`.
+- Перший пуск моторів не допущений до виконання і не запускався.
+
+## Наступна конкретна практична дія після зупинки sudo
+
+1. Оператор на Pi виконує `sudo -v`.
+2. Після успішного `sudo -n` агент повторює допущений live install, backup, маркер і HOLD-only restart.
+3. Оператор підключає USB VESC, коли буде готовий до read-only читання лімітів. Агент кабелі не підключає.
+4. Перший пуск моторів лишається NOT RUN до окремого допуску ARM/руху.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
+## GitHub SHA
+
+Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
+
 LIVE MOTION: BLOCKED.
-BLOCKED_WAITING_LIVE_ADMISSION.
-Native VESC duty: не спостерігався.
-UAVCAN RTData duty: спостерігався біля нуля, без команди руху.
+SUDO_N_FAIL.
+USB_NOT_CONNECTED.
+NEED_OPERATOR_USB_CONNECT.
 Live HMI RTData: ще не встановлений.
+Перший пуск: NOT RUN.
