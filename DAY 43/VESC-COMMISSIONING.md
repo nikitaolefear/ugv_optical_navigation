@@ -80,6 +80,10 @@ SHA256 `de63b48bc52e22b4debf4f762c6a1564a31c8848379c6ae1fb64b0cbc6080731`.
 SHA256 `2f1e43d3ac71988a913b71f6573b3f381a356777aa9066b3d0700e82605f67d3`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\protect-after-conf-read.txt`
 SHA256 `a974b2ff39484595e645db859f2bd5ee63c18a3c3dfd0b8fb99a46179aa71def`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\prep-first-start-snapshot.txt`
+SHA256 `4c8dbbea56aed4323d956b30642b9e3cff434c2989111efc783e9ec8418d8a06`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\prep-first-start-hmi-cutoff.txt`
+SHA256 `b1685f8cc520cc7271a632ada66fd3ebe986fa0d360d35b5c8db22e02794b534`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -1881,7 +1885,253 @@ CAN discovery не повторювалось.
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
+## Підготовка першого практичного пуску
+
+База цього кроку: `753e99aa8ff46e992c34038e6b7b7f6d9986cca4`.
+Повне читання конфігурації VESC не повторювалось.
+Перевірки пульта, CAN discovery, загальні аудити, 5MIN USB і 35MIN HOLD не повторювались.
+Мотори не запускались. ARM і RELEASE не виконувались автоматично.
+Параметри VESC і Pixhawk не змінювались.
+Фізичний STOP не натискався.
+
+Свіжий зріз підготовки: UTC 2026-12-14T13:19:34Z.
+Boot: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = PASS.
+
+### Production Owner/HMI телеметрія
+
+Живий Owner уже публікує RTData обох VESC. Новий live install не знадобився.
+Другий serial owner не створювався. `/dev/ttyACM0` не відкривався.
+Owner PID 130926 єдиний власник `/dev/ttyACM1`.
+`--first-motion-traction` у cmdline відсутній.
+`/var/lib/ugv-day42-first-motion` відсутній.
+
+Owner `/api/telemetry` `vesc_rtdata`:
+- source `vesc.RTData`, `sole_serial_owner=true`, `second_serial_owner=false`, `rtdata_count=29731`
+- лівий: FRESH, `vesc_id=2`, Index 1, слот 1, SERVO2, ThrottleLeft, duty 0.0003180503845214844, RPM 0.0, 64.25 V, motor current 0.0 A, battery current 0.0 A, fault 0, age 0.008 s
+- правий: FRESH, `vesc_id=1`, Index 2, слот 2, SERVO3, ThrottleRight, duty -7.325410842895508e-05, RPM -0.0, 64.5 V, motor current 0.0 A, battery current 0.0 A, fault 0, age 0.009 s
+- `pwm_is_duty=false`
+
+Живий HMI:
+- gunicorn `/opt/ugv-disarm/package/auth`, PID 126712
+- диск `index.html`, `app.js`, `telemetry_bridge.py` містять поля RTData
+- без входу `/` показує login
+- без входу `/api/telemetry` = 401, «Потрібен вхід.»
+- відображені живі числа HMI без входу = НЕДОСТУПНО
+- після входу сторінка читає `vesc_rtdata` з Owner
+
+Інтеграція production Owner завершена. HMI файли встановлені. Новий допуск на install не потрібен.
+
+### Адресація команд лівого і правого приводів
+
+Наявні докази, без моторних команд:
+
+| Сторона | VESC ID | UAVCAN ESC Index | Pixhawk слот | SERVO | Function |
+| --- | --- | --- | --- | --- | --- |
+| Лівий | 2 | 1 | 1 | SERVO2 | ThrottleLeft |
+| Правий | 1 | 2 | 2 | SERVO3 | ThrottleRight |
+
+Rover 4.7.2: `RawCommand.cmd[k]` береться з servo channel k.
+VESC 7.01 слухає `cmd.data[uavcan_esc_index]`.
+`SERVO1_FUNCTION=74` теж ThrottleRight, але правий Index=2 відповідає `SERVO3`, не `SERVO1`.
+Owner карта `DRIVE_MAP` збігається з живим RTData цього зрізу.
+Моторні команди не надсилались.
+
+### Як утримати фактичний duty в межах ±0.02
+
+Відомі факти:
+- Raw Throttle Mode за попередньою заявою оператора = Current Control
+- уже прочитаний Maximum Duty Cycle = 0.95 на обох VESC
+- Minimum Duty Cycle = 0.005
+- програмний `DUTY_LIMIT=0.02` і milliduty ±200 обмежують лише команду Owner
+- `ugv_auto_traction.lua` передає milliduty/10000 у `vehicle:set_steering_and_throttle(0, duty)`
+- Rover throttle не є виміряним VESC duty
+- `MOT_THR_MAX=5` є 5 % native MANUAL після ARM і не є VESC duty ±0.02
+- PWM не є duty VESC
+- live first-motion path зараз вимкнений
+
+Переважний метод без запису VESC:
+1. Командний шлях з clamp ±0.02.
+2. Під час команди читати RTData duty обох VESC.
+3. Якщо |duty| > 0.02 або fault ≠ 0 — негайно STOP.
+4. Native MANUAL і стіки для першого пуску не використовувати.
+
+Цей метод спостерігає фактичний duty і відсікає команду після перевищення.
+Він не є апаратною гарантією, що Current Control при Maximum Duty Cycle 0.95 не підніме duty вище 0.02 до реакції STOP.
+Жорстка гарантія фактичного duty потребує зниження Maximum Duty Cycle VESC до 0.02 на обох контролерах.
+Цей запис зараз не виконувався.
+
+### Звірка струмів і regen
+
+Уже прочитані ліміти обох VESC однакові:
+- Motor Current Max = 200.0 A
+- Motor Current Max Brake = -50.0 A
+- Battery Current Max = 55.0 A
+- Battery Regen Current = -5.0 A
+- Absolute Maximum Current = 270.0 A
+
+Наявні факти VESC:
+- GetNodeInfo node 1: `org.vesc.FSESC_75_200_ALU`
+- Motor Current Max 200.0 A збігається з числом 200 у назві контролера
+- Absolute Maximum Current 270.0 A вище Motor Current Max 200.0 A
+- жива напруга RTData зараз 64.25 V і 64.5 V
+- число 75 у назві контролера є позначенням моделі, не окремим виміром ліміту батареї
+
+Наявні факти батареї і BMS у проєктних документах:
+- ємність батареї = НЕДОСТУПНО
+- максимальний струм розряду батареї = НЕДОСТУПНО
+- максимальний струм заряду / regen батареї = НЕДОСТУПНО
+- рейтинг BMS = НЕДОСТУПНО
+- Pixhawk `BATTERY_STATUS` / `SYS_STATUS` є станом FC, не рейтингом батареї VESC
+
+Живий RTData спокою: battery current 0.0 A і motor current 0.0 A на обох VESC.
+Два контролери разом мають Battery Current Max 55.0 + 55.0 = 110.0 A.
+Чи вміщує батарея або BMS 55.0 A на контролер або 110.0 A разом = НЕДОСТУПНО.
+Чи вміщує батарея regen -5.0 A на контролер = НЕДОСТУПНО.
+Ліміти не змінювались.
+
+### Готовність аварійного відсікання тяги і фізичних гальм
+
+Наявні докази цього boot, без натискання фізичного STOP:
+- HOLD / DISARMED
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- `movement_allowed=false`, `motion_permitted=false`, `drive_control_activated=false`
+- persist `/var/lib/ugv-day42-stop-cutoff/install-record`: `STOP_CUTOFF_INSTALLED`, `wire=UGVSTOPC1`, `cutoff_live_tx=1`, `motion=BLOCKED`, `traction=BLOCKED`, `auto_resume=0`
+- persist readiness: `CUTOFF_INSTALLED_READY`, `live_motion=BLOCKED`
+- `traction_readiness.ready=false`, reason `BRAKE_HOLD_ONLY`
+- `native_elrs_interlock=UNVERIFIED`
+- `physical_drive_interlocked=false`
+- blocking: `NATIVE_ELRS_INTERLOCK_UNVERIFIED`, `PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED`, `TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE`, `BRAKE_HOLD_ONLY`
+- GPIO17 FRONT = RELEASED. Фізичний STOP не натиснутий і не натискався
+- PWM 999/999 є командою APPLY, не механічним доказом затискання
+- фізичне затискання гальм підтверджує лише оператор
+- попереднє фізичне підтвердження цього boot стосувалось читання конфігурації, не першого пуску
+
+Програмне відсікання встановлене і зараз тримає тягу закритою.
+Фізична готовність гальм і досяжність STOP для першого пуску потребують свіжого підтвердження оператора.
+
+### Процедура першого контрольованого пуску
+
+Статус: підготовлено. NOT RUN.
+ARM, RELEASE, STOP RESET, рух цим текстом не відкриваються.
+
+Передумови, усі обов'язкові:
+- свіже фізичне підтвердження оператора
+- окремий допуск на цей пуск
+- live RTData FRESH обох VESC
+- лівий ID=2 / Index=1 / SERVO2 ThrottleLeft
+- правий ID=1 / Index=2 / SERVO3 ThrottleRight
+- HOLD / DISARMED до окремого ARM
+- STOP latch, inhibit, APPLY 999/999
+- `--first-motion-traction` вимкнений до окремого допуску цього шляху
+- гальма лишаються затиснутими, доки немає окремого RELEASE
+- SA вгору, SB вгору, SC вгору, SD вгору
+- лівий стік у нейтралі, правий стік у нейтралі
+- native MANUAL і стіки не є шляхом першого пуску
+- PWM не є duty
+
+Порядок після окремого допуску:
+1. Короткий read-only зріз: HOLD/DISARMED, STOP, inhibit, APPLY, TX OFF, `movement_allowed=false`, RTData FRESH.
+2. Зняти duty, RPM, motor current, battery current, fault обох VESC без команди.
+3. Підтвердити нульову команду: duty біля нуля, RPM 0, струми 0, fault 0.
+4. Лише після окремого ARM і окремого допуску команди дати коротку команду не вище програмного ±0.02 через production clamp, не через стіки.
+5. Під час команди читати RTData duty, RPM і струми обох VESC.
+6. Якщо |duty| > 0.02, fault ≠ 0, або струм росте без очікуваного обмеження — негайно STOP.
+7. Підтвердити відсікання: команда 0, RTData duty до нуля, RPM 0, струми до нуля, auto-resume немає.
+8. Лишити HOLD/DISARMED. RELEASE і повторний рух не робити без нового допуску.
+
+Ця процедура зараз не запускалась.
+
+### Точний текст свіжого фізичного підтвердження
+
+Мовчання не є згодою. Без цього тексту перший пуск не готується далі як допущений.
+
+```
+Підтверджую перед першим контрольованим пуском:
+платформа закріплена.
+Обидва гальма фізично затиснуті.
+Колеса не зрушили.
+Фізичний STOP досяжний.
+Фізичний STOP зараз не натискати.
+Оператор присутній.
+SA вгору, SB вгору, SC вгору, SD вгору.
+Лівий стік у нейтралі. Правий стік у нейтралі.
+Це підтвердження не є допуском ARM, RELEASE, STOP RESET або руху.
+```
+
+### Точний текст допуску наступного практичного етапу
+
+```
+Допускаю підготовлений перший контрольований пуск обох приводів лише після цього тексту.
+Не допускаю автоматичний ARM і автоматичний RELEASE.
+ARM допускаю лише окремою явною командою після цього допуску.
+RELEASE гальм цим текстом не допускаю. Гальма лишаються затиснутими.
+Не допускаю native MANUAL і рух стіків як команду тяги.
+Допускаю коротку команду лише через production clamp не вище ±0.02.
+Під час команди читати RTData duty, RPM, motor current і battery current обох VESC.
+Якщо |duty| > 0.02 або fault ≠ 0 — негайно STOP.
+Не допускаю запис налаштувань VESC.
+Не допускаю зниження Maximum Duty Cycle цим текстом.
+Не допускаю Pixhawk PARAM_SET.
+CAN Mode не змінювати.
+USB VESC не підключати.
+Другий serial owner не допускаю.
+Owner лишається єдиним власником /dev/ttyACM1.
+Не допускаю відкриття /dev/ttyACM0 як другого власника.
+STOP RESET не допускаю.
+Після короткої команди лишити HOLD/DISARMED.
+Повторний рух без нового допуску не допускаю.
+Платформа закріплена. Гальма затиснуті. Фізичний STOP досяжний.
+Оператор присутній. SA вгору, SB вгору, SC вгору, SD вгору.
+Лівий стік у нейтралі. Правий стік у нейтралі.
+```
+
+### Точний текст допуску, якщо потрібна жорстка гарантія duty через VESC
+
+Цей запис зараз не виконувався.
+
+```
+Допускаю запис Maximum Duty Cycle = 0.02 на лівому VESC ID=2 і правому VESC ID=1.
+Інші налаштування VESC не змінювати.
+CAN Mode не змінювати.
+Pixhawk PARAM_SET не допускаю.
+ARM, RELEASE, STOP RESET, рух не допускаю.
+Платформа закріплена. Гальма затиснуті. Фізичний STOP досяжний.
+Оператор присутній. SA вгору, SB вгору, SC вгору, SD вгору.
+Лівий стік у нейтралі. Правий стік у нейтралі.
+```
+
+## Залишкові блокери перед першим пуском
+
+- Немає свіжого фізичного підтвердження саме для першого пуску.
+- Немає окремого допуску ARM і окремого допуску команди.
+- `--first-motion-traction` вимкнений. Live first-motion path відсутній.
+- `BRAKE_HOLD_ONLY`. RELEASE не допущений.
+- `physical_drive_interlocked=false`.
+- `native_elrs_interlock=UNVERIFIED`.
+- Command clamp + RTData observation не є апаратною гарантією duty при Current Control і Maximum Duty Cycle 0.95.
+- Рейтинги батареї і BMS = НЕДОСТУПНО.
+- Командний duty, RPM і струми під час пуску ще не виміряні.
+- Перший пуск NOT RUN.
+
+## Наступна конкретна практична дія
+
+1. Не запускати мотори.
+2. Не виконувати ARM і RELEASE.
+3. Отримати свіже фізичне підтвердження текстом вище.
+4. Отримати окремий допуск наступного етапу текстом вище.
+5. Якщо оператор вимагає жорстку гарантію duty, окремо допустити запис Maximum Duty Cycle 0.02. Без цього тексту запис не робити.
+6. Перший пуск лишається NOT RUN, доки ці тексти не отримані.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
+## GitHub SHA
+
+Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
+
 LIVE MOTION: BLOCKED.
-CAN config read: OK, обидва VESC.
+CAN config read: OK, обидва VESC. Повторно не читалось.
 USB_NOT_CONNECTED.
 Перший пуск: NOT RUN.
