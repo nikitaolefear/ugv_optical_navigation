@@ -133,6 +133,7 @@ def deploy_owner_files():
     mapping = {
         "service_mode.py": "service_mode.py",
         "bench_motor_test.py": "bench_motor_test.py",
+        "motor_test_journal.py": "motor_test_journal.py",
         "live_hold_runner.py": "hold_runner.py",
         "live_server.py": "server.py",
     }

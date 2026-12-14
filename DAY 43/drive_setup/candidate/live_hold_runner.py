@@ -14,6 +14,10 @@ from vesc_conf import ConfReader
 from web_hmi.pixhawk_owner_client import open_with_owner_helper
 from stop_latch_test.hold_bench import HoldBench, hold_sender
 from stop_latch_test.bench_motor_test import BenchMotorTest  # DAY43_BENCH_MOTOR_TEST
+try:
+    from stop_latch_test.motor_test_journal import MotorTestJournal  # DAY43_MT_JOURNAL
+except ImportError:
+    from motor_test_journal import MotorTestJournal  # deployed beside hold_runner
 from stop_latch_test.stop_latch import monitor
 from stop_latch_test.server import create_app
 
@@ -907,6 +911,8 @@ def main(*, interlock_io=None, native_interlock=None):
         # DAY43_BENCH_MOTOR_TEST + SERVICE MODE: gated DO_MOTOR_TEST on sole Owner FD.
         # Session starts inactive after every Owner process start / reboot.
         bench_mt = BenchMotorTest()
+        mt_journal = MotorTestJournal(
+            Path('/home/ugvs2/.local/state/ugv-hmi/motor-test-journal.jsonl'))
         try:
             from stop_latch_test.service_mode import ServiceMode  # DAY43_SERVICE_MODE
         except ImportError:
@@ -953,7 +959,58 @@ def main(*, interlock_io=None, native_interlock=None):
                     guards['stop_latched'] = bool(snap.get('stop_latch'))
             except Exception:
                 pass
+            before = _mt.status().get('last')
             _mt.tick(fd, encoder, guards=guards)
+            after = _mt.status().get('last')
+            if after is not None and after != before and after.get('kind') == 'MOTOR_TEST':
+                mt_journal.record(
+                    'MOTOR_TEST_TX',
+                    ok=after.get('ok'),
+                    reason=after.get('reason'),
+                    motor=after.get('motor'),
+                    throttle_pct=after.get('throttle_pct'),
+                    duration_s=after.get('duration_s'),
+                    instance=after.get('instance'),
+                    sent_at=after.get('sent_at'),
+                    service=_svc.status(),
+                )
+            # Journal RX only while SERVICE MT window is open (avoid flood).
+            st = _svc.status()
+            if st.get('mt_deadline') or (after and after.get('kind') == 'MOTOR_TEST'):
+                try:
+                    ack = reader.messages.get('COMMAND_ACK')
+                    if ack is not None:
+                        msg = ack[1]
+                        if getattr(msg, 'command', None) in (209, 400, 401):
+                            mt_journal.record(
+                                'COMMAND_ACK',
+                                command=int(msg.command),
+                                result=int(getattr(msg, 'result', -1)),
+                            )
+                    hb = reader.messages.get('HEARTBEAT')
+                    if hb is not None:
+                        base = int(hb[1].base_mode)
+                        mt_journal.record(
+                            'ARM_STATE',
+                            armed=bool(base & 128),
+                            custom_mode=int(hb[1].custom_mode),
+                        )
+                    servo = reader.messages.get('SERVO_OUTPUT_RAW')
+                    if servo is not None:
+                        s = servo[1]
+                        mt_journal.record(
+                            'SERVO_OUTPUT_RAW',
+                            servo2=int(getattr(s, 'servo2_raw', 0) or 0),
+                            servo3=int(getattr(s, 'servo3_raw', 0) or 0),
+                        )
+                    # VESC RTData (duty/rpm) via owner diagnostics snapshot when present.
+                    if diagnostics is not None:
+                        snap = diagnostics.snapshot() or {}
+                        vr = snap.get('vesc_rtdata') or snap.get('vesc') or {}
+                        if vr:
+                            mt_journal.record('VESC_RTDATA', left=vr.get('left'), right=vr.get('right'))
+                except Exception:
+                    pass
         reader.bench_tick = service_bench_tick
         stop_operations = {'STOP_STATUS': production.status}
         if not args.brake_hold_only:

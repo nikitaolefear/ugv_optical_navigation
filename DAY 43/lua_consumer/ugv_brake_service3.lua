@@ -397,28 +397,15 @@ local function web_manual_update(link)
             hold_throttle()
         elseif (not apply) and mt_ms then
             -- Timed SERVICE motor-test window: do not fight DO_MOTOR_TEST with
-            -- hold_throttle. Window is absolute ≤ MT_MAX_MS from this packet.
+            -- hold_throttle OR arming:disarm() (Rover 4.7.2 rejects/zeros MT while
+            -- continuous DISARM is asserted). STOP/cutoff still clears permit below.
+            -- Window is absolute ≤ MT_MAX_MS from this packet. No auto-rearm/retry.
             local win = mt_ms
             if win > MT_MAX_MS then win = MT_MAX_MS end
             mt_deadline = now + win
-            pcall(function()
-                vehicle:set_mode(STOP_HOLD_MODE)
-            end)
-            pcall(function()
-                if arming and arming.disarm then
-                    arming:disarm()
-                end
-            end)
-            -- Leave throttle alone for the timed window (no hold_throttle).
+            -- Leave throttle alone for the timed window (no hold_throttle / no disarm).
         elseif (not apply) and mt_permit_active(now) then
-            pcall(function()
-                vehicle:set_mode(STOP_HOLD_MODE)
-            end)
-            pcall(function()
-                if arming and arming.disarm then
-                    arming:disarm()
-                end
-            end)
+            -- Active permit remainder: still no disarm/hold_throttle until timeout.
         else
             -- Default fail-closed traction (same as pre-SERVICE-MODE WEB MANUAL).
             clear_mt_permit()

@@ -139,6 +139,25 @@ class ServiceModeTests(unittest.TestCase):
         self.assertIn("MT_MAX_MS = 5000", text)
         self.assertNotIn("require(", text.split("web_manual_update", 1)[-1][:200])
 
+    def test_lua_mt_permit_does_not_call_disarm(self):
+        """Rover 4.7.2: continuous arming:disarm() under timed permit fights DO_MOTOR_TEST."""
+        text = LUA.read_text(encoding="utf-8")
+        mt_idx = text.find("elseif (not apply) and mt_ms then")
+        active_idx = text.find("elseif (not apply) and mt_permit_active(now) then")
+        else_idx = text.find("else\n            -- Default fail-closed traction", mt_idx)
+        self.assertGreater(mt_idx, 0)
+        self.assertGreater(active_idx, mt_idx)
+        self.assertGreater(else_idx, active_idx)
+        mt_block = text[mt_idx:else_idx]
+        # Ignore comments that document the disarm conflict.
+        code_lines = [
+            ln for ln in mt_block.splitlines()
+            if not ln.lstrip().startswith("--")
+        ]
+        self.assertNotIn("arming:disarm()", "\n".join(code_lines))
+        # STOP / default cutoff path still disarms outside the permit window.
+        self.assertIn("arming:disarm()", text[text.find("local function request_cutoff()"):mt_idx])
+
 
 if __name__ == "__main__":
     unittest.main()
