@@ -84,6 +84,8 @@ SHA256 `a974b2ff39484595e645db859f2bd5ee63c18a3c3dfd0b8fb99a46179aa71def`.
 SHA256 `4c8dbbea56aed4323d956b30642b9e3cff434c2989111efc783e9ec8418d8a06`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\prep-first-start-hmi-cutoff.txt`
 SHA256 `b1685f8cc520cc7271a632ada66fd3ebe986fa0d360d35b5c8db22e02794b534`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\confirm-stage-command-path.txt`
+SHA256 `f1eafc636f7692e03f2ad26fd04b9d1931e45467bd9e12e0bb780981490e4a97`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -2131,7 +2133,133 @@ ARM, RELEASE, STOP RESET, рух не допускаю.
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
+## Підтвердження оператора і перевірка live command path
+
+База цього кроку: `e0012bf1e7e24f25f73560be3445f1ee3c4cb120`.
+ARM, RELEASE, STOP RESET, рух і моторні команди не виконувались.
+`--first-motion-traction` не вмикався.
+Maximum Duty Cycle не змінювався і лишається 0.95.
+Фізичний STOP не натискався.
+
+### Записані підтвердження оператора
+
+1. Фізичне підтвердження:
+платформа закріплена, обидва гальма фізично затиснуті, колеса не зрушили,
+фізичний STOP досяжний, оператор присутній,
+SA вгору, SB вгору, SC вгору, SD вгору,
+лівий стік у нейтралі, правий стік у нейтралі.
+Це підтвердження саме по собі не є допуском ARM, RELEASE, STOP RESET або руху.
+
+2. Метод duty:
+лише командний clamp ±0.02 плюс спостереження RTData.
+Maximum Duty Cycle = 0.95 не змінювати.
+
+3. Допуск етапу:
+підготовлений перший контрольований пуск обох приводів допущений раніше поверненим текстом етапу.
+Автоматичний ARM і автоматичний RELEASE не допускаються.
+ARM лише пізнішою окремою явною командою.
+RELEASE гальм не допущений.
+Native MANUAL і тяга стіками не допущені.
+Коротка команда лише через production clamp не вище ±0.02.
+Якщо `|duty| > 0.02` або fault ≠ 0 — негайний STOP.
+Запис VESC, Pixhawk `PARAM_SET`, зміна CAN Mode, USB, другий serial owner і STOP RESET не допущені.
+Після короткої команди лишити HOLD/DISARMED.
+
+### Свіжий read-only зріз
+
+UTC 2026-12-14T13:21:39Z.
+Boot: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = PASS.
+
+- HOLD mode 4 / DISARMED true
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `motion_permitted=false`, `drive_control_activated=false`
+- Owner PID 130926 єдиний власник `/dev/ttyACM1`
+- `/dev/ttyACM0` вільний і не відкривався
+- USB VESC немає
+
+RTData FRESH:
+- лівий ID=2: duty 0.0004546642303466797, RPM 0.0, motor current 0.0 A, battery current 0.0 A, fault 0, 64.25 V, age 0.006 s
+- правий ID=1: duty -0.00020647048950195312, RPM -0.0, motor current 0.0 A, battery current 0.0 A, fault 0, 64.5 V, age 0.006 s
+
+### Live production command path
+
+Статус: BLOCKED.
+
+Перевірено живий Owner, launcher і payload. First-motion не вмикався.
+
+Відсутня точна ланка:
+живий HOLD-only launcher `start_hold_only.py` не передає `--first-motion-traction`.
+Поточний cmdline:
+`hold_runner --brake-hold-only --functional-brake-boot-id 3a16863c-1c07-436b-8b0e-2325415dd751`
+без `--first-motion-traction` і без `--web-arm-boot-id`.
+
+Додатково відсутнє:
+- `/var/lib/ugv-day42-first-motion`
+- first-motion модулі в live Owner payload
+- `owner_wiring.py` / `UGVTRACTN1` у live Owner payload
+
+Код `--first-motion-traction` є в `hold_runner.py`, але live launcher його не вмикає.
+Увімкнення цього прапорця або встановлення first-motion є live config change і зараз не допускалось окремим текстом.
+Тому шлях не вмикався.
+
+Без цього live production path коротку команду ±0.02 після окремого ARM надіслати нічим, крім native MANUAL або стіків. Ці шляхи етап заборонив.
+
+Окрему явну команду ARM зараз запитувати не можна:
+- live cmdline не має `--web-arm-boot-id`
+- `--brake-hold-only` виключає Web ARM
+- live command path BLOCKED
+
+### Аварійне відсікання і гальма
+
+Програмне відсікання лишається встановленим:
+persist `STOP_CUTOFF_INSTALLED`, `UGVSTOPC1`, `cutoff_live_tx=1`, `traction=BLOCKED`, `auto_resume=0`.
+Readiness `CUTOFF_INSTALLED_READY`, `live_motion=BLOCKED`.
+`traction_readiness.ready=false`, `BRAKE_HOLD_ONLY`.
+GPIO17 FRONT = RELEASED.
+Фізичний STOP не натискався.
+
+Нове фізичне підтвердження оператора закриває попередню відсутність підтвердження гальм і досяжності STOP для цього етапу.
+PWM 999/999 лишається командою APPLY.
+`physical_drive_interlocked=false`.
+`native_elrs_interlock=UNVERIFIED`.
+
+### Чи можна зараз запитувати окремий ARM
+
+Ні.
+Спочатку потрібен окремий допуск на live first-motion command path.
+Навіть після такого допуску ARM лишається окремою явною командою і зараз не виконується.
+
+## Залишкові блокери після підтверджень етапу
+
+- Live production command path BLOCKED: немає `--first-motion-traction` у HOLD-only launcher і немає live first-motion modules/dir.
+- Окремий ARM зараз не можна запитувати: немає `--web-arm-boot-id`, діє `--brake-hold-only`.
+- RELEASE не допущений. `BRAKE_HOLD_ONLY`.
+- Native MANUAL і стіки не допущені.
+- Maximum Duty Cycle лишається 0.95. Метод лише clamp + RTData.
+- `physical_drive_interlocked=false`.
+- `native_elrs_interlock=UNVERIFIED`.
+- Перший пуск NOT RUN.
+
+## Наступна конкретна практична дія
+
+1. Не виконувати ARM, RELEASE, STOP RESET і рух.
+2. Не надсилати моторні команди.
+3. Не вмикати `--first-motion-traction` без окремого допуску на цю live зміну.
+4. Повернути точний текст допуску на live first-motion command path, якщо оператор хоче відкрити production clamp.
+5. Перший пуск лишається NOT RUN.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
+## GitHub SHA
+
+Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
+
 LIVE MOTION: BLOCKED.
+Live command path: BLOCKED.
 CAN config read: OK, обидва VESC. Повторно не читалось.
 USB_NOT_CONNECTED.
 Перший пуск: NOT RUN.
