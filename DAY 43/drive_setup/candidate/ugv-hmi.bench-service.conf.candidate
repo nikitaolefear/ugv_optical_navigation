@@ -1,0 +1,29 @@
+# CANDIDATE ONLY — НЕ встановлювати в /etc/systemd/system/ugv-hmi.service.d/
+# без окремого операторського допуску DAY43 BENCH-MOTOR-TEST.
+#
+# Призначення: штатний WEB MANUAL service path для RELEASE гальм на стенді.
+# Не обходить STOP latch. STOP RESET лишається окремим live кроком.
+# Не створює другий serial owner.
+#
+# Замінює HOLD-only профіль на isolated WEB MANUAL для поточного boot.
+# Перед apply: звірити boot_id з /proc/sys/kernel/random/boot_id.
+# Після проби: повернути HOLD-only drop-in за погодженою процедурою.
+
+[Service]
+ExecStart=
+ExecStart=/opt/ugv-disarm/venv-owner/bin/python -u -m stop_latch_test.hold_runner \
+  --journal /home/ugvs2/.local/state/ugv-hmi/hold-bench.jsonl \
+  --web-disarm-socket /run/ugv-pixhawk-control/backend.sock \
+  --web-disarm-db /var/lib/ugv-pixhawk/disarm.sqlite3 \
+  --web-disarm-client-uid ${UGV_GATEWAY_UID} \
+  --web-disarm-client-gid ${UGV_OWNER_RPC_GID} \
+  --inhibit-file /run/ugv-disarm-policy/inhibit \
+  --externalnav-observe-only \
+  --observe-brake-pwm \
+  --diagnostic-params \
+  --isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL \
+  --functional-brake-boot-id 3a16863c-1c07-436b-8b0e-2325415dd751
+
+# НАВМИСНО відсутні:
+#   --brake-hold-only
+# Live enable / daemon-reload / restart Owner — тільки після допуску.
