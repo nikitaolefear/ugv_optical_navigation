@@ -86,6 +86,14 @@ SHA256 `4c8dbbea56aed4323d956b30642b9e3cff434c2989111efc783e9ec8418d8a06`.
 SHA256 `b1685f8cc520cc7271a632ada66fd3ebe986fa0d360d35b5c8db22e02794b534`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\confirm-stage-command-path.txt`
 SHA256 `f1eafc636f7692e03f2ad26fd04b9d1931e45467bd9e12e0bb780981490e4a97`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\pre-first-motion-enable.txt`
+SHA256 `b422d66144c6d05c06d0aee27b39b8081d6829ca2abbba3bab8c6c498f9533f8`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\inspect-live-production-stop.txt`
+SHA256 `2e6ab643cf54a2e70c533bef8b3399b8fe03bf16be1b99871773c526276315ba`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\enable-first-motion-path.txt`
+SHA256 `f01a33e5d583edb040ee5ebebe74b04b6c30aa30e9813777da75869f3e2f8b32`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\verify-first-motion-attach.txt`
+SHA256 `3b90c4d7ff3721799b1afabd2a8a38556841e842db4220b1431e5b70b196456e`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -2258,8 +2266,126 @@ PWM 999/999 лишається командою APPLY.
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
+## Live enable first-motion command path
+
+База цього кроку: `cd62b83148a483c28d021b926b1a3031db447ac5`.
+Оператор допустив live enable first-motion command path.
+Цей допуск не є ARM, RELEASE, STOP RESET або рухом.
+ARM не виконувався. RELEASE не виконувався. Моторні команди не надсилались.
+Maximum Duty Cycle = 0.95 не змінювався.
+Pixhawk `PARAM_SET` не виконувався. CAN Mode не змінювався.
+Другий serial owner не створювався. `/dev/ttyACM0` не відкривався.
+
+Фізичне підтвердження повторене:
+платформа закріплена, гальма затиснуті, фізичний STOP досяжний, оператор присутній,
+SA вгору, SB вгору, SC вгору, SD вгору, лівий стік у нейтралі, правий стік у нейтралі.
+
+### Зріз перед enable
+
+UTC 2026-12-14T13:23:07Z.
+Boot: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = PASS.
+HOLD / DISARMED, STOP latch, inhibit, APPLY 999/999, TX OFF, `movement_allowed=false`.
+Owner PID 130926 єдиний власник `/dev/ttyACM1`.
+`--first-motion-traction` ще був відсутній.
+`/var/lib/ugv-day42-first-motion` ще був відсутній.
+
+### Що змінено
+
+Backup launcher: `/var/lib/ugv-day43-first-motion/backup-20261214T132346Z/start_hold_only.py`.
+
+Встановлено `/var/lib/ugv-day42-first-motion/`:
+- `brake_traction.py`
+- `controlled_mission_state.py`
+- `linear_traction_mission.py`
+- `owner_loop.py`
+- `owner_traction_transport.py`
+- `owner_wiring.py`
+- `profile_alignment.py`
+- `linear_controller.py`
+- `motion_gate.py`
+- `ugv_auto_traction.lua`
+- `auto_traction_command.lua`
+- `mission_package.json`
+
+`TRACTION.lock` не створювався.
+Import test: `IMPORT_OK`, `VESC_DUTY_LIMIT=0.02`, `MAX_MILLI=200`.
+
+Оновлено `/usr/local/libexec/ugv/start_hold_only.py`:
+додано лише `--first-motion-traction`.
+`--brake-hold-only` збережено.
+`--web-arm-boot-id` не додавався.
+
+Owner restart HOLD-only виконано.
+HMI auth не перезапускався.
+Pixhawk Lua не встановлювалась. `/APM/scripts` не змінювались.
+
+### Зріз після enable
+
+UTC 2026-12-14T13:23:53Z, повтор UTC 2026-12-14T13:24:02Z.
+Той самий boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
+Owner PID 137684, active/running, NRestarts 0.
+Єдиний власник `/dev/ttyACM1`. `/dev/ttyACM0` вільний.
+Cmdline містить `--brake-hold-only` і `--first-motion-traction`.
+`--web-arm-boot-id` відсутній.
+
+- HOLD mode 4 / DISARMED
+- STOP latch, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- TX OFF, sent 0
+- `movement_allowed=false`
+- `drive_control_activated=false`
+- `traction_readiness.ready=false`, `BRAKE_HOLD_ONLY`
+- CAN_FORWARD marker присутній
+- RTData FRESH: лівий duty 0.00047779083251953125, RPM 0.0, струми 0.0 A, fault 0, 64.25 V
+- RTData FRESH: правий duty -0.00023639202117919922, RPM -0.0, струми 0.0 A, fault 0, 64.5 V
+
+Owner стартував з `--first-motion-traction` і не завершився `TRACTION_LOCKED` / `STOP_CUTOFF_REQUIRED` / import error.
+Journal не містить Traceback після restart.
+Шлях присутній і мотори не командує: HOLD-only, STOP cutoff, APPLY, `movement_allowed=false`.
+
+### Статус шляху
+
+Owner first-motion path: ENABLED, HOLD-only, traction blocked.
+Моторна команда не надсилалась.
+
+Pixhawk consumer `ugv_auto_traction.lua` на FC цим кроком не встановлювався і не перевірявся новим serial-вікном.
+Попередні докази: mission Lua не була live motion path.
+Тому наскрізна команда до VESC після майбутнього ARM ще потребує окремого підтвердження або допуску Pixhawk Lua consumer.
+
+### Чи можна зараз запитувати окремий ARM
+
+Ні.
+Live cmdline як і раніше без `--web-arm-boot-id`.
+`--brake-hold-only` виключає Web ARM.
+ARM цим кроком не запитувався і не виконувався.
+
+## Залишкові блокери після enable first-motion
+
+- Окремий ARM зараз не можна запитувати: немає `--web-arm-boot-id`, діє `--brake-hold-only`.
+- RELEASE не допущений. `BRAKE_HOLD_ONLY`.
+- Native MANUAL і стіки не допущені.
+- Pixhawk Lua consumer `ugv_auto_traction.lua` не встановлений цим кроком.
+- Maximum Duty Cycle лишається 0.95.
+- Перший пуск NOT RUN.
+
+## Наступна конкретна практична дія
+
+1. Не виконувати ARM, RELEASE, STOP RESET і рух.
+2. Не надсилати моторні команди.
+3. Окремо вирішити допуск Web ARM opt-in, якщо оператор хоче пізніше дати явну команду ARM.
+4. Окремо підтвердити або допустити Pixhawk Lua consumer перед короткою командою.
+5. Перший пуск лишається NOT RUN.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і не надсилає traction command.
+
+## GitHub SHA
+
+Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
+
 LIVE MOTION: BLOCKED.
-Live command path: BLOCKED.
+Owner first-motion path: ENABLED, HOLD-only, not commanding.
 CAN config read: OK, обидва VESC. Повторно не читалось.
 USB_NOT_CONNECTED.
 Перший пуск: NOT RUN.
