@@ -24,6 +24,10 @@ PWM не вважається duty VESC.
 Приватні Windows-докази в Git не входять:
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\startup\day43-startup-vesc-snapshot.txt`
 SHA256 `1d1d28d3bd8c3a2a408fe15585e55ac5d2e3fe9cf947078fbf62dee169f25694`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\read-can-mavlink.txt`
+SHA256 `92e8ba044c276428818f2b884778f8ebae64b3a048292f21b54d07b8fa254095`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\retry-missing-can-params.txt`
+SHA256 `25d79fbe935da177e5a893b9e969e57a4a49521c5467522e72007aed9f840819`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -42,6 +46,9 @@ SHA256 `1d1d28d3bd8c3a2a408fe15585e55ac5d2e3fe9cf947078fbf62dee169f25694`.
 
 Це заява оператора на новий boot. Старі допуски DAY42 не переносяться.
 Агент живлення не подавав. SSH і програмний зріз не є доказом фізичного живлення VESC.
+
+Пізніше на тому самому boot оператор заявив: існує наявне фізичне CAN-з'єднання від VESC до Pixhawk 6C.
+Це заява оператора про проводку. Вона не є виміром телеметрії і не ідентифікує окремо VESC C та VESC D.
 
 ## Стан після ввімкнення
 
@@ -222,16 +229,101 @@ VESC Tool не запускався і команд мотора не надси
 
 Живий підрахунок кадрів `UGVSTOPC1` на цьому зрізі не знятий через `sudo -n` FAIL. Persist запис містить `cutoff_live_tx=1`. Це не підміна live-лічильника.
 
+## CAN і MAVLink після заяви оператора
+
+Повторний live зріз: boot лишився `3a16863c-1c07-436b-8b0e-2325415dd751`.
+UTC читання параметрів: 2026-12-14T11:10:17Z–11:11:33Z.
+Owner PID 962 не зупинявся. Exclusive serial на `/dev/ttyACM1` не відкривався.
+`sudo -n` лишався FAIL. Для цього читання `sudo -v` не знадобився: `/dev/ttyACM0` вільний і несе MAVLink2.
+На `/dev/ttyACM0` виконано лише `PARAM_REQUEST_READ` і спостереження потоку. `PARAM_SET` не було.
+Після читання: HOLD mode 4 / DISARMED, STOP latch, inhibit YES, APPLY 999/999, ExternalNav TX OFF, `movement_allowed=false`.
+
+На Raspberry Pi як і раніше немає власного CAN-інтерфейсу.
+Шлях телеметрії: VESC → CAN Pixhawk → MAVLink USB → Pi `/dev/ttyACM0`.
+HTTP Owner як і раніше не публікує ESC/VESC поля.
+
+### Поточні CAN-параметри
+
+| Параметр | Значення | Зміст у Rover 4.7.2 |
+| --- | --- | --- |
+| `CAN_P1_DRIVER` | 1 | First driver. Фізичний CAN1 увімкнений на драйвер 1. |
+| `CAN_P2_DRIVER` | 0 | Disabled. Фізичний CAN2 вимкнений. |
+| `CAN_D1_PROTOCOL` | 1 | DroneCAN на драйвері 1. |
+| `CAN_D2_PROTOCOL` | 1 | DroneCAN на драйвері 2. Драйвер 2 зараз не прив'язаний до фізичного порту, бо `CAN_P2_DRIVER=0`. |
+
+Суміжні read-only значення:
+
+- `CAN_P1_BITRATE=1000000`, `CAN_P2_BITRATE=1000000`
+- `CAN_D1_UC_NODE=10`
+- `CAN_D1_UC_ESC_BM=15`, `CAN_D1_UC_ESC_RV=15`, `CAN_D1_UC_ESC_OF=0`
+- `CAN_D1_UC_OPTION=0`, `CAN_D1_UC_SRV_BM=0`, `CAN_D1_UC_SRV_RT=50`
+- `CAN_D1_UC_POOL=16384`
+- `CAN_SLCAN_CPORT=1` — SLCAN на CAN1; USB `/dev/ttyACM0` при цьому лишається MAVLink, не SLCAN
+- `CAN_LOGLEVEL=0`
+- `SERVO1_FUNCTION=74`, `SERVO2_FUNCTION=73`, `SERVO3_FUNCTION=74`, `SERVO4_FUNCTION=74`
+- `MOT_PWM_TYPE=0`
+- `CAN_D2_UC_NODE`, `CAN_D2_UC_ESC_BM`, `CAN_D2_UC_ESC_RV`, `CAN_D2_UC_ESC_OF`, `CAN_D2_UC_OPTION`: НЕДОСТУПНО
+
+Історичний кеш DAY27 збігається з поточними `CAN_P1_DRIVER=1` і `CAN_D1_PROTOCOL=1`. Поточні значення взяті з live `PARAM_REQUEST_READ`, не з кешу.
+
+### Сумісність Rover 4.7.2 і VESC CAN
+
+Rover 4.7.2 на цьому Pixhawk уже працює з DroneCAN ESC: протокол драйвера 1 = 1, у потоці є `ESC_TELEMETRY_1_TO_4`.
+Нативний CAN-протокол VESC не є окремим `CAN_Dx_PROTOCOL` ArduPilot. Сумісний шлях — VESC у режимі UAVCAN/DroneCAN.
+Живий лічильник ESC підтверджує, що принаймні одна ESC-нода зараз відповідає DroneCAN телеметрією.
+Це не доводить режим кожного VESC окремо і не читає конфігурацію VESC Tool.
+
+### Чи бачить Pixhawk VESC C і VESC D
+
+Pixhawk зараз бачить живу ESC-телеметрію лише в слоті індексу 2 повідомлення `ESC_TELEMETRY_1_TO_4`.
+Слоти 0, 1 і 3 мають `count=0` і нульові поля.
+`UAVCAN_NODE_STATUS` і `CAN_FRAME` у вікні спостереження не з'явились.
+Обидва VESC C і VESC D як дві окремі живі CAN-ноди зараз не підтверджені.
+Відповідність слота 2 саме VESC C чи саме VESC D не встановлена: окремого node ID у цьому MAVLink повідомленні немає.
+
+### Фактичні значення CAN+MAVLink
+
+Одиниці з діалекту pymavlink: voltage `cV`, current `cA`, temperature `degC`, rpm `rpm`, totalcurrent `mAh`.
+Спостереження слота 2, останній follow-up count 28238:
+
+| Поле | Слот 2 | Слоти 0/1/3 |
+| --- | --- | --- |
+| Напруга | 6500 cV = 65.00 V | НЕДОСТУПНО, count=0 |
+| RPM | 0 | НЕДОСТУПНО, count=0 |
+| Motor current | 0 cA = 0.00 A | НЕДОСТУПНО, count=0 |
+| Battery current | НЕДОСТУПНО. Поле `totalcurrent` = 0 mAh, це не battery current VESC | НЕДОСТУПНО |
+| Temperature | 18 degC. Це температура ESC у `ESC_TELEMETRY`, окреме поле MOSFET не передається | НЕДОСТУПНО, count=0 |
+| Duty | НЕДОСТУПНО. У `ESC_TELEMETRY_1_TO_4` немає duty | НЕДОСТУПНО |
+| Fault codes VESC | НЕДОСТУПНО. У повідомленні немає fault code. STATUSTEXT без CAN/VESC/ESC помилок у цьому вікні | НЕДОСТУПНО |
+
+PWM як і раніше не є duty VESC.
+Нульові RPM і струм слота 2 узгоджуються з відсутністю команди руху. Це не вимір duty.
+
+Owner HTTP цих значень не містить. Практична реалізація без нового обладнання: read-only спостерігач `ESC_TELEMETRY_1_TO_4` на вільному `/dev/ttyACM0`, без зупинки Owner і без `PARAM_SET`. Duty цим шляхом не з'явиться.
+
+### Чи потрібна зміна параметрів
+
+Для вже видимої ESC-телеметрії зміна параметрів не потрібна. Поточні `CAN_P1_DRIVER=1` і `CAN_D1_PROTOCOL=1` уже дають DroneCAN на CAN1.
+`PARAM_SET` не виконувався.
+
+Запропонована зміна без застосування, лише якщо оператор підтвердить, що один із VESC фізично сидить на CAN2 Pixhawk:
+`CAN_P2_DRIVER`: 0 → 2.
+Зміст: увімкнути фізичний CAN2 на Second driver. `CAN_D2_PROTOCOL` уже 1 = DroneCAN.
+Якщо обидва VESC сидять на CAN1, ця зміна не є першим кроком. Тоді відсутність другої ноди треба розбирати на боці VESC ID/режиму UAVCAN або проводки, без нового обладнання.
+
 ## Залишкові блокери
 
-- Немає наявного live-шляху телеметрії VESC C і VESC D.
-- Напруга, duty, RPM, motor current, battery current, fault codes, MOSFET temperature: НЕДОСТУПНО.
+- Жива ESC-телеметрія є лише для одного слота. Обидва VESC C і D окремо не ідентифіковані.
+- Duty VESC: НЕДОСТУПНО. `DUTY_NOT_OBSERVED`.
+- Fault codes VESC: НЕДОСТУПНО.
+- Battery current VESC: НЕДОСТУПНО.
+- MOSFET temperature як окреме поле: НЕДОСТУПНО. Є лише ESC temperature 18 degC слота 2.
 - Фактичні ліміти VESC не прочитані.
 - Фактичний duty ±0.02 не підтверджений.
-- Нейтральний duty VESC не виміряний.
-- VESC Tool без наявного з'єднання не використовується.
-- `DUTY_NOT_OBSERVED`.
-- `sudo -n` на цьому boot вимагає пароль; live `UGVSTOPC1` count не знятий.
+- HTTP Owner не публікує ESC телеметрію.
+- `CAN_P2_DRIVER=0`. Другий фізичний CAN вимкнений.
+- VESC Tool без USB/COM як і раніше не використовується.
+- `sudo -n` на цьому boot вимагає пароль. Exclusive `/dev/ttyACM1` не відкривався.
 - Production traction не є live motion path.
 - Drive acceptance і перший рух не відкривались.
 - `native_elrs_interlock=UNVERIFIED`.
@@ -240,13 +332,15 @@ VESC Tool не запускався і команд мотора не надси
 
 ## Наступна конкретна практична дія
 
-Наступний безпечний крок без руху і без нового обладнання:
+Наступний безпечний крок без руху, без `PARAM_SET` і без нового обладнання:
 
-1. Оператор підтверджує фізичну нерухомість коліс після ввімкнення, збереження затиску обох гальм, досяжність фізичного STOP, присутність, SA/SB/SC/SD вгору, лівий стік у нейтралі, правий стік у нейтралі.
-2. Оператор повідомляє, чи вже існує фізичне з'єднання USB, UART або CAN від VESC C і/або VESC D до Raspberry Pi або Windows. Новий кабель і нове обладнання не додаються.
-3. Якщо наявного з'єднання немає — телеметрія лишається НЕДОСТУПНО, motor acceptance не відкривається.
-4. Якщо наявне з'єднання є — окремий допуск на read-only VESC Tool або наявний інтерфейс: напруга, duty, RPM, струми, faults, MOSFET temperature, читання лімітів без запису і без команд мотора.
-5. Лише після фактичного duty і окремого допуску готувати motor acceptance і active traction cutoff: платформа закріплена, гальма затиснуті, STOP досяжний, лише вперед/назад, реверс після повної зупинки, duty в межах ±0.02 за виміром, STOP термінальний, без auto-resume.
+1. Оператор підтверджує фізичну нерухомість коліс, затиск обох гальм, досяжність фізичного STOP, присутність, SA/SB/SC/SD вгору, лівий стік у нейтралі, правий стік у нейтралі.
+2. Оператор повідомляє фізичну топологію вже наявного CAN: обидва VESC на CAN1 Pixhawk, чи один VESC на CAN2. Новий кабель не додається.
+3. Оператор повідомляє, який фізичний VESC є C і який D, без руху стіків.
+4. Окремий допуск на read-only спостерігач `ESC_TELEMETRY_1_TO_4` у практичному шляху Pi, без зупинки Owner, якщо це потрібно для подальших зрізів.
+5. `PARAM_SET` лише після окремого допуску і лише якщо топологія підтвердить потребу `CAN_P2_DRIVER=2`.
+6. Duty ±0.02 і ліміти VESC лишаються відкритими, доки немає наявного поля duty або read-only читання конфігурації VESC.
+7. Motor acceptance і active traction cutoff лише після фактичного duty і окремих допусків.
 
 Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
 
