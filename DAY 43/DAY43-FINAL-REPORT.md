@@ -3,7 +3,7 @@
 **Статус дня: CLOSED (з відкритим offline-виправленням для DAY44)**  
 **Базовий SHA сесії:** `eb5f14beadaebfaa828646fb8fae8b5d7f296017`  
 **Фінальна tip closeout content:** `819100fdf727c9a44a7d25fcf6d4565aa3759f77`  
-**Backup tip:** `88b8c3e5acf4587493985a1fadda4c19186e3aab` (ackup/ugv-day43-20261214-final).
+**Backup tip:** `9ac893d9081fd853e7df680dbff2562478d2a725` (ackup/ugv-day43-20261214-final).
 
 ## Що зроблено
 
