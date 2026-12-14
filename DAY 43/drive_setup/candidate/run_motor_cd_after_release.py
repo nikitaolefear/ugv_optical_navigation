@@ -21,9 +21,10 @@ RESULT = Path("/tmp/day43-motor-cd-result.json")
 KEEP_PID = Path("/tmp/day43-keep-lease.pid")
 DROPIN = Path("/etc/systemd/system/ugv-hmi.service.d/zzzzz-day43-bench-service.conf")
 
-# Abort thresholds (5% command → duty ~0.05; leave margin)
-MAX_ABS_DUTY = 0.12
-MAX_ABS_DUTY_OTHER = 0.08
+# Measured VESC duty abort (±0.02). Throttle command ceiling may be 15%, but
+# actual |duty| must stay within this limit — never bypass.
+MAX_ABS_DUTY = 0.02
+MAX_ABS_DUTY_OTHER = 0.02
 
 
 def http(method, url, data=None, timeout=8):

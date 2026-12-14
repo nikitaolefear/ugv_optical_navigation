@@ -17,8 +17,11 @@ class BenchMotorTest:
         "C": 3,  # ThrottleLeft / SERVO2 / VESC ID=2
         "D": 4,  # ThrottleRight / SERVO3 / VESC ID=1
     }
-    MAX_THROTTLE_PCT = 5.0
-    MAX_DURATION_S = 1.0
+    # Operator DAY43 limits: command ceiling 15% / 5s. Measured VESC |duty|
+    # abort remains ±0.02 (±2%) and must not be bypassed by the higher throttle %.
+    MAX_THROTTLE_PCT = 15.0
+    MAX_DURATION_S = 5.0
+    MAX_ABS_DUTY = 0.02
 
     def __init__(self):
         self.lock = threading.RLock()

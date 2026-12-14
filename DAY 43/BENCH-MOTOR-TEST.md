@@ -1,9 +1,47 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус: **Цикл C/D виконано після фізичного L/R. DO_MOTOR_TEST TX ok; RPM≈0 (тяга cutoff). Захищений стан відновлено.**  
+Статус: **БЛОКЕР штатного дозволу тяги. Ліміти команд оновлено (15%/5s); duty abort ±0.02 збережено. Рампу C/D не виконували.**  
 Гілка: `feature/ugv-day43-vesc-commissioning`. Boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
 
-## Результат: Motor Test C/D після фізичного RELEASE
+## Блокер: штатний дозвіл тяги для реального VESC оберту
+
+### Актуальний зріз (після restore C/D)
+
+| Поле | Значення |
+| --- | --- |
+| Owner | HOLD-only, sole `/dev/ttyACM1` |
+| Гальма | APPLY **999/999** |
+| `stop_latch` | `true` |
+| Armed | **DISARMED** |
+| RTData | FRESH L/R, RPM≈0, fault=0, V≈64 V |
+| Bench MT | `enabled=false` (HOLD-only) |
+
+### Що оновлено в коді (без live рампи)
+
+| Ліміт | Було | Стало |
+| --- | --- | --- |
+| `BenchMotorTest.MAX_THROTTLE_PCT` | 5% | **15%** (стеля команди) |
+| `MAX_DURATION_S` | 1 s | **5 s** |
+| Abort за фактичним VESC \|duty\| | (раніше ширше в runner) | **±0.02 (±2%) — не обходити** |
+| Рампа (кандидат) | — | `5→7→10→12→15%` у `run_motor_ramp_cd.py` |
+
+**Сумісність 15% vs duty ±0.02:** вища стеля throttle **не** дозволяє перевищити виміряний \|duty\| 0.02. При штатному дозволі тяги рампа зупиняється / аварійно APPLY, якщо \|duty\|>0.02. Поки VESC не відповідає, 15%/5s лише в константах.
+
+### Конкретний блокер
+
+`TRACTION_PERMISSION_BLOCKER`
+
+Встановлений `ugv_brake` STOP cutoff: `tick_cutoff()` **кожен тік** викликає `request_cutoff()` (HOLD+DISARM, `cutoff_latched=true`) — на дроті **немає permit-значення**. WEB MANUAL (`UGVB_SERVICE=3`) додатково кожен тік робить `hold_throttle()` → `set_steering_and_throttle(0,0)`.
+
+Наслідок: `DO_MOTOR_TEST` через Owner може мати TX `ok` (як у циклі 5%/1s), але **фактичний VESC duty/RPM лишаються ≈0**. Штатного bench/service механізму «дозволити тягу до VESC» при збереженому fail-closed cutoff **немає** без зміни семантики cutoff (новий механізм / обхід) — це заборонено цим допуском.
+
+Не імпровізувалось: вимкнення cutoff, STOP RESET як обхід, ARM поза процедурою, нова архітектура.
+
+Кандидат рампи (не запускати до окремого дозволу тяги): `DAY 43/drive_setup/candidate/run_motor_ramp_cd.py`
+
+---
+
+## Попередній результат: Motor Test C/D після фізичного RELEASE
 
 ### Передумови (підтверджено)
 
