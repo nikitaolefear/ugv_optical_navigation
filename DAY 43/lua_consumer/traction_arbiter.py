@@ -10,8 +10,7 @@ import math
 DUTY_LIMIT = 0.02
 DUTY_SCALE = 10000
 MAX_MILLI = 200
-HOLD_MODE = 4
-MANUAL_MODE = 0
+GUIDED_MODE = 15
 APPLY_PWM = 999
 LEASE_MS = 350
 
@@ -69,7 +68,7 @@ def traction_blocked(ctx: dict | None) -> bool:
     if ctx.get('armed') is not True:
         return True
     mode = ctx.get('mode')
-    if mode == HOLD_MODE or mode != MANUAL_MODE:
+    if mode != GUIDED_MODE:
         return True
     if brake_command_applied(ctx):
         return True

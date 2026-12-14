@@ -30,7 +30,7 @@ def open_ctx(**overrides):
         'apply_only': 0,
         'service': 0,
         'armed': True,
-        'mode': 0,
+        'mode': 15,
         'left_pwm': 1500,
         'right_pwm': 1500,
         'left_apply': 999,
@@ -91,7 +91,7 @@ class LuaConsumerIntegrationTests(unittest.TestCase):
         self.assertIn('DUTY_LIMIT = 0.02', text)
         self.assertIn('MAX_MILLI = 200', text)
         self.assertIn('vehicle:set_steering_and_throttle(0, duty)', text)
-        self.assertIn('vehicle:set_steering_and_throttle(0, 0)', text)
+        self.assertIn('command_guided_throttle(0)', text)
         self.assertIn('observe_traction', text)
         self.assertNotIn('ugv_auto_traction.lua', text)
 
@@ -112,6 +112,7 @@ class LuaConsumerIntegrationTests(unittest.TestCase):
             ('apply_only', 1),
             ('armed', False),
             ('mode', 4),
+            ('mode', 0),
             ('left_pwm', 999),
             ('right_pwm', 999),
             ('inhibit', True),
@@ -161,7 +162,7 @@ class LuaConsumerIntegrationTests(unittest.TestCase):
                     'apply_only': True, 'service': 0}
         plan = evaluate_install_plan(dict.fromkeys(REQUIRED_ADMISSIONS, True), snapshot)
         self.assertEqual(plan['status'], 'BLOCKED')
-        self.assertEqual(plan['reasons'], ['ROVER_4_7_2_TRACTION_API_INCOMPATIBLE'])
+        self.assertEqual(plan['reasons'], ['OWNER_CONSUMER_TRACTION_AUTHORITY_UNAVAILABLE'])
 
     def test_procedure_forbids_live_install_now(self):
         text = PROCEDURE.read_text(encoding='utf-8')

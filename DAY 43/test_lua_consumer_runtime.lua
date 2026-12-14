@@ -15,14 +15,16 @@ local function run(apply_only, service)
              get=function(_, key) return values[key] end}
     local mode, is_armed, disarms, refusals = 0, true, 0, 0
     local servo, queue = {}, {}
+    local reply = false
     vehicle = {
         get_mode=function() return mode end,
         set_mode=function(_, value) assert(value == 4); mode=value; return true end,
         set_steering_and_throttle=function(_, steer, throttle)
-            assert(steer == 0 and throttle == 0, "unexpected nonzero command under cutoff")
-            assert(mode ~= 15, "Guided must not be selected")
+            assert(steer == 0 and math.abs(throttle) <= 0.02)
+            assert(mode == 15, "binding used outside Guided")
             refusals=refusals+1
-            return false -- Rover rejects this even for zero outside Guided.
+            if reply == "throw" then error("fixture exception") end
+            return reply
         end,
     }
     arming = {is_armed=function() return is_armed end, disarm=function()
@@ -61,8 +63,34 @@ local function run(apply_only, service)
     end
     tick=tick+500
     update()
-    assert(disarms>0 and refusals>0 and servo[94]==999 and servo[95]==999)
+    assert(disarms>0 and refusals==0 and servo[94]==999 and servo[95]==999)
+    -- Inspect the isolated API boundary without clearing any production gate.
+    local function find(fn, name, seen)
+        if seen[fn] then return nil end
+        seen[fn]=true
+        for i=1,math.huge do
+            local key, value=debug.getupvalue(fn,i)
+            if not key then return nil end
+            if key==name then return value end
+            if type(value)=="function" then
+                local result=find(value,name,seen)
+                if result then return result end
+            end
+        end
+    end
+    local command=assert(find(update,"command_guided_throttle",{}))
+    assert(command(0)==false and refusals==0)
+    mode=0
+    assert(command(0.02)==false and refusals==0)
+    mode, reply=15,true
+    assert(command(0.02)==true and refusals==1)
+    reply=false
+    assert(command(-0.02)==false and refusals==2 and mode==4 and not is_armed)
+    mode, reply=15,"throw"
+    assert(command(0)==false and refusals==3 and mode==4 and not is_armed)
+    update()
+    assert(refusals==3 and servo[94]==999 and servo[95]==999)
 end
 run(1,0)
 run(0,2)
-print("PASS: APPLY-only, functional cutoff, fresh STOP, blocked RELEASE/traction, wrong link and expired lease")
+print("PASS: APPLY-only, functional cutoff, fresh STOP, blocked RELEASE/traction, wrong link and expired lease; Guided API acceptance, false and exception")

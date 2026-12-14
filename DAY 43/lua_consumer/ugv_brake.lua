@@ -12,7 +12,7 @@
 local HOLD, KEEP, RESET_RELEASE = 0, 1, 2
 local period, lease = 50, 350
 local STOP_HOLD_MODE = 4
-local MANUAL_MODE = 0
+local GUIDED_MODE = 15
 local STOP_WIRE = "UGVSTOPC1"
 local STOP_CUTOFF = 1
 local TRACTION_WIRE = "UGVTRACTN1"
@@ -160,11 +160,25 @@ local function tick_cutoff()
     end
 end
 
+local function command_guided_throttle(duty)
+    if vehicle:get_mode() ~= GUIDED_MODE then return false end
+    local ok, accepted = pcall(function()
+        return vehicle:set_steering_and_throttle(0, duty)
+    end)
+    if ok and accepted == true then return true end
+    -- An API exception or rejection is terminal for this Lua session.
+    last_milli, last_at = nil, nil
+    request_cutoff()
+    SRV_Channels:set_output_pwm(94, la)
+    SRV_Channels:set_output_pwm(95, ra)
+    return false
+end
+
 local function hold_throttle()
     last_milli, last_at = nil, nil
-    pcall(function()
-        vehicle:set_steering_and_throttle(0, 0)
-    end)
+    if vehicle:get_mode() == GUIDED_MODE then
+        command_guided_throttle(0)
+    end
 end
 
 local function ch3_conflict()
@@ -199,7 +213,7 @@ local function traction_blocked(left_pwm, right_pwm)
     if service ~= 0 then return true end
     if not arming or not arming:is_armed() then return true end
     local mode = vehicle:get_mode()
-    if mode == STOP_HOLD_MODE or mode ~= MANUAL_MODE then return true end
+    if mode ~= GUIDED_MODE then return true end
     if brake_command_applied(left_pwm, right_pwm) then return true end
     if ch3_conflict() then return true end
     local options = param:get("RC_OPTIONS")
@@ -218,10 +232,8 @@ local function apply_traction_output(left_pwm, right_pwm)
     local age = last_at and (now - last_at):toint()
     if last_milli and age and age >= 0 and age < lease then
         local duty = clamp_command_duty(last_milli)
-        pcall(function()
-            vehicle:set_steering_and_throttle(0, duty)
-        end)
-        return duty
+        if command_guided_throttle(duty) then return duty end
+        return 0
     end
     hold_throttle()
     return 0
