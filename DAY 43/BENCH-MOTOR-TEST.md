@@ -1,28 +1,25 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус: **підготовка до допуску**. Live кроки **не виконувались**.
+Статус поточного кроку: **підготовка service → шлях до одного RELEASE**.  
+Live STOP RESET / Owner profile / PARAM_SET / RELEASE / Motor Test / ARM — **не виконувались**.
 
-- RELEASE — не виконувався
-- Motor Test / моторні команди — не виконувались
-- ARM — не виконувався
-- STOP RESET — не виконувався
-- PARAM_SET — не виконувався
-- Конфігурація VESC не змінювалась (`Maximum Duty Cycle=0.95` лишається)
-- GUIDED / автономна місія / оптична навігація / нова HMI-архітектура — не потрібні
+Базовий орієнтир SHA підготовки: `46d8618b5ac4f508f459a7152dd439885c5461bf`.  
+Гілка: `feature/ugv-day43-vesc-commissioning`.
 
-Пріоритет: штатне відпускання механічних гальм у режимі обслуговування + підготовка до контрольованого Mission Planner Motor Test.
+Пріоритет зараз: штатне відпускання механічних гальм (один RELEASE) за ізольованої тяги.  
+**Motor Test ПОКИ ЗАБОРОНЕНИЙ.**
 
-## 0. Підтвердження оператора (зафіксовано)
-
-Оператор підтвердив перед цією підготовкою:
+## 0. Підтвердження оператора (передумови)
 
 | № | Підтвердження | Статус |
 | --- | --- | --- |
-| 1 | Працездатність **програмного STOP** під час Motor Test | **підтверджено оператором** |
-| 2 | **Фізичний аварійний STOP** перевірений | **підтверджено оператором** |
-| 3 | Ровер **зафіксований**, ведучі колеса **вивішені** | **підтверджено оператором** |
+| 1 | Працездатність **програмного STOP** під час Motor Test | підтверджено оператором |
+| 2 | **Фізичний аварійний STOP** перевірений / незалежний | підтверджено оператором |
+| 3 | Ровер **зафіксований**, ведучі колеса **вивішені** | підтверджено оператором |
+| 4 | Допуск на підготовку service + наміру одного RELEASE за ізольованої тяги | дано; але STOP RESET / Owner / PARAM_SET потребують **окремого конкретного** тексту |
+| 5 | Motor Test зараз **не** запускати | підтверджено завданням |
 
-Ці факти є операторськими підтвердженнями. Агент їх не відтворював і не повторював фізичних перевірок STOP.
+Перед майбутнім RELEASE агент знову звіряє: фіксація; вивішені колеса; незалежний фізичний STOP; неможливість ненавмисного запуску двигунів.
 
 ## 1. Короткий зріз захистів (read-only)
 
@@ -35,152 +32,112 @@
 | Режим | HOLD / custom_mode `4`, **DISARMED** |
 | STOP latch | `true`, `reset_available=false` |
 | GPIO17 contact | `RELEASED` (FRONT) |
-| Гальма | APPLY `999/999` FRESH, `brake_release=HOLD` |
+| Гальма | APPLY `999/999` FRESH, `brake_release=HOLD`, CH8=`999` |
 | Owner argv | `--brake-hold-only` **є**; `--isolated-brake-cycle` **немає**; `--externalnav-observe-only`; `--first-motion-traction` |
 | Traction readiness | `ready=false`, reason `BRAKE_HOLD_ONLY` |
-| WEB brake | `release_blocker=BRAKE_SERVICE_REQUIRED` |
-| Persist cutoff | `traction=BLOCKED`, `motion=BLOCKED`, `auto_resume=0` |
-| Lua | свіжий `UGVB_HOLD_RX APPLY_ONLY` |
-| RTData | FRESH L ID=2 / R ID=1; RPM≈0; fault=0 |
-| `movement_allowed` | `false` |
+| WEB brake | `release_blocker=BRAKE_SERVICE_REQUIRED`, mode `INACTIVE` |
+| Persist cutoff | `traction=BLOCKED`, `motion=BLOCKED`, `auto_resume=0`, `live_motion=BLOCKED` |
+| Lua | свіжий `UGVB_HOLD_RX APPLY_ONLY` (UGVB_* у diagnostics = null) |
+| RTData | FRESH L ID=2 / R ID=1; RPM≈0; fault=0; струм≈0 |
+| `movement_allowed` / `motion_permitted` | `false` / `false` |
+| `drive_control_activated` | `false` |
 
-Фізичний STOP ріже живлення всього ровера. Програмний STOP: GPIO17 → Pi → Owner → brake APPLY; живлення не ріже.
+Фізичний STOP ріже живлення всього ровера. Програмний STOP: GPIO17 → Pi → Owner → brake APPLY.
 
-## 2. Адресація Motor Test
+## 2. Що гарантує ізоляцію тяги зараз
 
-| Сторона | VESC ID | ESC Index | Слот | SERVO | Function | Mission Planner |
-| --- | --- | --- | --- | --- | --- | --- |
-| Лівий | 2 | 1 | 1 | SERVO2 | ThrottleLeft | **Test Motor C** |
-| Правий | 1 | 2 | 2 | SERVO3 | ThrottleRight | **Test Motor D** |
+Програмно (цей зріз):
 
-Ліміти проби: throttle **≤5 %**, duration **≤1 s**, одна сторона за раз. VESC config не змінювати.
+- **HOLD / DISARMED**
+- **ExternalNav observe-only** (TX OFF для ExternalNav)
+- **`--brake-hold-only`** → тяга не ready (`BRAKE_HOLD_ONLY`)
+- STOP latch + persist cutoff: `traction=BLOCKED`, `motion=BLOCKED`, `auto_resume=0`
+- `movement_allowed=false`, `motion_permitted=false`, `drive_control_activated=false`
+- Motor Test / ARM / моторні команди **не** виконуються
+- RTData: RPM≈0, |duty|≈0, fault=0
+- Owner sole serial; другого serial owner немає
 
-## 3. Практична підготовка штатного service RELEASE
+Фізично (оператор): платформа зафіксована; колеса вивішені; незалежний фізичний STOP доступний.
 
-Мета: увімкнути наявний maintenance/service шлях відпускання гальм **без** обходу захистів і **без** live виконання зараз.
+Примітка: у cmdline є `--first-motion-traction`, але live тяга все одно заблокована HOLD-only / STOP / cutoff / DISARMED. Для одного RELEASE це не відкриває Motor Test.
 
-### 3.1 Що зняти / увімкнути (порядок після допуску)
+## 3. Підготовлено БЕЗ live змін
 
-| Крок | Дія | Навіщо | Зараз |
+Перевірено offline candidate (не встановлений):
+
+- `DAY 43/drive_setup/candidate/ugv-hmi.bench-service.conf.candidate`  
+  — знімає `--brake-hold-only`, додає `--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL` + boot-id
+- `DAY 43/drive_setup/candidate/bench_motor_test_owner_notes.md`
+
+Документовано порядок service RELEASE і блокери.  
+**Не** виконувалось: daemon-reload, restart Owner, STOP RESET, PARAM_SET, RELEASE.
+
+## 4. Мінімальний набір live змін для одного RELEASE
+
+Усі три пункти **обов’язкові** для штатного WEB RELEASE без обходу захистів:
+
+| # | Live зміна | Потрібна? | Чому |
 | --- | --- | --- | --- |
-| A | **STOP RESET** штатним Owner | зняти `stop_latch`; інакше WEB RELEASE → `BRAKE_STOP_RESET_REQUIRED` | **не виконано** — у допуску |
-| B | Прибрати **`--brake-hold-only`** з Owner | зняти `BRAKE_HOLD_ONLY` | live ще HOLD-only |
-| C | Додати **`--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL`** (+ актуальний `--functional-brake-boot-id`) | штатний WEB MANUAL service; зняти `BRAKE_SERVICE_REQUIRED` | offline candidate готовий |
-| D | FC: `UGVB_APPLY_ONLY=0` і `UGVB_SERVICE` для WEB/service | Lua зараз `APPLY_ONLY`; без цього RELEASE не відкриється | лише **PARAM_SET за допуском** |
-| E | Відновити свіжий **`UGVSTOPC1`** / зняти cutoff latch штатно після STOP RESET | поки cutoff latched — RELEASE **не** знімає APPLY | залежить від A |
-| F | Тримати **APPLY**, доки не буде окремого допуску на RELEASE | безпечний старт | APPLY зараз |
-| G | Один штатний **RELEASE** (WEB HMI) | відпустити механічні гальма для Motor Test | **не виконано** |
+| 1 | **STOP RESET** штатним Owner | **ТАК** | `stop_latch=true`; інакше після service буде `BRAKE_STOP_RESET_REQUIRED`; cutoff не відпустить APPLY |
+| 2 | Owner profile: зняти `--brake-hold-only` + додати `--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL` + `--functional-brake-boot-id 3a16863c-…` | **ТАК** | зараз `BRAKE_HOLD_ONLY` + `BRAKE_SERVICE_REQUIRED` |
+| 3 | **PARAM_SET** `UGVB_APPLY_ONLY=0` і `UGVB_SERVICE` для WEB MANUAL (типово service=3) | **ТАК** | Lua `UGVB_HOLD_RX APPLY_ONLY`; без зняття APPLY_ONLY RELEASE не відкриється |
+| 4 | Один штатний **RELEASE** (WEB) | **ТАК** (мета кроку) | лише після 1–3 і підтвердження ізоляції тяги |
+| — | Motor Test / ARM | **НІ** | зараз заборонено |
 
-Offline candidate (не застосований live):  
-`DAY 43/drive_setup/candidate/bench_motor_test_owner_notes.md`  
-`DAY 43/drive_setup/candidate/ugv-hmi.bench-service.conf.candidate`
+Без конкретного допуску на пункти 1–3 агент **зупиняється**. Повідомлення «підготовка service + один RELEASE» **не** є допуском на STOP RESET / Owner / PARAM_SET.
 
-### 3.2 Що саме ще блокує RELEASE зараз
+## 5. Після допущеного RELEASE
 
-1. `--brake-hold-only` → `BRAKE_HOLD_ONLY`
-2. немає `--isolated-brake-cycle` → `BRAKE_SERVICE_REQUIRED`
-3. `stop_latch=true` / `reset_available=false` → потрібен **STOP RESET**
-4. Lua `APPLY_ONLY` → потрібен service/`UGVB_APPLY_ONLY=0` (PARAM_SET лише з допуском)
-5. Cutoff `UGVSTOPC1` latched → RELEASE не знімає APPLY, доки cutoff активний
+1. Залишити тягу ізольованою (не ARM, не Motor Test, не TX traction).
+2. **Запросити фізичне підтвердження** оператора: ліве гальмо відпущене; праве гальмо відпущене.
+3. Зафіксувати PWM/команду RELEASE vs фізичний огляд.
+4. Далі — лише за новим допуском (Motor Test окремо). За потреби APPLY одразу після підтвердження L/R, якщо так скаже оператор.
 
-### 3.3 Наявні механізми (без нової архітектури)
+## 6. Адресація Motor Test (на майбутнє; зараз не запускати)
 
-- WEB brake APPLY/RELEASE: `DAY 41/PHYSICAL-BRAKE-OPERATOR-CARD.md`
-- Owner isolated WEB MANUAL: `DAY 31/integration/owner-launch.patch` (`VESC_ISOLATED_WEB_MANUAL`)
-- `ugv_brake.lua`: APPLY/RELEASE + cutoff; cutoff переважає RELEASE
-- Mission Planner Motor Test — штатний ArduPilot шлях
-- RTData: `http://127.0.0.1:8082/api/telemetry` → `vesc_rtdata`
+| Сторона | VESC ID | SERVO | Mission Planner |
+| --- | --- | --- | --- |
+| Лівий | 2 | SERVO2 ThrottleLeft | Test Motor C |
+| Правий | 1 | SERVO3 ThrottleRight | Test Motor D |
 
-## 4. Послідовність проби (лише після повного допуску)
+Ліміти пізніше: ≤5 %, ≤1 s. VESC config не змінювати.
 
-0. APPLY підтверджено (PWM + фізично).
-1. STOP RESET → service Owner (B+C) → PARAM_SET APPLY_ONLY/SERVICE якщо треба (D).
-2. Один **RELEASE** → оператор **фізично** підтверджує відпускання L і R (колеса вивішені, ровер зафіксований).
-3. Motor Test **C = LEFT** ≤5 % / ≤1 s → stop → RPM≈0.
-4. Motor Test **D = RIGHT** ≤5 % / ≤1 s → stop → RPM≈0.
-5. Негайний **APPLY** → HOLD/DISARMED → sole serial збережений.
+## 7. ТОЧНИЙ ТЕКСТ ДОПУСКУ (лише необхідні live зміни + один RELEASE)
 
-Якщо Motor Test вимагає ARM — лише в межах допуску; після проби DISARM. Зараз ARM не робити.
-
-Телеметрія під час проби: RTData `duty`/`rpm`/`motor_current_a`/`fault_code`. PWM ≠ duty VESC.
-
-## 5. Чекліст перед запуском (оператор підтверджує наступним допуском)
-
-Перед будь-яким live кроком оператор має явно підтвердити:
-
-- [ ] Фізичне відпускання гальм буде перевірене **після** RELEASE (окремо L і R); колеса вивішені; ровер зафіксований
-- [ ] Допустима команда Motor Test: **C=LEFT**, потім **D=RIGHT**; throttle **≤5 %**; duration **≤1 s** кожен
-- [ ] Контроль зупинки готовий: **програмний STOP** (підтверджена працездатність під час Motor Test) + **фізичний аварійний STOP**
-- [ ] Умови **нормального** завершення зрозумілі: RPM≈0, fault=0, APPLY 999/999, HOLD/DISARMED, sole serial, RELEASE неактивний
-- [ ] Умови **аварійного** завершення зрозумілі: фіз./програмний STOP; `|duty|>0.02`; fault≠0; рух рами; не той привід; втрата RTData/sole serial
-- [ ] Порядок live: STOP RESET → service Owner → (PARAM_SET якщо треба) → RELEASE → Motor Test C → Motor Test D → APPLY
-- [ ] Не допускаються: зміна VESC config, другий serial owner, обхід STOP latch
-
-## 6. Умови завершення
-
-### Аварійне
-
-Негайно фізичний і/або програмний STOP. Не продовжувати без нового допуску.
-
-- фізичний STOP
-- програмний STOP / STOP latch
-- `|duty| > 0.02`
-- `fault_code ≠ 0`
-- неочікуваний рух рами / зрив фіксації
-- крутиться не той привід
-- втрата RTData FRESH або sole serial
-- Motor Test не зупиняється
-
-### Нормальне
-
-- обидва тести зупинені; RPM≈0; fault=0; |duty|≈0
-- APPLY 999/999, фізично затиснуто L і R
-- HOLD/DISARMED; sole serial; RELEASE неактивний
-- записані літера MP, %, тривалість, max |duty|/струм/RPM по сторонах
-
-## 7. ТОЧНИЙ ТЕКСТ ОПЕРАТОРСЬКОГО ДОПУСКУ (наступний крок)
-
-**СТОП.** Агент чекає цей текст. Без нього live кроки не стартують.
+**СТОП.** Чекаю цей текст. Motor Test у цьому допуску **немає**.
 
 ```
-ДОПУСК DAY43 СТЕНДОВИЙ MOTOR TEST / SERVICE RELEASE
+ДОПУСК DAY43 — STOP RESET + SERVICE OWNER + PARAM_SET UGVB + ОДИН RELEASE
 boot 3a16863c-1c07-436b-8b0e-2325415dd751
 
-Уже підтверджено мною раніше:
-- програмний STOP працездатний під час Motor Test
-- фізичний аварійний STOP перевірений
-- ровер зафіксований, ведучі колеса вивішені
+Підтверджую передумови:
+- платформа зафіксована
+- ведучі колеса вивішені
+- незалежний фізичний STOP готовий
+- тяга ізольована: HOLD/DISARMED, без Motor Test, без ARM; ненавмисний запуск двигунів недопустимий
 
-Перед запуском підтверджую чекліст:
-- після RELEASE перевірю фізичне відпускання L і R
-- Motor Test: C=LEFT потім D=RIGHT, ≤5% throttle, ≤1s кожен
-- контроль зупинки: програмний STOP + фізичний STOP готові
-- умови нормального і аварійного завершення прийняті
-
-Допускаю live СТРОГО в цьому порядку:
+Допускаю live СТРОГО в цьому порядку і лише це:
 1) STOP RESET штатним Owner (зняти STOP latch). Без обходу захистів.
-2) Live enable service Owner для цього boot:
+2) Live enable service Owner:
    прибрати --brake-hold-only;
-   додати --isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL
+   увімкнути --isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL
    з --functional-brake-boot-id 3a16863c-1c07-436b-8b0e-2325415dd751;
    sole serial зберегти; другий serial owner заборонити.
-3) PARAM_SET лише якщо потрібно для service:
-   UGVB_APPLY_ONLY=0 і/або UGVB_SERVICE для WEB MANUAL.
+3) PARAM_SET лише UGVB_APPLY_ONLY=0 і UGVB_SERVICE для WEB MANUAL (типово 3).
    Інших PARAM_SET не допускаю. VESC config не змінювати.
 4) Один короткий RELEASE штатним WEB service path.
-   Після RELEASE — моє фізичне підтвердження відпускання L і R.
-5) Якщо Mission Planner Motor Test вимагає ARM — один ARM лише для тесту,
-   одразу після проби DISARM.
-6) Motor Test LEFT = Test Motor C (SERVO2 / VESC ID=2), ≤5%, ≤1s; stop.
-7) Motor Test RIGHT = Test Motor D (SERVO3 / VESC ID=1), ≤5%, ≤1s; stop.
-8) Негайний APPLY 999/999 і HOLD/DISARMED.
+5) Після RELEASE — зупинитись і запитати моє фізичне підтвердження
+   відпускання ЛІВОГО і ПРАВОГО гальма.
 
-Аварія → фізичний STOP і/або програмний STOP; |duty|>0.02; fault≠0;
-рух рами; не той привід; втрата RTData/sole serial. Без нового допуску не продовжувати.
+ЗАБОРОНЕНО цим допуском:
+- Motor Test
+- ARM
+- моторні команди / командний шлях тяги
+- продовження до Motor Test без нового допуску
 
 Підпис оператора / дата / час:
 ```
 
-## 8. Підтвердження підготовки
+## 8. Підтвердження цього кроку підготовки
 
-У цій підготовці **не виконувались**: RELEASE, Motor Test, моторні команди, ARM, PARAM_SET, STOP RESET, рух платформи, зміна VESC config, live enable service Owner, створення другого serial owner.
+**Не виконувались:** STOP RESET, live зміна Owner profile, PARAM_SET, RELEASE, Motor Test, ARM, моторні команди, рух, зміна VESC config, другий serial owner.

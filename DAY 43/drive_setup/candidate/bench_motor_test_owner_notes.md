@@ -1,7 +1,10 @@
 # Offline candidate — Owner service path для стендового Motor Test
 
 Статус: **лише offline / candidate**. Live Owner **не** перемикався.  
-RELEASE / STOP RESET / ARM / PARAM_SET / live enable service **не** виконувались.
+STOP RESET / live enable service / PARAM_SET / RELEASE / Motor Test / ARM **не** виконувались.
+
+Поточний крок: шлях до **одного RELEASE** (Motor Test ще заборонений).  
+Потрібен окремий конкретний допуск на STOP RESET + service Owner + PARAM_SET UGVB + один RELEASE — текст у `DAY 43/BENCH-MOTOR-TEST.md` §7.
 
 ## Поточний live argv (зріз)
 
