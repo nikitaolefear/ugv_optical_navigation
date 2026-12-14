@@ -1,41 +1,34 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус поточного кроку: **BLOCKED — NEED_SUDO_V** (live enable service Owner).  
-Live STOP RESET / Owner profile / PARAM_SET / RELEASE / Motor Test / ARM — **не виконувались**.
+Статус поточного кроку: **BLOCKED — немає штатного каналу RELEASE/Motor Test**.  
+Live STOP RESET / Owner profile / PARAM_SET / RELEASE / Motor Test / ARM — **не виконувались**.  
+Live Owner **не** перемикався (щоб не лишити напівувімкнений service без робочого RELEASE).
 
 Гілка: `feature/ugv-day43-vesc-commissioning`.
 
-Пріоритет: штатний стендовий Motor Test **із живленням VESC** (колеса вивішені).  
-Попередній блокер `PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED` **знятий** зміною завдання оператора.
+Пріоритет: штатний стендовий Motor Test **із живленням VESC** (колеса вивішені).
 
-## BLOCKER — спроба стендового Motor Test зупинена
+## BLOCKER — продовження після sudo зупинене
 
-Оператор підтвердив (не переперевірялось агентом): ровер зафіксовано; колеса вивішені; оператор поза зоною обертання; фіз./програмний STOP перевірені. VESC під напругою (~64 V) — очікувано для цієї проби.
+`sudo -n true` = **OK** (оператор авторизував sudo). NEED_SUDO_V знято.
 
-Короткий зріз перед стартом (boot `3a16863c-1c07-436b-8b0e-2325415dd751`):
+Короткий зріз (boot `3a16863c-1c07-436b-8b0e-2325415dd751`): HOLD/DISARMED; Owner sole `/dev/ttyACM1`; `--brake-hold-only`; APPLY; `BRAKE_SERVICE_REQUIRED`.
 
-| Поле | Значення |
+Перевірка штатного path (без обходу):
+
+| Крок | Результат |
 | --- | --- |
-| Owner | sole `/dev/ttyACM1`, `--brake-hold-only`, **без** `--isolated-brake-cycle` |
-| Режим | HOLD / DISARMED |
-| STOP latch | `true`, `reset_available=false` |
-| Гальма | APPLY / `brake_release=HOLD` |
-| WEB RELEASE | `BRAKE_SERVICE_REQUIRED` |
-| Traction | `BRAKE_HOLD_ONLY` |
-| `sudo -n true` | **FAIL** (password required) |
+| sudo для service Owner | доступний |
+| Candidate WEB MANUAL у `/var/lib/ugv-day30-4e59f5a` | код є (`VESC_ISOLATED_WEB_MANUAL`) |
+| HTTPS nginx `ugv-hmi.conf` | **немає** `POST /api/pixhawk/brakes/release` і `apply` (лише GET status) |
+| HMI `127.0.0.1:8083` brakes | потрібен вхід (401); сесії оператора в агента немає |
+| MAVLink для Motor Test | Owner sole ACM1; **немає** UDP/TCP mavlink; Owner/HMI API **немає** `DO_MOTOR_TEST` |
+| Другий serial (`/dev/ttyACM0` вільний) | **заборонено** інструкцією |
 
-Штатний service path для RELEASE+Motor Test потребує live enable Owner:
+**Конкретний технічний блокер:** штатний канал для `RELEASE` + `Motor Test` недоступний — nginx не проксує POST brakes release/apply, а для Mission Planner Motor Test немає MAVLink endpoint без другого serial owner.
 
-- зняти `--brake-hold-only`
-- додати `--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL` + boot-id  
-(кандидат: `drive_setup/candidate/ugv-hmi.bench-service.conf.candidate`)
-
-Це вимагає запису systemd drop-in + `daemon-reload` + restart Owner → **потрібен sudo**.
-
-**Конкретний технічний блокер: `NEED_SUDO_V`.**  
-Без sudo штатний service Owner недоступний; RELEASE лишається `BRAKE_HOLD_ONLY` / `BRAKE_SERVICE_REQUIRED`. Обхід не імпровізувався. STOP RESET / PARAM_SET / RELEASE / Motor Test не стартували.
-
-Після `sudo -v` на Pi оператором — повторити цикл: service Owner → STOP RESET → PARAM_SET UGVB → RELEASE → Motor Test C → stop → Motor Test D → stop → APPLY → HOLD/DISARMED.
+Обхід (відкрити ACM0, правити nginx, імпровізувати API) **не** виконувався.  
+STOP RESET / live service Owner / PARAM_SET / RELEASE / Motor Test **не** стартували.
 
 ## 0. Підтвердження оператора (передумови)
 
@@ -45,8 +38,8 @@ Live STOP RESET / Owner profile / PARAM_SET / RELEASE / Motor Test / ARM — **�
 | 2 | Фізичний STOP перевірений | підтверджено оператором |
 | 3 | Ровер зафіксований, колеса вивішені, оператор поза зоною | підтверджено оператором |
 | 4 | Motor Test із живленням VESC у стендовому service | допущено завданням |
-| 5 | STOP RESET / service Owner / PARAM_SET UGVB / RELEASE для цього циклу | допущено завданням |
-| 6 | Live enable service Owner | **BLOCKED: NEED_SUDO_V** |
+| 5 | sudo | **OK** (`sudo -n true`) |
+| 6 | Штатний RELEASE + Motor Test transport | **BLOCKED** (nginx POST brakes + немає MAVLink без 2nd serial) |
 
 ## 1. Короткий зріз захистів (read-only)
 
