@@ -44,6 +44,10 @@ SHA256 `9b3a1377e8b71ed26139e5a93691f48be0f9fa46f4dbecb7bebf761d42b81fbc`.
 SHA256 `c6dd4fe4843173c6678c3e4c4e0a49d085e125a0c1cfae0da69a1eb76d993864`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\can\check-serial-holders-nosudo.txt`
 SHA256 `4a56b28a31c655c268ad309fdc6875cc476f75bcb35b6fadbb9079809d04e941`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\can-check-after-id-change.txt`
+SHA256 `57ae19ef5de985e3dcead5405e13c8d95ea572cbe9cf9718d88bae46df332c48`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\protect-now-after-id-check.txt`
+SHA256 `5599a5c634afa1dddcfe69b381b3698c02714045e3fb877b14eda644cdb7ac05`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -1086,9 +1090,206 @@ Pixhawk PARAM_SET не допускаю.
 
 Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
 
+## Короткий CAN check після зміни VESC ID
+
+Оператор змінив конфігурацію через VESC Tool і повідомив результат запису.
+Агент VESC Tool повторно не читав.
+На Pi VESC USB немає.
+Windows `GetPortNames` у цьому зрізі порожній.
+Windows PnP USB у цьому зрізі не завершився: timeout 25 s. Тому Windows USB інвентар цього зрізу НЕДОСТУПНО.
+Заява оператора записана як підтвердження оператора, не як вимір агента.
+
+Заява оператора після запису:
+
+| VESC | VESC ID | UAVCAN ESC Index | CAN Mode | CAN Baud |
+| --- | --- | --- | --- | --- |
+| Лівий | 2, було 0 | 1 | UAVCAN and VESC | 1M |
+| Правий | 1, без зміни | 2 | UAVCAN and VESC | 1M |
+
+CAN Mode назад на UAVCAN не повертався.
+Інші параметри агент не змінював.
+Попередні аудити і перевірки пульта не повторювались.
+ARM, RELEASE, STOP RESET і рух не виконувались.
+`PARAM_SET` не виконувався.
+
+Приватний доказ:
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\can-check-after-id-change.txt`
+SHA256 `57ae19ef5de985e3dcead5405e13c8d95ea572cbe9cf9718d88bae46df332c48`.
+
+### Live зріз
+
+UTC 2026-12-14T12:53:18Z–12:53:33Z.
+Boot повторно прочитаний: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = FAIL. Exclusive/root для цього read-only вікна не знадобився.
+`/dev/ttyACM0` вільний. Owner PID 962 тримає `/dev/ttyACM1`.
+USB Pi: hub, MyMedia, Holybro Pixhawk6C. VESC USB немає.
+
+Захисти до і після:
+
+- HOLD mode 4 / DISARMED
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `drive_control_activated=false`
+- Owner PID 962, NRestarts 0
+
+Параметри Pixhawk до і після збіглися:
+`SERIAL0_PROTOCOL=2`, `SERIAL2_PROTOCOL=23`, `CAN_P1_DRIVER=1`, `CAN_P2_DRIVER=0`,
+`CAN_D1_PROTOCOL=1`, `CAN_P1_BITRATE=1000000`, `CAN_D1_UC_NODE=10`,
+`CAN_D1_UC_ESC_BM=15`, `CAN_D1_UC_ESC_OF=0`, `CAN_D1_UC_ESC_RV=15`,
+`SERVO1_FUNCTION=74`, `SERVO2_FUNCTION=73`, `SERVO3_FUNCTION=74`, `SERVO4_FUNCTION=74`.
+
+### Ноди
+
+`MAV_CMD_CAN_FORWARD` bus 1: ACK result 0.
+8 s, 6820 кадрів.
+Після вікна forwarding вимкнено: ACK result 0, залишкових `CAN_FRAME` = 0.
+
+Source ID: `1`, `2`, `10`.
+
+| Node | Присутність | NodeStatus uptime | Примітка |
+| --- | --- | --- | --- |
+| 10 | присутній | 10743 s | Pixhawk, `CAN_D1_UC_NODE=10` |
+| 1 | присутній | 129 s | правий VESC за заявою оператора ID=1; RTData `vesc_id=1` |
+| 2 | присутній | 125 s | лівий VESC за заявою оператора ID=2; RTData `vesc_id=2` |
+
+GetNodeInfo у цьому вікні прийшов лише від node 1: `org.vesc.FSESC_75_200_ALU`, software 7.1.
+GetNodeInfo node 2: НЕДОСТУПНО.
+
+Короткий uptime node 1 і node 2 записаний як спостереження. Причину короткого uptime цей зріз окремо не доводить.
+
+### Телеметрія обох контролерів
+
+MAVLink `ESC_TELEMETRY_1_TO_4`:
+
+| Слот | Count | Voltage | RPM | Current | Temperature |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | НЕДОСТУПНО | НЕДОСТУПНО | НЕДОСТУПНО | НЕДОСТУПНО |
+| 1 | 13971 | 6431 cV = 64.31 V | 0 | 0.00 A | 17 degC |
+| 2 | 62910 | 6456 cV = 64.56 V | 0 | 0.00 A | 17 degC |
+| 3 | 0 | НЕДОСТУПНО | НЕДОСТУПНО | НЕДОСТУПНО | НЕДОСТУПНО |
+
+`ESC_TELEMETRY_5_TO_8` не з'явився.
+
+`esc.Status`:
+
+| Node | Voltage | Current | RPM | ESC temperature | error_count | decoded esc_index |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 64.5625 V | 0.0 A | 0 | 17.60 degC | 0 | 4 |
+| 2 | 64.3125 V | 0.0 A | 0 | 17.85 degC | 0 | 2 |
+
+UAVCAN `vesc.RTData` dtype 20601, обидві ноди:
+
+| Node | volt_in | curr_motor | curr_in | rpm | duty | temp_mos_max | fault_code | vesc_id |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 64.5625 V | 0.0 A | 0.0 A | 0 | -0.000210 | 17.5 degC | 0 | 1 |
+| 2 | 64.3125 V | 0.0 A | 0.0 A | 0 | 0.000560 | 17.828125 degC | 0 | 2 |
+
+`curr_in` є полем RTData вхідного струму. Окреме ім'я battery current у MAVLink як і раніше НЕДОСТУПНО.
+MAVLink `totalcurrent` = 0 mAh. Це не battery current VESC.
+Fault: RTData `fault_code=0` обох нод; `esc.Status` `error_count=0`; NodeStatus health=0, vendor_specific_status_code=0.
+Температура: `esc.Status` 17.60 / 17.85 degC; RTData `temp_mos_max` 17.5 / 17.828125 degC.
+`temp_motor_max` у RTData: node 1 = -86.25 degC, node 2 = -65.9375 degC. Це спостережені поля, не підтверджена температура двигуна.
+PWM не є duty.
+Нативні пакети VESC STATUS у цьому вікні: 0.
+
+Напруга слота 1 = 64.31 V збігається з node 2.
+Напруга слота 2 = 64.56 V збігається з node 1.
+Значення не усереднювались.
+
+### ESC Index і фізичні приводи
+
+Заява оператора: лівий Index=1, правий Index=2.
+Карта Rover 4.7.2 при `ESC_OF=0`: телеметричний слот = `msg.esc_index`.
+Живі слоти зараз 1 і 2.
+
+Відповідність за напругою і заявою оператора:
+
+- лівий VESC ID=2 / Index=1 → node 2 → MAVLink слот 1 → `SERVO2_FUNCTION=73` ThrottleLeft
+- правий VESC ID=1 / Index=2 → node 1 → MAVLink слот 2 → `SERVO3_FUNCTION=74` ThrottleRight
+
+Бітовий розбір `esc.Status` за стандартним DSDL як і раніше дає node 1 `esc_index=4` і node 2 `esc_index=2`.
+Це не збігається з живими слотами 1/2 і з картою Rover 4.7.2.
+Розбіжність записана. Параметри через неї не змінювались.
+
+### Duty через нативний протокол VESC CAN
+
+Поточний режим за заявою оператора: UAVCAN and VESC = `CAN_MODE_VESC_UAVCAN` у firmware 7.01.
+Нативний `CAN_PACKET_STATUS` містить duty.
+Firmware 7.01 періодично шле native status лише при `CAN_MODE_VESC`.
+У комбінованому режимі цей periodic native TX вимкнений.
+У вікні native STATUS пакетів не було.
+
+Тому фактичний duty через нативний протокол VESC CAN зараз недоступний.
+Режим назад не змінювався.
+
+Фактичний duty зараз доступний через UAVCAN `vesc.RTData` dtype 20601:
+node 1 duty -0.000210, node 2 duty 0.000560.
+Це вимір RTData, не PWM.
+Повний drive acceptance цим зрізом не відкривався.
+
+### Конфлікт UAVCAN і VESC CAN
+
+У firmware 7.01 комбінований режим лишає UAVCAN TX.
+Native RX обробляється лише якщо кадр не прийнятий як UAVCAN.
+Періодичний native status TX у цьому режимі вимкнений.
+
+У цьому вікні:
+
+- видно лише UAVCAN ноди 1, 2 і 10
+- native VESC пакетів немає
+- обидва VESC шлють `esc.Status` і RTData
+- Pixhawk як і раніше приймає ESC телеметрію
+
+Спостереженого конфлікту кадрів у цьому вікні немає.
+Теоретичний ризик лишається: якщо native пакети з'являться, їхній ID простір відрізняється від UAVCAN.
+Режим не змінювався.
+
+### Захисти після вікна
+
+UTC 2026-12-14T12:54:45Z, той самий boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
+CAN_FORWARD повторно не вмикався.
+`sudo -n` як і раніше FAIL. Exclusive/root не знадобився.
+
+- HOLD mode 4 / DISARMED, heartbeat ARMED False
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `drive_control_activated=false`
+- Owner PID 962, NRestarts 0
+- `/dev/ttyACM0` вільний після зрізу
+- залишкових `CAN_FRAME` зараз 0
+
+Приватний доказ:
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\protect-now-after-id-check.txt`
+SHA256 `5599a5c634afa1dddcfe69b381b3698c02714045e3fb877b14eda644cdb7ac05`.
+
+## Залишкові блокери після CAN check
+
+- GetNodeInfo node 2 у цьому вікні НЕДОСТУПНО.
+- Бітовий `esc_index` з CAN не збігається з живими слотами 1/2.
+- Native VESC duty path у режимі UAVCAN and VESC не спостерігався.
+- `temp_motor_max` RTData має від'ємні значення і не є підтвердженою температурою двигуна.
+- Повний drive acceptance і рух не відкривались.
+- ARM, RELEASE, STOP RESET, рух лишаються забороненими.
+
+## Наступна конкретна практична дія після CAN check
+
+1. Не повертати CAN Mode на UAVCAN.
+2. Не змінювати інші параметри без окремого допуску.
+3. Не виконувати Pixhawk `PARAM_SET`.
+4. Зафіксувати, що обидві ноди 1 і 2 тепер видні, обидва слоти 1 і 2 живі, duty RTData обох VESC знятий без команди руху.
+5. Наступний практичний крок без руху: окремий допуск на подальше читання лімітів VESC / нейтрального duty, без ARM і без руху стіків.
+6. Drive acceptance лише після окремих допусків.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
 ## GitHub SHA
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
 LIVE MOTION: BLOCKED.
-DUTY_NOT_OBSERVED.
+Native VESC duty: не спостерігався.
+UAVCAN RTData duty: спостерігався біля нуля, без команди руху.
