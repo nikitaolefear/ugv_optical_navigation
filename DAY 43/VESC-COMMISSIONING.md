@@ -507,13 +507,44 @@ CAN_SLCAN_TIMOUT=2
 Точний serial для SLCAN застосовується лише після окремого підтвердження, що цей serial вільний і не є USB Owner та не є RCIN.
 ```
 
+## Допуск SLCAN отримано, запис зупинено через sudo
+
+UTC 2026-12-14T11:18:36Z.
+Оператор допустив read-only SLCAN/CAN_FRAME discovery на boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
+Фізичне підтвердження отримано: колеса нерухомі, обидва гальма затиснуті, фізичний STOP досяжний, оператор присутній, SA/SB/SC/SD вгору, обидва стіки в нейтралі, обидва VESC на CAN1 і в CAN/UAVCAN, node ID і ESC index невідомі.
+
+Повторний live зріз:
+
+- boot той самий: `3a16863c-1c07-436b-8b0e-2325415dd751`
+- HOLD mode 4 / DISARMED
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `drive_control_activated=false`
+- Owner PID 962, `/dev/ttyACM1`
+- `sudo -n true` = FAIL, пароль потрібен
+
+Через `sudo -n` FAIL роботу зупинено до будь-якого `PARAM_SET`.
+Обходу пароля немає. Оператор має виконати `sudo -v`.
+Вільний serial для SLCAN не підтверджувався як крок запису.
+Rollback не застосовувався, бо запису не було.
+SLCAN не вмикався. CAN_FRAME window не відкривався.
+`SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL` не змінювались.
+ARM, RELEASE, STOP RESET, рух, зміна параметрів VESC і safety bypass не виконувались.
+
+Node ID: НЕДОСТУПНО.
+ESC index другої ноди: НЕДОСТУПНО.
+Друга нода як і раніше не підтверджена цим кроком.
+
 ## Залишкові блокери
 
 - Жива ESC-телеметрія є лише для слота 2. Друга нода на CAN1 не видна.
 - C і D не ідентифіковані. Оператор зараз не може назвати тотожність.
 - Node ID: НЕДОСТУПНО.
 - ESC index другої ноди: НЕДОСТУПНО.
-- Подальший discovery node ID потребує допуску на PARAM_SET SLCAN/CAN_FRAME. Без цього допуску запис не виконується.
+- Подальший discovery node ID потребує допуску на PARAM_SET SLCAN/CAN_FRAME. Допуск отримано.
+- `sudo -n` FAIL. Без `sudo -v` запис SLCAN не починається.
 - Duty VESC: НЕДОСТУПНО. `DUTY_NOT_OBSERVED`.
 - Fault codes VESC: НЕДОСТУПНО.
 - Battery current VESC: НЕДОСТУПНО.
@@ -535,9 +566,9 @@ CAN_SLCAN_TIMOUT=2
 Наступний безпечний крок без руху, без `PARAM_SET` і без нового обладнання:
 
 1. Не змінювати `CAN_P2_DRIVER`. Обидва VESC уже заявлені на CAN1 і в CAN/UAVCAN.
-2. Node ID і ESC index наявним read-only шляхом не відкрились. Наступний discovery потребує окремого допуску на `PARAM_SET` SLCAN/CAN_FRAME. Текст допуску записаний вище. Без цього тексту параметри не писати.
-3. Не змінювати `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL`.
-4. Якщо оператор дасть допуск, спочатку підтвердити вільний serial для SLCAN, зберегти rollback, потім один короткий read-only зріз кадрів CAN. Після зрізу повернути rollback, якщо так буде в допуску.
+2. Допуск на SLCAN/CAN_FRAME discovery отримано. Запис зупинено, бо `sudo -n` FAIL.
+3. Оператор виконує `sudo -v` у своєму SSH. Після `sudo -n` PASS можна підтвердити вільний serial, зберегти rollback і виконати мінімальний `PARAM_SET`.
+4. Не змінювати `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL`. Не займати USB Owner і RCIN.
 5. Duty ±0.02 і ліміти VESC лишаються відкритими.
 6. Motor acceptance і active traction cutoff лише після фактичного duty, видимості обох приводів і окремих допусків.
 
