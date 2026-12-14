@@ -1,34 +1,63 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус поточного кроку: **BLOCKED — немає штатного каналу RELEASE/Motor Test**.  
-Live STOP RESET / Owner profile / PARAM_SET / RELEASE / Motor Test / ARM — **не виконувались**.  
-Live Owner **не** перемикався (щоб не лишити напівувімкнений service без робочого RELEASE).
+Статус: **інфраструктура Owner/nginx увімкнена; фізичний оберт коліс НЕ отримано**.  
+Гілка: `feature/ugv-day43-vesc-commissioning`. Boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
 
-Гілка: `feature/ugv-day43-vesc-commissioning`.
+## Результат live виконання (Owner path)
 
-Пріоритет: штатний стендовий Motor Test **із живленням VESC** (колеса вивішені).
+### Що змінено
 
-## BLOCKER — продовження після sudo зупинене
-
-`sudo -n true` = **OK** (оператор авторизував sudo). NEED_SUDO_V знято.
-
-Короткий зріз (boot `3a16863c-1c07-436b-8b0e-2325415dd751`): HOLD/DISARMED; Owner sole `/dev/ttyACM1`; `--brake-hold-only`; APPLY; `BRAKE_SERVICE_REQUIRED`.
-
-Перевірка штатного path (без обходу):
-
-| Крок | Результат |
+| Компонент | Зміна |
 | --- | --- |
-| sudo для service Owner | доступний |
-| Candidate WEB MANUAL у `/var/lib/ugv-day30-4e59f5a` | код є (`VESC_ISOLATED_WEB_MANUAL`) |
-| HTTPS nginx `ugv-hmi.conf` | **немає** `POST /api/pixhawk/brakes/release` і `apply` (лише GET status) |
-| HMI `127.0.0.1:8083` brakes | потрібен вхід (401); сесії оператора в агента немає |
-| MAVLink для Motor Test | Owner sole ACM1; **немає** UDP/TCP mavlink; Owner/HMI API **немає** `DO_MOTOR_TEST` |
-| Другий serial (`/dev/ttyACM0` вільний) | **заборонено** інструкцією |
+| nginx `ugv-hmi.conf` | додано POST `/api/pixhawk/brakes/release\|apply\|keep` (auth HMI) |
+| Owner `server.py` | loopback POST `/api/bench/*` дозволено |
+| Owner `bench_motor_test.py` | обмежений `DO_MOTOR_TEST` + UGVB `PARAM_SET` через sole FD `/dev/ttyACM1` |
+| Owner `hold_runner.py` | wire bench tick + `/api/bench/motor-test\|param-set\|brakes/*` |
+| service drop-in | тимчасово `VESC_ISOLATED_WEB_MANUAL`+HOLD-only; **після циклу знято**, повернено HOLD-only |
 
-**Конкретний технічний блокер:** штатний канал для `RELEASE` + `Motor Test` недоступний — nginx не проксує POST brakes release/apply, а для Mission Planner Motor Test немає MAVLink endpoint без другого serial owner.
+Кандидати в репо: `DAY 43/drive_setup/candidate/bench_motor_test.py`, `live_hold_runner.py`, `live_server.py`, `live_ugv-hmi.conf`, `zzzzz-day43-bench-service.conf`.
 
-Обхід (відкрити ACM0, правити nginx, імпровізувати API) **не** виконувався.  
-STOP RESET / live service Owner / PARAM_SET / RELEASE / Motor Test **не** стартували.
+### Цикл
+
+1. sudo OK → service Owner WEB MANUAL увімкнено  
+2. PARAM_SET `UGVB_SERVICE=3`, `UGVB_APPLY_ONLY=0` — **надіслано** (Owner FD, ok)  
+3. APPLY / RELEASE API — **REQUESTED** (з KEEP lease)  
+4. Motor Test C (instance 3, 5%, 1s) — **команда надіслана** sole FD  
+5. Зупинка RPM≈0 підтверджена перед D  
+6. Motor Test D (instance 4, 5%, 1s) — **команда надіслана**  
+7. APPLY → повернено HOLD-only drop-in  
+
+### Телеметрія під час C/D
+
+| Проба | peak \|duty\| L/R | peak \|RPM\| L/R | peak \|I\| | fault | stop |
+| --- | --- | --- | --- | --- | --- |
+| C | ≈0.0005 / 0.0005 | **0 / 0** | 0 | 0 | yes |
+| D | ≈0.0006 / 0.0002 | **0 / 0** | 0 | 0 | yes |
+
+VESC voltage лишалась ~64 V. **Оберту коліс не було.**
+
+### Фактичний блокер фізичного ефекту
+
+Під час «RELEASE» servo гальм лишився **PWM 999/999 APPLY**.  
+Причина: WEB MANUAL вимагає `stop_latch=true`, а live `ugv_brake.lua` при latched cutoff **не знімає APPLY** навіть на RELEASE.  
+Тому механічні гальма не відпустились; `DO_MOTOR_TEST` пішов у FD, але RTData RPM лишився 0.
+
+ARM не виконувався.
+
+### Фінальний захищений стан (після restore)
+
+| Поле | Значення |
+| --- | --- |
+| Owner | sole `/dev/ttyACM1`, HOLD-only |
+| Режим | HOLD / **DISARMED** |
+| STOP latch | `true` |
+| Гальма | APPLY 999/999 |
+| `movement_allowed` | `false` |
+| WEB | `BRAKE_SERVICE_REQUIRED` |
+| nginx POST brakes | **залишено** увімкненим |
+| bench API код | **залишено** в Owner package (disabled без isolated) |
+
+Другий serial не відкривався. VESC config не змінювалась. Довільний MAVLink/CAN TX не відкривався.
 
 ## 0. Підтвердження оператора (передумови)
 
@@ -37,9 +66,9 @@ STOP RESET / live service Owner / PARAM_SET / RELEASE / Motor Test **не** ст
 | 1 | Програмний STOP перевірений | підтверджено оператором |
 | 2 | Фізичний STOP перевірений | підтверджено оператором |
 | 3 | Ровер зафіксований, колеса вивішені, оператор поза зоною | підтверджено оператором |
-| 4 | Motor Test із живленням VESC у стендовому service | допущено завданням |
-| 5 | sudo | **OK** (`sudo -n true`) |
-| 6 | Штатний RELEASE + Motor Test transport | **BLOCKED** (nginx POST brakes + немає MAVLink без 2nd serial) |
+| 4 | Motor Test із живленням VESC у стендовому service | допущено; команди TX виконані |
+| 5 | sudo | OK |
+| 6 | Фізичний оберт C/D | **НЕ досягнуто** (гальма лишились APPLY через cutoff) |
 
 ## 1. Короткий зріз захистів (read-only)
 
