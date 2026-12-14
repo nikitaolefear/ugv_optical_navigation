@@ -4,9 +4,11 @@
 
 | Гілка | Призначення | SHA |
 |-------|-------------|-----|
-| `feature/ugv-day43-vesc-commissioning` | Основний commissioning (SERVICE MODE, Lua, MT, fix) | *(tip після final commit — заповнити verify)* |
+| `feature/ugv-day43-vesc-commissioning` | Основний commissioning | tip = backup final (цей pin) |
 | `feature/ugv-day43-vesc-hmi` | Offline HMI RTData tablet | `ba86a5038ca38d60013bbb0202d1d5a2ed2c52d8` |
-| `backup/ugv-day43-20261214-final` | Фінальний backup tip commissioning | = tip commissioning |
+| `backup/ugv-day43-20261214-final` | Фінальний backup | tip commissioning |
+
+**Content SHA (fix+docs+probes):** `819100fdf727c9a44a7d25fcf6d4565aa3759f77`
 
 ## Ключові коміти commissioning (хронологія)
 
@@ -20,7 +22,7 @@
 | `0c67155` | Постійний SERVICE MODE + timed permit |
 | `f885c25` | Відновлення FC Lua (MAVFTP) + UGVSTOPC1 не форсує APPLY |
 | `eb5f14b` | ЕТАП B Motor Test C/D + Owner auto-KEEP |
-| *(final)* | Offline fix: no `arming:disarm` під MT permit; журнал; DAY43/44 docs |
+| `819100f` | Offline fix no-disarm під MT; журнал; FINAL/HANDOVER; probes |
 
 ## Інші feature DAY43 (збережені)
 
@@ -33,13 +35,13 @@
 
 ## Файли виправлення (offline, не на Pixhawk)
 
-- `DAY 43/lua_consumer/ugv_brake_service3.lua` — MT permit без disarm/hold_throttle
-- `DAY 43/drive_setup/candidate/live_hold_runner.py` — MT journal
-- `DAY 43/drive_setup/candidate/motor_test_journal.py` — схема журналу
-- `DAY 43/drive_setup/candidate/install_service_mode_live.py` — installer + journal mapping
-- `DAY 43/test_service_mode.py` — 13 offline тестів
+- `DAY 43/lua_consumer/ugv_brake_service3.lua`
+- `DAY 43/drive_setup/candidate/live_hold_runner.py`
+- `DAY 43/drive_setup/candidate/motor_test_journal.py`
+- `DAY 43/drive_setup/candidate/install_service_mode_live.py`
+- `DAY 43/test_service_mode.py` (13 OK)
 
-## Verify remote (після push)
+## Verify remote
 
 ```
 git ls-remote origin feature/ugv-day43-vesc-commissioning

@@ -38,9 +38,9 @@
 
 | Ref | SHA |
 |-----|-----|
-| `feature/ugv-day43-vesc-commissioning` | tip final (див. COMMIT-INDEX після push) |
+| `feature/ugv-day43-vesc-commissioning` | tip = `backup/ugv-day43-20261214-final` |
+| Content (fix+docs) | `819100fdf727c9a44a7d25fcf6d4565aa3759f77` |
 | `feature/ugv-day43-vesc-hmi` | `ba86a5038ca38d60013bbb0202d1d5a2ed2c52d8` |
-| `backup/ugv-day43-20261214-final` | = tip commissioning |
 | База сесії FINAL | `eb5f14beadaebfaa828646fb8fae8b5d7f296017` |
 
 ## 5. Причина конфлікту Motor Test
