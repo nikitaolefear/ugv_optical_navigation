@@ -16,7 +16,7 @@ ORIGINAL_SHA256 = 'fb6913cba4cc8910a22a6c2779fb0151e1160a7372edc923bafc72255b520
 
 import sys
 sys.path.insert(0, str(HERE / 'lua_consumer'))
-from install_plan import evaluate_install_plan  # noqa: E402
+from install_plan import REQUIRED_ADMISSIONS, evaluate_install_plan  # noqa: E402
 from traction_arbiter import DUTY_LIMIT, arbitrate, clamp_command_duty  # noqa: E402
 
 
@@ -155,6 +155,13 @@ class LuaConsumerIntegrationTests(unittest.TestCase):
         self.assertFalse(result['param_set'])
         self.assertEqual(result['traction_after_install'], 'DISABLED')
         self.assertEqual(result['live_motion'], 'BLOCKED')
+
+    def test_install_plan_blocked_even_with_admission_on_rover_4_7_2(self):
+        snapshot = {'hold': True, 'disarmed': True, 'stop_latch': True,
+                    'apply_only': True, 'service': 0}
+        plan = evaluate_install_plan(dict.fromkeys(REQUIRED_ADMISSIONS, True), snapshot)
+        self.assertEqual(plan['status'], 'BLOCKED')
+        self.assertEqual(plan['reasons'], ['ROVER_4_7_2_TRACTION_API_INCOMPATIBLE'])
 
     def test_procedure_forbids_live_install_now(self):
         text = PROCEDURE.read_text(encoding='utf-8')

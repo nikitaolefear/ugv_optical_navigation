@@ -38,6 +38,20 @@ Owner не зупинявся. Exclusive serial не відкривався. `/d
 
 Наявний installer під час пізнішого допущеного install сам зберігає поточний FC файл у backup перед swap.
 
+### Обов’язковий preflight Lua 5.3
+
+З чистого checkout до передавання файлів або зупинки Owner запустити:
+
+```sh
+sh 'DAY 43/lua_consumer/preflight-lua53.sh'
+```
+
+За потреби вказати шлях до перевіреного компілятора через LUAC53. Скрипт перевіряє фактичний банер Lua 5.3.x, sealed SHA256 та виконує перевірку синтаксису без створення байткоду. Lua 5.1 і штатний luac без підтвердженої версії не дають допуску.
+
+**LIVE INSTALL — BLOCKED через контракт Rover 4.7.2.** Виклик set_steering_and_throttle існує у Lua API, але Rover повертає false поза Guided/Auto-Guided. У кандидата гілка ненульової тяги допускає тільки MANUAL, а pcall не перевіряє boolean результат. Нульовий виклик також відхиляється в HOLD. Окрема наявна дія STOP запитує HOLD і DISARM та залишає гальма в APPLY. Відхилений виклик нуля не є доказом відсікання тяги. До виправлення й повторної незалежної перевірки цього контракту живу заміну Lua не виконувати. Наявні gate-и й процедури нижче залишаються умовами майбутнього окремого допуску.
+
+Джерела: [Lua binding Rover 4.7.2](https://raw.githubusercontent.com/ArduPilot/ardupilot/Rover-4.7.2/libraries/AP_Scripting/generator/description/bindings.desc), [реалізація Rover 4.7.2](https://raw.githubusercontent.com/ArduPilot/ardupilot/Rover-4.7.2/Rover/Rover.cpp).
+
 ## Install path
 
 Наявний installer:

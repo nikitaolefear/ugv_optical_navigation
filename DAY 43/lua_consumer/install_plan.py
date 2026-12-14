@@ -38,7 +38,8 @@ def evaluate_install_plan(admission: dict | None = None, snapshot: dict | None =
     admission = admission if isinstance(admission, dict) else {}
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     missing = [name for name in REQUIRED_ADMISSIONS if admission.get(name) is not True]
-    reasons = []
+    # Rover 4.7.2 rejects this candidate's traction API outside Guided.
+    reasons = ['ROVER_4_7_2_TRACTION_API_INCOMPATIBLE']
     if missing:
         reasons.append('SEPARATE_LIVE_INSTALL_ADMISSION_REQUIRED')
     if snapshot.get('hold') is not True or snapshot.get('disarmed') is not True:
