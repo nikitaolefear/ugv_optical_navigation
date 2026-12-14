@@ -2,7 +2,9 @@
 import copy
 import json
 import math
+import sys
 import time
+from pathlib import Path
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler
 try:
     from .pixhawk_telemetry import PixhawkTelemetry
@@ -11,6 +13,16 @@ except ImportError:
 
 URL = 'http://127.0.0.1:8082/api/telemetry'
 TIMEOUT = 0.7
+
+# HMI display mapping lives next to drive_setup candidates; never opens serial.
+_DRIVE_SETUP = Path(__file__).resolve().parents[4]
+if str(_DRIVE_SETUP) not in sys.path:
+    sys.path.insert(0, str(_DRIVE_SETUP))
+try:
+    from vesc_hmi_display import enrich_rtdata_snapshot
+except ImportError:  # pragma: no cover - optional when module absent
+    enrich_rtdata_snapshot = None
+
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -112,6 +124,8 @@ class TelemetryBridge:
                         item['age_s'] += elapsed
                         if item.get('state') == 'FRESH' and not fresh(item['age_s']):
                             item['state'] = 'STALE'
+                if enrich_rtdata_snapshot is not None:
+                    data['vesc_rtdata'] = enrich_rtdata_snapshot(rtdata)
             data['telemetry_bridge'] = dict(state='OK')
             return data
         except Exception:

@@ -1,0 +1,14 @@
+/* DAY43 VESC RTData tablet panel — display only; no command path. */
+.vesc-drives{margin:16px 0 0;padding:16px;border:1px solid #4d6485;border-radius:12px;background:#162338}
+.vesc-drives h3,.vesc-drives h4{margin:0 0 10px}
+.vesc-map,.vesc-criteria{font-size:.92rem;color:#a9bdd6;overflow-wrap:anywhere}
+.vesc-drive-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0}
+.vesc-drive{padding:14px;border:1px solid #5a7194;border-radius:10px;background:#122033;min-width:0}
+.vesc-drive p{margin:8px 0;overflow-wrap:anywhere}
+.vesc-drive[data-status="idle"]{border-color:#4d8f6f}
+.vesc-drive[data-status="traction_active"]{border-color:#d0a24a}
+.vesc-drive[data-status="fault"]{border-color:#d35a68;background:#2a1520}
+.vesc-drive[data-status="telemetry_unavailable"]{border-color:#6b7280;opacity:.92}
+.vesc-status[data-status="fault"],.vesc-duty.duty-exceeded{color:#ff8f9d}
+.vesc-duty.duty-exceeded{outline:2px solid #ff8f9d;outline-offset:2px;padding:2px 6px;border-radius:6px;background:#3a1822}
+@media(max-width:700px){.vesc-drive-grid{grid-template-columns:1fr}}

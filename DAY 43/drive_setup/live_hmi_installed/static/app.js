@@ -63,27 +63,79 @@ function telemetryField(field, format = String) {
 }
 let voltagePacket = null;
 let vescPacket = null;
+const VESC_DUTY_CLAMP = 0.02;
+const VESC_RPM_IDLE_ABS = 30;
+const VESC_DUTY_IDLE_ABS = 0.005;
+const VESC_STATUS = {
+  telemetry_unavailable: 'Телеметрія недоступна',
+  fault: 'Помилка',
+  idle: 'Нерухомий',
+  traction_active: 'Тяга активна',
+};
+function vescFinite(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
 function vescText(item, key, format) {
-  if (!item || item.state !== 'FRESH') return item?.state || 'НЕДОСТУПНО';
+  if (!item || item.state !== 'FRESH') return item?.state === 'STALE' ? 'STALE' : 'НЕДОСТУПНО';
   const value = item[key];
   if (value === 'НЕДОСТУПНО' || value === null || value === undefined) return 'НЕДОСТУПНО';
   return format(value);
 }
+function vescDriveStatus(item) {
+  if (!item || item.state !== 'FRESH') return {label: VESC_STATUS.telemetry_unavailable, code: 'telemetry_unavailable'};
+  const duty = item.duty, rpm = item.rpm, fault = item.fault_code;
+  if (duty === 'НЕДОСТУПНО' || rpm === 'НЕДОСТУПНО' || fault === 'НЕДОСТУПНО') {
+    return {label: VESC_STATUS.telemetry_unavailable, code: 'telemetry_unavailable'};
+  }
+  if (!vescFinite(duty) || !vescFinite(rpm) || !vescFinite(fault)) {
+    return {label: VESC_STATUS.telemetry_unavailable, code: 'telemetry_unavailable'};
+  }
+  if (Number(fault) !== 0) return {label: VESC_STATUS.fault, code: 'fault'};
+  if (Math.abs(rpm) < VESC_RPM_IDLE_ABS && Math.abs(duty) <= VESC_DUTY_IDLE_ABS) {
+    return {label: VESC_STATUS.idle, code: 'idle'};
+  }
+  return {label: VESC_STATUS.traction_active, code: 'traction_active'};
+}
+function vescFreshness(item) {
+  if (!item) return 'НЕДОСТУПНО';
+  const age = item.age_s;
+  const ageText = vescFinite(age) ? ` (${Number(age).toFixed(1)} с)` : '';
+  if (item.state === 'FRESH') return `Свіжа${ageText}`;
+  if (item.state === 'STALE') return `Застаріла${ageText}`;
+  return 'НЕДОСТУПНО';
+}
+function renderVescSide(side) {
+  const item = vescPacket?.[side];
+  const status = item?.drive_status_code && item?.drive_status
+    ? {label: item.drive_status, code: item.drive_status_code}
+    : vescDriveStatus(item);
+  const card = el(`vesc-${side}-card`);
+  if (card) card.dataset.status = status.code;
+  const statusEl = el(`vesc-${side}-status`);
+  if (statusEl) {
+    statusEl.textContent = status.label;
+    statusEl.dataset.status = status.code;
+  }
+  const freshnessEl = el(`vesc-${side}-freshness`);
+  if (freshnessEl) freshnessEl.textContent = item?.freshness || vescFreshness(item);
+  el(`vesc-${side}-voltage`).textContent = vescText(item, 'voltage_v', v => `${Number(v).toFixed(2)} V`);
+  const dutyEl = el(`vesc-${side}-duty`);
+  const duty = item?.state === 'FRESH' && vescFinite(item.duty) ? Number(item.duty) : null;
+  const exceeds = item?.duty_exceeds_clamp === true || (duty !== null && Math.abs(duty) > VESC_DUTY_CLAMP);
+  if (duty === null) {
+    dutyEl.textContent = vescText(item, 'duty', v => `${(Number(v) * 100).toFixed(2)} %`);
+  } else {
+    dutyEl.textContent = `${(duty * 100).toFixed(2)} %`;
+  }
+  dutyEl.classList.toggle('duty-exceeded', !!exceeds && duty !== null);
+  el(`vesc-${side}-rpm`).textContent = vescText(item, 'rpm', v => Number(v).toFixed(1));
+  el(`vesc-${side}-motor-current`).textContent = vescText(item, 'motor_current_a', v => `${Number(v).toFixed(2)} A`);
+  el(`vesc-${side}-battery-current`).textContent = vescText(item, 'battery_current_a', v => `${Number(v).toFixed(2)} A`);
+  el(`vesc-${side}-fault`).textContent = vescText(item, 'fault_code', String);
+}
 function renderVescRtData() {
-  const left = vescPacket?.left;
-  const right = vescPacket?.right;
-  el('vesc-left-duty').textContent = vescText(left, 'duty', v => Number(v).toFixed(6));
-  el('vesc-left-rpm').textContent = vescText(left, 'rpm', v => Number(v).toFixed(1));
-  el('vesc-left-voltage').textContent = vescText(left, 'voltage_v', v => `${Number(v).toFixed(2)} V`);
-  el('vesc-left-motor-current').textContent = vescText(left, 'motor_current_a', v => `${Number(v).toFixed(2)} A`);
-  el('vesc-left-battery-current').textContent = vescText(left, 'battery_current_a', v => `${Number(v).toFixed(2)} A`);
-  el('vesc-left-fault').textContent = vescText(left, 'fault_code', String);
-  el('vesc-right-duty').textContent = vescText(right, 'duty', v => Number(v).toFixed(6));
-  el('vesc-right-rpm').textContent = vescText(right, 'rpm', v => Number(v).toFixed(1));
-  el('vesc-right-voltage').textContent = vescText(right, 'voltage_v', v => `${Number(v).toFixed(2)} V`);
-  el('vesc-right-motor-current').textContent = vescText(right, 'motor_current_a', v => `${Number(v).toFixed(2)} A`);
-  el('vesc-right-battery-current').textContent = vescText(right, 'battery_current_a', v => `${Number(v).toFixed(2)} A`);
-  el('vesc-right-fault').textContent = vescText(right, 'fault_code', String);
+  renderVescSide('left');
+  renderVescSide('right');
 }
 function renderVoltage() {
   const age = voltagePacket?.age_s;

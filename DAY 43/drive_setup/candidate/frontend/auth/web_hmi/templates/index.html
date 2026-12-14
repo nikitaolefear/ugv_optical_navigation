@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="csrf-token" content="{{ csrf }}"><title>UGV №1 — HMI v0.3</title><link rel="stylesheet" href="/static/style.css?v=pixhawk-actions-20261117"><script src="/static/account.js" defer></script>{% if mission_candidate and can('pixhawk.mission') %}<script src="/static/dynamic_mission.js?v=stage2-id25" defer></script>{% endif %}<script src="/static/brakes.js?v=brake-request-status" defer></script><script src="/static/disarm.js?v=pixhawk-actions-20261117" defer></script><script src="/static/app.js?v=servo-outputs-20261125" defer></script></head>
+<meta name="csrf-token" content="{{ csrf }}"><title>UGV №1 — HMI v0.3</title><link rel="stylesheet" href="/static/style.css?v=day43-vesc-hmi-20261214"><script src="/static/account.js" defer></script>{% if mission_candidate and can('pixhawk.mission') %}<script src="/static/dynamic_mission.js?v=stage2-id25" defer></script>{% endif %}<script src="/static/brakes.js?v=brake-request-status" defer></script><script src="/static/disarm.js?v=pixhawk-actions-20261117" defer></script><script src="/static/app.js?v=day43-vesc-hmi-20261214" defer></script></head>
 <body data-control="{{ 'yes' if can('demo.control') else 'no' }}" data-status="{{ 'yes' if can('status.view') else 'no' }}" data-telemetry="{{ 'yes' if can('telemetry.view') else 'no' }}"><main>{% include 'account.html' %}<h1>UGV №1 <small>HMI v0.3</small></h1>
 <aside><strong>DEMO · телеметрія Pixhawk · DISARM</strong><p>Фізичний E-STOP незалежний від Web HMI. Вебкнопка DISARM не замінює його.</p></aside>
 <section><h2>Pixhawk 6C</h2>
@@ -11,21 +11,36 @@
 <p>SERVO6 <b id="servo-6">UNKNOWN</b></p>
 </div>
 <p>PWM виходів Pixhawk показує керуючий сигнал. Положення механічних гальм потребує окремого підтвердження.</p>
-<div class="metrics">
-<p>Лівий VESC duty <b id="vesc-left-duty">НЕДОСТУПНО</b></p>
-<p>Лівий VESC RPM <b id="vesc-left-rpm">НЕДОСТУПНО</b></p>
-<p>Лівий VESC напруга <b id="vesc-left-voltage">НЕДОСТУПНО</b></p>
-<p>Лівий VESC струм мотора <b id="vesc-left-motor-current">НЕДОСТУПНО</b></p>
-<p>Лівий VESC струм батареї <b id="vesc-left-battery-current">НЕДОСТУПНО</b></p>
-<p>Лівий VESC fault <b id="vesc-left-fault">НЕДОСТУПНО</b></p>
-<p>Правий VESC duty <b id="vesc-right-duty">НЕДОСТУПНО</b></p>
-<p>Правий VESC RPM <b id="vesc-right-rpm">НЕДОСТУПНО</b></p>
-<p>Правий VESC напруга <b id="vesc-right-voltage">НЕДОСТУПНО</b></p>
-<p>Правий VESC струм мотора <b id="vesc-right-motor-current">НЕДОСТУПНО</b></p>
-<p>Правий VESC струм батареї <b id="vesc-right-battery-current">НЕДОСТУПНО</b></p>
-<p>Правий VESC fault <b id="vesc-right-fault">НЕДОСТУПНО</b></p>
+<section class="vesc-drives" aria-labelledby="vesc-drives-title">
+<h3 id="vesc-drives-title">Приводи VESC · RTData</h3>
+<p class="vesc-map">Лівий: ID=2 / ESC Index=1 / slot 1 / SERVO2 ThrottleLeft · Правий: ID=1 / ESC Index=2 / slot 2 / SERVO3 ThrottleRight</p>
+<div class="vesc-drive-grid">
+<article class="vesc-drive" id="vesc-left-card" data-side="left">
+<h4>Лівий двигун</h4>
+<p>Стан приводу <b id="vesc-left-status" class="vesc-status">НЕДОСТУПНО</b></p>
+<p>Свіжість <b id="vesc-left-freshness">НЕДОСТУПНО</b></p>
+<p>Напруга <b id="vesc-left-voltage">НЕДОСТУПНО</b></p>
+<p>Duty <b id="vesc-left-duty" class="vesc-duty">НЕДОСТУПНО</b></p>
+<p>RPM <b id="vesc-left-rpm">НЕДОСТУПНО</b></p>
+<p>Струм двигуна <b id="vesc-left-motor-current">НЕДОСТУПНО</b></p>
+<p>Струм батареї <b id="vesc-left-battery-current">НЕДОСТУПНО</b></p>
+<p>Помилки <b id="vesc-left-fault">НЕДОСТУПНО</b></p>
+</article>
+<article class="vesc-drive" id="vesc-right-card" data-side="right">
+<h4>Правий двигун</h4>
+<p>Стан приводу <b id="vesc-right-status" class="vesc-status">НЕДОСТУПНО</b></p>
+<p>Свіжість <b id="vesc-right-freshness">НЕДОСТУПНО</b></p>
+<p>Напруга <b id="vesc-right-voltage">НЕДОСТУПНО</b></p>
+<p>Duty <b id="vesc-right-duty" class="vesc-duty">НЕДОСТУПНО</b></p>
+<p>RPM <b id="vesc-right-rpm">НЕДОСТУПНО</b></p>
+<p>Струм двигуна <b id="vesc-right-motor-current">НЕДОСТУПНО</b></p>
+<p>Струм батареї <b id="vesc-right-battery-current">НЕДОСТУПНО</b></p>
+<p>Помилки <b id="vesc-right-fault">НЕДОСТУПНО</b></p>
+</article>
 </div>
-<p>Duty, RPM, струм і fault беруться з `vesc.RTData`. PWM не є duty VESC.</p>
+<p>Duty у % з `vesc.RTData`. Перевищення фактичного |duty| &gt; 2% підсвічується. PWM не є duty VESC.</p>
+<p class="vesc-criteria">Стани (консервативно): не FRESH → Телеметрія недоступна; fault≠0 → Помилка; |RPM|&lt;30 і |duty|≤0.5% → Нерухомий; інакше → Тяга активна.</p>
+</section>
 <div class="pixhawk-disarm">
 <div class="pixhawk-actions">
 <button id="pixhawk-arm" class="pixhawk-action arm-action" type="button" disabled>ARM</button>
