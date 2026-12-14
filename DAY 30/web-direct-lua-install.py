@@ -118,6 +118,8 @@ def transfer(action, backup, candidate):
     pending = backup / 'lua-swap-pending'
     marker = backup / 'pixhawk-original-name'
     saved = backup / 'pixhawk-original.lua'
+    if action == 'install':
+        require(not pending.exists(), 'Existing Lua rollback is pending')
     if action == 'restore' and not pending.exists():
         return
     verify_exclusive_usb()
