@@ -4,9 +4,9 @@
 
 | Гілка | Призначення | SHA |
 |-------|-------------|-----|
-| `feature/ugv-day43-vesc-commissioning` | Основний commissioning | `9ac893d9081fd853e7df680dbff2562478d2a725` |
+| `feature/ugv-day43-vesc-commissioning` | Основний commissioning | `ed62e27fa30f780758224c10dc0e5fb27f550ac4` |
 | `feature/ugv-day43-vesc-hmi` | Offline HMI RTData tablet | `ba86a5038ca38d60013bbb0202d1d5a2ed2c52d8` |
-| `backup/ugv-day43-20261214-final` | Фінальний backup | `9ac893d9081fd853e7df680dbff2562478d2a725` |
+| `backup/ugv-day43-20261214-final` | Фінальний backup | `ed62e27fa30f780758224c10dc0e5fb27f550ac4` |
 
 **Content SHA (fix+docs+probes):** `819100fdf727c9a44a7d25fcf6d4565aa3759f77`
 

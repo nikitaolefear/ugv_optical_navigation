@@ -38,7 +38,7 @@
 
 | Ref | SHA |
 |-----|-----|
-| `feature/ugv-day43-vesc-commissioning` / `backup/ugv-day43-20261214-final` | `9ac893d9081fd853e7df680dbff2562478d2a725` |
+| `feature/ugv-day43-vesc-commissioning` / `backup/ugv-day43-20261214-final` | `ed62e27fa30f780758224c10dc0e5fb27f550ac4` |
 | Content (fix+docs) | `819100fdf727c9a44a7d25fcf6d4565aa3759f77` |
 | `feature/ugv-day43-vesc-hmi` | `ba86a5038ca38d60013bbb0202d1d5a2ed2c52d8` |
 | База сесії FINAL | `eb5f14beadaebfaa828646fb8fae8b5d7f296017` |
