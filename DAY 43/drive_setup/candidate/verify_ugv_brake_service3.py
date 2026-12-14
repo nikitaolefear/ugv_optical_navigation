@@ -27,6 +27,10 @@ def main():
 
     if "UGVWEBMAN1" not in text:
         errors.append("missing_UGVWEBMAN1")
+    if "UGVSRVMT01" not in text:
+        errors.append("missing_UGVSRVMT01")
+    if "mt_deadline" not in text:
+        errors.append("missing_mt_deadline")
     if "service == 3" not in text and "service==3" not in text:
         errors.append("missing_service_3_branch")
     if "UGVSTOPC1" not in text:
@@ -35,6 +39,8 @@ def main():
         errors.append("missing_cutoff_latched")
     if "request_cutoff" not in text:
         errors.append("missing_request_cutoff")
+    if "stop_seen" not in text:
+        errors.append("missing_stop_priority")
     if "auto.resum" in text.lower() and "never" not in text.lower():
         pass
     if "Persist never auto-resumes" not in text and "never auto-resumes" not in text:

@@ -14,9 +14,10 @@ def create_app(latch, *, hold=False):
     app.config.update(MAX_CONTENT_LENGTH=1024, TRUSTED_HOSTS=['127.0.0.1','localhost'])
     @app.before_request
     def guard():
-        # DAY43_BENCH_POST: loopback-only bench service control.
+        # DAY43_BENCH_POST + SERVICE MODE: loopback-only control posts.
         if request.method not in ('GET', 'HEAD', 'OPTIONS'):
-            if (request.path.startswith('/api/bench/') and
+            path = request.path or ''
+            if (path.startswith('/api/bench/') or path.startswith('/api/service/')) and (
                     request.remote_addr in ('127.0.0.1', '::1', 'localhost')):
                 return None
             return jsonify(error='LEGACY_CONTROL_DISABLED',
