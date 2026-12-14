@@ -48,6 +48,12 @@ SHA256 `4a56b28a31c655c268ad309fdc6875cc476f75bcb35b6fadbb9079809d04e941`.
 SHA256 `57ae19ef5de985e3dcead5405e13c8d95ea572cbe9cf9718d88bae46df332c48`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\can\protect-now-after-id-check.txt`
 SHA256 `5599a5c634afa1dddcfe69b381b3698c02714045e3fb877b14eda644cdb7ac05`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\inspect-live-owner-hmi.txt`
+SHA256 `f6c9d61f31a12b39ea458aea7175faea3e63baf44dc66790825335870c1a3bef`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\read-live-hmi-paths.txt`
+SHA256 `166bbb25508e4492197bc645e7e3230bcc2d3c1dd7b6ead8ecb25739ba6f9f15`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\protect-now-drive-setup.txt`
+SHA256 `c154e8d0b931a7e55a566ab0c056603cf8b4c8d8a08776ab0cc97360b7216853`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -1286,10 +1292,183 @@ SHA256 `5599a5c634afa1dddcfe69b381b3698c02714045e3fb877b14eda644cdb7ac05`.
 
 Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
 
+## Drive setup completion
+
+База цього кроку: `62bc21bf7e24324923829b76c3aa890b54ad4a54`.
+CAN discovery, перевірки пульта і загальні аудити не повторювались.
+CAN Mode не повертався.
+Налаштування Pixhawk і VESC не змінювались.
+ARM, RELEASE, STOP RESET і рух не виконувались.
+Live install Owner/HMI не виконувався.
+
+### RTData integration
+
+Кандидат у репозиторії:
+`DAY 43/drive_setup/vesc_rtdata.py`
+`DAY 43/drive_setup/candidate/`
+
+Owner читає `CAN_FRAME` на вже відкритому sole serial `/dev/ttyACM1`.
+Другий serial owner не створюється. `/dev/ttyACM0` не відкривається кандидатом.
+`vesc.RTData` dtype 20601 дає duty, RPM, `volt_in`, `curr_motor`, `curr_in`, `fault_code`.
+Карта:
+- лівий: `vesc_id=2`, Index 1, слот 1, SERVO2 ThrottleLeft
+- правий: `vesc_id=1`, Index 2, слот 2, SERVO3 ThrottleRight
+
+HMI кандидат показує ці поля на планшетній сторінці.
+Локальний preview `http://127.0.0.1:8765/` показав лівий duty 0.000560 / 64.31 V і правий duty -0.000210 / 64.56 V з mock RTData.
+Це перевірка кандидата, не live HMI.
+
+Живий Owner зараз `vesc_rtdata` не публікує.
+Живий `/api/telemetry` як і раніше має `esc_diagnostics` слотів 1/2, без duty.
+Без live install і без допущеного `CAN_FORWARD` на Owner FD безперервний RTData у живому HMI відсутній.
+
+`CAN_FORWARD` у кандидаті вмикається лише якщо є маркер
+`/run/ugv-day43-vesc-rtdata/can-forward-admitted`
+і збережені HOLD, DISARMED, STOP latch, inhibit.
+Маркер зараз не створювався. `CAN_FORWARD` зараз не вмикався.
+
+Тести: 9 OK.
+`PWM` не є duty.
+
+### Ліміти VESC
+
+USB/VESC Tool зараз не підключений.
+Pi USB: hub, MyMedia, Pixhawk6C. VESC USB немає.
+Windows COM у попередньому зрізі порожній.
+Наявний шлях читання лімітів: USB VESC Tool, коли оператор підключить USB кожного VESC і прочитає без запису.
+UAVCAN `param.GetSet` у firmware є, але зараз не є відкритим інтерфейсом читання. Нове CAN вікно для лімітів не відкривалось.
+
+| Параметр | Лівий VESC | Правий VESC |
+| --- | --- | --- |
+| Maximum Duty Cycle | НЕДОСТУПНО | НЕДОСТУПНО |
+| Minimum Duty Cycle | НЕДОСТУПНО | НЕДОСТУПНО |
+| Motor Current Max | НЕДОСТУПНО | НЕДОСТУПНО |
+| Motor Current Max Brake | НЕДОСТУПНО | НЕДОСТУПНО |
+| Battery Current Max | НЕДОСТУПНО | НЕДОСТУПНО |
+| Battery Regen Current | НЕДОСТУПНО | НЕДОСТУПНО |
+| Absolute Maximum Current | НЕДОСТУПНО | НЕДОСТУПНО |
+| Timeout | НЕДОСТУПНО | НЕДОСТУПНО |
+| Timeout Brake Current | НЕДОСТУПНО | НЕДОСТУПНО |
+
+Звірка лімітів з фактичними значеннями неможлива, доки USB читання немає.
+Програмний ліміт команди Owner `DUTY_LIMIT=0.02` не є лімітом конфігурації VESC.
+
+### Розбіжність esc_index
+
+Причина: попередній спостерігач читав невирівняний хвіст `esc.Status` як LSB-first.
+Байт-вирівняні поля voltage/current/temperature збігалися.
+Хвіст `int18 rpm` + `uint7 power_rating_pct` + `uint5 esc_index` libcanard читає інакше.
+
+Ті самі захоплені blob:
+- node 2: LSB `esc_index=2`, libcanard `esc_index=1`, voltage 64.3125 V
+- node 1: LSB `esc_index=4`, libcanard `esc_index=2`, voltage 64.5625 V
+
+Живі слоти Pixhawk зараз:
+- слот 1 = 64.31 V = лівий Index 1
+- слот 2 = 64.56 V = правий Index 2
+
+Rover 4.7.2 `handle_ESC_status` кладе телеметрію в `msg.esc_index + ESC_OF`.
+Libcanard-розбір збігається з живими слотами і заявою оператора.
+Програмне виправлення: карта Owner/HMI бере libcanard `esc_index`, `vesc_id` RTData і живі слоти 1/2.
+Зміна Pixhawk або VESC для цієї розбіжності не потрібна і не виконувалась.
+
+### Процедура першого контрольованого пуску моторів
+
+Статус: підготовлено. Не виконувалось.
+ARM, RELEASE, STOP RESET, рух цим текстом не відкриваються.
+
+Передумови, усі обов'язкові:
+- окремий допуск оператора на цей пуск
+- live RTData уже видно в Owner/HMI
+- ліміти VESC прочитані або явно лишаються блокером
+- платформа закріплена, колеса вільні від контакту або зафіксовані за рішенням оператора
+- гальма затиснуті до окремого кроку
+- фізичний STOP досяжний
+- оператор присутній
+- SA вгору, SB вгору, SC вгору, SD вгору
+- лівий стік у нейтралі, правий стік у нейтралі
+- HOLD / DISARMED, STOP latch, inhibit, APPLY 999/999
+- `--first-motion-traction` вимкнений до окремого допуску
+- PWM не використовується як duty
+
+Порядок після окремого допуску:
+1. Коротко підтвердити HOLD/DISARMED, STOP, inhibit, APPLY, TX OFF, `movement_allowed=false`.
+2. Зняти RTData обох VESC: duty біля нуля, RPM 0, струми 0, fault 0.
+3. Підтвердити відповідність: лівий node 2 / Index 1 / SERVO2; правий node 1 / Index 2 / SERVO3.
+4. Лише після окремого допуску ARM і окремого допуску руху дати коротку команду в межах фактичного duty ±0.02.
+5. Під час команди читати RTData duty обох VESC. Якщо |duty| > 0.02 або fault ≠ 0 — негайно STOP.
+6. Підтвердити аварійне відсікання активної тяги: фізичний STOP або програмний STOP latch мають зняти команду; RTData duty має повернутись до нуля; RPM має стати 0; auto-resume заборонений.
+7. Після відсікання лишити HOLD/DISARMED. RELEASE і повторний рух не робити без нового допуску.
+
+Ця процедура зараз не запускалась.
+
+### Live admission
+
+Статус: `BLOCKED_WAITING_LIVE_ADMISSION`.
+
+Точний текст допуску на live install і безперервний RTData:
+
+```
+Допускаю live install кандидата DAY43 RTData в існуючий Owner/HMI.
+Не допускаю другого serial owner.
+Owner лишається єдиним власником /dev/ttyACM1.
+Не допускаю відкриття /dev/ttyACM0 як другого власника.
+Після install допускаю маркер /run/ugv-day43-vesc-rtdata/can-forward-admitted
+лише на поточному boot, щоб Owner на своєму FD увімкнув CAN_FORWARD bus 1.
+CAN Mode VESC не змінювати.
+Pixhawk PARAM_SET не допускаю.
+Налаштування VESC не змінювати.
+ARM, RELEASE, STOP RESET, рух не допускаю.
+Платформа закріплена. Гальма затиснуті. Фізичний STOP досяжний.
+Оператор присутній. SA вгору, SB вгору, SC вгору, SD вгору.
+Лівий стік у нейтралі. Правий стік у нейтралі.
+```
+
+Точний текст допуску на читання лімітів через USB:
+
+```
+Допускаю read-only читання лімітів обох VESC через USB/VESC Tool.
+Запис параметрів VESC не допускаю.
+CAN Mode не змінювати.
+ARM, RELEASE, STOP RESET, рух не допускаю.
+```
+
+### Захисти на цьому кроці
+
+UTC 2026-12-14T13:00:52Z, boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
+HOLD mode 4 / DISARMED.
+STOP latch true, `reset_available=false`.
+inhibit YES.
+APPLY 999/999 FRESH, `brake_release=HOLD`.
+ExternalNav TX OFF, sent 0.
+`movement_allowed=false`, `drive_control_activated=false`.
+Owner PID 962 тримає `/dev/ttyACM1`. `/dev/ttyACM0` вільний.
+Live HMI ще без `vesc_rtdata`.
+
+## Залишкові блокери після drive setup
+
+- Live install Owner/HMI не допущений.
+- Безперервний RTData у живому HMI ще немає.
+- Ліміти обох VESC НЕДОСТУПНО, доки немає USB читання.
+- Перший контрольований пуск не допущений і не виконувався.
+- ARM, RELEASE, STOP RESET, рух лишаються забороненими.
+
+## Наступна конкретна практична дія після drive setup
+
+1. Не повертати CAN Mode.
+2. Не змінювати налаштування без окремого допуску.
+3. Оператор дає текст live admission вище, якщо install і CAN_FORWARD на Owner FD дозволені.
+4. Окремо оператор дає USB read-only допуск і сам читає ліміти обох VESC.
+5. Перший пуск моторів лише після цих допусків і окремого допуску ARM/руху.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
 ## GitHub SHA
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
 LIVE MOTION: BLOCKED.
+BLOCKED_WAITING_LIVE_ADMISSION.
 Native VESC duty: не спостерігався.
 UAVCAN RTData duty: спостерігався біля нуля, без команди руху.
+Live HMI RTData: ще не встановлений.
