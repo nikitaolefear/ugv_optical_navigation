@@ -1,9 +1,57 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус: **STOP RESET/RELEASE крок ЗАБЛОКОВАНО на FC Lua; захищений HOLD-only відновлено**.  
+Статус: **FC Lua SERVICE=3 встановлено; service RELEASE зняв APPLY (PWM ≠ 999). Чекаємо фізичне підтвердження L/R. Motor Test НЕ запускався.**  
 Гілка: `feature/ugv-day43-vesc-commissioning`. Boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
 
-## Результат кроку STOP RESET + service RELEASE (без Motor Test)
+## Результат: live Lua SERVICE=3 + service RELEASE (без Motor Test)
+
+### Встановлений код
+
+| Поле | Значення |
+| --- | --- |
+| Кандидат | `DAY 43/lua_consumer/ugv_brake_service3.lua` |
+| SHA256 | `216f7a5217d51dd941d179bfe6fb11b7398d7204a0c3b8156154587cea307cd1` |
+| Зміст | DAY43 cutoff (`UGVSTOPC1`) + WEB MANUAL `UGVB_SERVICE=3` / `UGVWEBMAN1` (без modules/require); без `&` (luac5.1 OK); hold_auth/permit/rx leases; DAY31 HOLD/RESET/KEEP drain |
+| Autoload | лише `/APM/scripts/ugv_brake.lua` (другий autoload не створювався) |
+
+### Backup / rollback
+
+| Поле | Значення |
+| --- | --- |
+| Local backup | `/var/lib/ugv-day43-service3-lua/pixhawk-original.lua` |
+| Original SHA256 | `fb6913cba4cc8910a22a6c2779fb0151e1160a7372edc923bafc72255b5206a8` |
+| Remote FC backup | `/APM/scripts/ugv_brake.lua.svc3-3f7af418.bak` |
+| Pre-swap SHA256 | `1b43d81efa18bd602361ce0e480788d63def80175fe5a9fef8565cb90e4a48b5` |
+| Meta | `/var/lib/ugv-day43-service3-lua/install-meta.json` |
+
+Rollback: MAVFTP restore з local/remote backup + scripting restart (Exclusive serial / stop Owner).
+
+### Lua у захищеному стані (після install, до SERVICE=3)
+
+- HOLD / DISARMED, `stop_latch=true`, PWM **999/999**, sole ACM1  
+- STATUSTEXT: `UGVB_HOLD_RX APPLY_ONLY` (немає `Invalid UGVB_SERVICE`)  
+- Cutoff збережено (`UGVSTOPC1` / `request_cutoff` / тяга 0)
+
+### Service RELEASE
+
+1. WEB MANUAL Owner + PARAM_SET `UGVB_SERVICE=3`, `UGVB_APPLY_ONLY=0` + scripting restart  
+2. Чекати STATUSTEXT `UGVB_HOLD_RX WEB_MANUAL` (Lua `last_hold` свіжий) перед RELEASE  
+3. `BENCH_READY` → RELEASE REQUESTED + KEEP  
+4. PWM після RELEASE: **servo5=2000, servo6=2000**, `brake_command=RELEASE`; STATUSTEXT `UGVB_REL_RX WEB_MANUAL`  
+5. `stop_latch=true`, DISARMED, `movement_allowed=false`, sole serial  
+6. KEEP lease активний (`keep_pid=249939`) — **чекаємо оператора**
+
+### Запит фізичного підтвердження
+
+**Операторе, підтвердіть фізично:**
+1. **ЛІВЕ** гальмо відпущене?
+2. **ПРАВЕ** гальмо відпущене?
+
+Motor Test C/D **не** запускати до цього підтвердження.
+
+---
+
+## Попередній блокер (історія): STOP RESET vs старий FC Lua
 
 ### Як усунуто / що з’ясовано щодо конфлікту STOP RESET vs RELEASE
 
