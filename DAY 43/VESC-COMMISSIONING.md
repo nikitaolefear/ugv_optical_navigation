@@ -878,7 +878,7 @@ ARM, RELEASE, STOP RESET, рух і запит руху стіків не вик
 Використання цього шляху можливе лише після окремого допуску оператора.
 Без такого наявного кабелю єдиний шлях читання VESC-налаштувань лишається VESC Tool, і зараз його немає чим відкрити.
 
-## Залишкові блокери
+## Залишкові блокери на момент до читання USB/VESC Tool
 
 - На CAN видно лише Pixhawk node 10 і VESC node 1. Другий VESC node ID відсутній.
 - Оператор підтвердив: CAN-пара і CAN-роз'єм другого VESC на місці, видимих пошкоджень немає. Це не доказ CAN TX.
@@ -907,7 +907,7 @@ ARM, RELEASE, STOP RESET, рух і запит руху стіків не вик
 - `physical_drive_interlocked=false`.
 - ARM, RELEASE, STOP RESET, рух лишаються забороненими.
 
-## Наступна конкретна практична дія
+## Наступна конкретна практична дія на момент до читання USB/VESC Tool
 
 Наступний безпечний крок без руху, без `PARAM_SET`, без нового `CAN_FORWARD` і без нового обладнання:
 
@@ -920,6 +920,169 @@ ARM, RELEASE, STOP RESET, рух і запит руху стіків не вик
 7. Не називати node 1 як C або D.
 8. Duty ±0.02 і ліміти VESC лишаються відкритими. PWM як і раніше не є duty.
 9. Motor acceptance і active traction cutoff лише після фактичного duty, видимості обох приводів і окремих допусків.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
+## Конфігурація VESC після читання оператором через USB і VESC Tool
+
+Оператор прочитав обидві конфігурації VESC через USB і VESC Tool.
+Це заява оператора. Агент VESC параметри не читав повторно і не записував.
+Попередні аудити і те саме CAN discovery вікно не повторювались.
+`PARAM_SET` не виконувався. ARM, RELEASE, STOP RESET і рух не виконувались.
+VESC ID зараз не змінювався.
+
+Заява оператора:
+
+| VESC | VESC ID | UAVCAN ESC Index | CAN Mode | CAN Baud | APP | Raw Throttle Mode | Timeout |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Лівий | 0 | 1 | UAVCAN | 1M | UART | Current Control | 1000 ms |
+| Правий | 1 | 2 | UAVCAN | 1M | UART | Current Control | 1000 ms |
+
+Лівий/правий тут є назвами оператора. Відповідність Motor C / Motor D цим читанням окремо не вимірювалась.
+
+### VESC ID і UAVCAN/DroneCAN node ID для firmware 7.1
+
+Видима нода раніше дала GetNodeInfo `software_version` 7.1.
+Це відповідає VESC firmware 7.01: `FW_VERSION_MAJOR=7`, `FW_VERSION_MINOR=01`.
+Джерело firmware 7.01, commit `65d0f3ff770d` (`Beta 7.01`):
+
+- `canard_driver.c`: `canardSetLocalNodeID(&canard_ins, conf->controller_id);`
+- `controller_id` у таблиці параметрів VESC має діапазон 0..253
+- `libcanard` приймає node ID лише 1..127
+- `CANARD_BROADCAST_NODE_ID=0`
+- якщо local node ID лишається 0, `canardBroadcast` для payload довшого за 7 байт повертає `CANARD_ERROR_NODE_ID_NOT_SET`
+- `esc.Status` має розмір до 14 байт
+- GetNodeInfo response також довший за 7 байт
+- dynamic node ID allocation у цьому firmware закоментований і ID 0 сам не призначає
+
+Отже для встановленого firmware 7.1 / 7.01:
+VESC ID = `controller_id` = локальний UAVCAN/DroneCAN node ID, якщо значення входить у 1..127.
+
+Спостережений збіг: правий VESC ID=1 і видима CAN нода 1.
+
+VESC ID 0 є допустимим числом у полі VESC, але не є допустимим DroneCAN node ID.
+Конкретна причина: libcanard не встановлює local node ID 0, бо мінімум = 1. Тоді багатокадрові повідомлення, зокрема `esc.Status` і GetNodeInfo, не можуть бути відправлені як звичайна нода.
+Це пояснює відсутність лівого VESC на шині: node ID лівого VESC не з'явився, бо заявлений ID=0 не є валідним DroneCAN node ID.
+
+### Запропонована зміна ID
+
+Запропоновано: лівий VESC ID 0 → 2, правий лишається ID=1.
+
+Перевірка за вже спостереженою шиною, без нового CAN вікна:
+
+- видимі node ID: 1 і 10
+- node 2 на шині не спостерігався
+- Pixhawk node = 10
+- правий ID=1 уже зайнятий правою нодою і не змінюється
+- ID 2 входить у 1..127
+- ID 2 не збігається з 1 і не збігається з 10
+
+Запропонована пара left ID=2 / right ID=1 валідна для цієї шини.
+Зміна зараз не виконувалась.
+
+### ESC Index 1/2 і карта Pixhawk Rover 4.7.2
+
+Поточні параметри, без зміни:
+`CAN_D1_UC_ESC_BM=15`, `CAN_D1_UC_ESC_OF=0`, `CAN_D1_UC_ESC_RV=15`.
+
+Rover 4.7.2 `AP_DroneCAN::handle_ESC_status`:
+`esc_index = msg.esc_index + ESC_OF`.
+При `ESC_OF=0` телеметричний індекс = `msg.esc_index`.
+
+`AP_ESC_Telem::send_esc_telemetry_mavlink`:
+`ESC_TELEMETRY_1_TO_4` несе індекси 0..3 у слотах масиву 0..3.
+Живий MAVLink слот 2 тому означає телеметричний індекс 2.
+
+VESC firmware 7.01 публікує `status.esc_index = uavcan_esc_index`.
+Правий UAVCAN ESC Index=2 збігається з живим MAVLink слотом 2.
+
+Лівий UAVCAN ESC Index=1 після появи валідної ноди має дати MAVLink слот 1.
+Зараз лівий слот 1 порожній, бо ліва нода не передає `esc.Status`.
+
+`ESC_BM=15` має біти 0..3, тобто індекси 0..3. Index 1 і Index 2 входять у цю маску.
+`ESC_RV=15` позначає реверсивні ESC на тих самих каналах. Параметри не змінювались.
+
+Командна карта Rover 4.7.2 при `ESC_OF=0`:
+`RawCommand.cmd[k]` береться з servo channel k.
+VESC 7.01 слухає `cmd.data[uavcan_esc_index]`.
+
+Уже прочитані функції виходів:
+- `SERVO1_FUNCTION=74` ThrottleRight, channel index 0
+- `SERVO2_FUNCTION=73` ThrottleLeft, channel index 1
+- `SERVO3_FUNCTION=74` ThrottleRight, channel index 2
+- `SERVO4_FUNCTION=74` ThrottleRight, channel index 3
+
+Тому:
+- лівий ESC Index=1 відповідає `SERVO2` / ThrottleLeft
+- правий ESC Index=2 відповідає `SERVO3` / ThrottleRight
+- правий Index=2 не є `SERVO1`, хоча `SERVO1` також має ThrottleRight
+
+Попередній бітовий розбір CAN дав `esc_index=4`. Це не збігається з картою Rover 4.7.2, живим слотом 2 і заявленим правим Index=2.
+Після допущеної зміни ID короткий CAN check має повторно зняти `esc_index` з кадрів обох VESC. Зараз цей розбір не переписується новим вікном.
+
+### Безпечна процедура зміни ID, без виконання
+
+1. HOLD / DISARMED лишаються.
+2. Тяга заблокована: STOP latch, inhibit, APPLY 999/999, `movement_allowed=false`.
+3. Мотори без команди. SA вгору, SB вгору, SC вгору, SD вгору. Лівий стік у нейтралі. Правий стік у нейтралі.
+4. Оператор сам працює у VESC Tool. Агент параметри VESC не пише, доки немає окремого допуску.
+5. Змінюється лише лівий VESC ID: 0 → 2. Правий ID=1 не змінюється. ESC Index не змінюється.
+6. Pixhawk `PARAM_SET` не виконується.
+7. Після окремо допущеної зміни ID агент робить короткий CAN check обох VESC. Це вже інше вікно, не повтор старого discovery без зміни ID.
+
+Точний текст допуску, без застосування:
+
+```
+Допуск на зміну VESC ID лівого привода, boot 3a16863c-1c07-436b-8b0e-2325415dd751.
+
+Підтверджую фізично зараз:
+- колеса нерухомі
+- обидва гальма затиснуті
+- фізичний STOP досяжний
+- оператор присутній
+- SA вгору, SB вгору, SC вгору, SD вгору
+- лівий стік у нейтралі
+- правий стік у нейтралі
+- HOLD / DISARMED
+- тяга заблокована
+- мотори без команди
+- лівий VESC зараз ID=0, UAVCAN ESC Index=1
+- правий VESC зараз ID=1, UAVCAN ESC Index=2
+- обидва VESC у CAN Mode UAVCAN, CAN Baud 1M
+
+Допускаю лише зміну лівого VESC ID з 0 на 2 через VESC Tool руками оператора.
+Правий VESC ID=1 не змінювати.
+UAVCAN ESC Index не змінювати.
+Інші параметри VESC не змінювати.
+Pixhawk PARAM_SET не допускаю.
+Не допускаю ARM, RELEASE, STOP RESET, рух, safety bypass.
+
+Після запису оператор повторно читає обидва VESC у VESC Tool і підтверджує:
+лівий ID=2, правий ID=1, ESC Index без змін.
+Після цього агент може виконати один короткий CAN check обох VESC.
+```
+
+## Залишкові блокери після читання конфігурації VESC
+
+- Лівий VESC ID=0 не є валідним DroneCAN node ID. Зміна ID ще не допущена і не виконана.
+- На CAN як і раніше підтверджені лише попередні вікна: Pixhawk node 10 і VESC node 1.
+- Правий VESC ID=1 збігається з видимою нодою 1.
+- Правий ESC Index=2 збігається з MAVLink слотом 2.
+- Лівий ESC Index=1 ще не підтверджений живим слотом 1, бо ліва нода відсутня.
+- Попередній CAN розбір `esc_index=4` не збігається зі слотом 2 і правим Index=2. Повторна перевірка лише після зміни ID.
+- Duty VESC: НЕДОСТУПНО. `DUTY_NOT_OBSERVED`.
+- Фактичний duty ±0.02 не підтверджений.
+- ARM, RELEASE, STOP RESET, рух лишаються забороненими.
+
+## Наступна конкретна практична дія після цього розбору
+
+1. Не змінювати VESC ID зараз.
+2. Не повторювати старе CAN discovery вікно до допущеної зміни ID.
+3. Не виконувати Pixhawk `PARAM_SET`.
+4. Оператор дає точний текст допуску вище, якщо зміна лівого ID 0 → 2 дозволена.
+5. Після допуску оператор сам змінює лише лівий VESC ID у VESC Tool і перечитує обидва VESC.
+6. Лише після цього агент робить один короткий CAN check обох VESC.
+7. ARM і рух не відкривати.
 
 Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
 
