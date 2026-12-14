@@ -56,6 +56,22 @@ SHA256 `166bbb25508e4492197bc645e7e3230bcc2d3c1dd7b6ead8ecb25739ba6f9f15`.
 SHA256 `c154e8d0b931a7e55a566ab0c056603cf8b4c8d8a08776ab0cc97360b7216853`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\preinstall-snapshot.txt`
 SHA256 `9fb4d1e78b5fceec052effab2e9b06e4b6701227ef8277d5bfe694ce2d171383`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\sudo-usb-now.txt`
+SHA256 `eb6d9cc238142f6666610d6ee5174e436ceefeca46b6127eafd96841efc99f97`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\hash-live-hmi-targets.txt`
+SHA256 `b426dc10fdb0a18ee7431e86027595152d80563c9128b8edc146c39d474ae3b4`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\live-install-rtdata.txt`
+SHA256 `42b70547517fe891633c95fb43c809c2f878851b0d7b8dcea21399eb43bdb1b7`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\verify-live-hmi-rtdata.txt`
+SHA256 `17245263c0e7e9019829a8c8c0d753485e7f2d9f5b1745ec916d66c03b7da71f`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\inspect-hmi-static-body.txt`
+SHA256 `13da916ad6600468dc1d29f8226c9ed8355a4ba5207d4839433bba43ddec9e27`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\render-installed-hmi-template.txt`
+SHA256 `1e2ab66728bbd24b6d819338fe33b8bed6021ccef9d7b79e42bcabdc355ecd79`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\vesc-conf-serialize-sizes.txt`
+SHA256 `268ca722f4a8e38186bdec656de79fb4608f7d03c97525488a0a2566bef8228f`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\can-config-possibility.txt`
+SHA256 `89a75cad341c6e75ba695d5fab603b855646630c13151fba2f152238d730fb5c`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -1542,9 +1558,175 @@ CAN discovery, перевірки пульта і загальні аудити 
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
+## Live install RTData після відновлення sudo
+
+Попередня зупинка `sudo -n FAIL` більше не діє.
+На зрізі UTC 2026-12-14T13:06:07Z `sudo -n true` = PASS.
+Boot лишився `3a16863c-1c07-436b-8b0e-2325415dd751`.
+
+Допущений live install виконано.
+Backup: `/var/lib/ugv-day43-vesc-rtdata/backup-20261214T130822Z`.
+Маркер `/run/ugv-day43-vesc-rtdata/can-forward-admitted` створено на цьому boot.
+Owner restart HOLD-only виконано. `start_hold_only.py` не змінювався.
+Живий HMI, який реально обслуговує gunicorn, знаходиться в
+`/opt/ugv-disarm/package/auth/web_hmi/`, не в payload/frontend.
+Туди встановлено RTData поля без заміни панелі гальм.
+
+Після install:
+- Owner PID 126705, єдиний власник `/dev/ttyACM1`
+- `/dev/ttyACM0` вільний і не відкривався
+- HOLD / DISARMED, STOP latch, inhibit, APPLY 999/999, TX OFF
+- `movement_allowed=false`
+- Owner `/api/telemetry` має `vesc_rtdata`
+- лівий: FRESH, `vesc_id=2`, duty 0.000523, RPM 0, 64.25 V, струми 0, fault 0
+- правий: FRESH, `vesc_id=1`, duty -0.000114, RPM 0, 64.5625 V, струми 0, fault 0
+- HMI файли містять поля RTData; без входу сторінка показує login
+- USB VESC не підключався
+
+Перший пуск моторів не виконувався.
+
+## Можливість читання повної конфігурації VESC через Pixhawk CAN
+
+Це технічна перевірка. Живе читання `COMM_GET_MCCONF` / `COMM_GET_APPCONF` не запускалось.
+CAN discovery, перевірки пульта і загальні аудити не повторювались.
+USB VESC не підключався. Агент кабелі не підключає.
+Оператор сказав, що USB зараз не буде підключений.
+
+Шлях, що перевірявся:
+Raspberry Pi → MAVLink → Pixhawk → CAN → VESC.
+
+Намір пізнішої реалізації: той самий Owner FD `/dev/ttyACM1`.
+Другий serial owner не створюється. `/dev/ttyACM0` як другий власник не відкривається.
+
+### Rover 4.7.2
+
+Джерела Rover-4.7.2:
+`libraries/GCS_MAVLink/GCS_Common.cpp`
+`libraries/AP_CANManager/AP_MAVLinkCAN.cpp`
+`libraries/AP_CANManager/AP_CANManager_config.h`
+`libraries/AP_HAL/CANIface.h`
+
+`AP_MAVLINKCAN_ENABLED = HAL_CANMANAGER_ENABLED && HAL_GCS_ENABLED`.
+На цій машині CAN1 уже працює: `CAN_P1_DRIVER=1`, `CAN_D1_PROTOCOL=1`.
+Раніше на цьому boot `MAV_CMD_CAN_FORWARD` bus 1 уже давав `COMMAND_ACK` result 0 і потік `CAN_FRAME`.
+Це вже спостережений факт. Нове discovery вікно не відкривалось.
+
+`MAV_CMD_CAN_FORWARD` = 32000.
+`GCS_MAVLINK::handle_can_forward` викликає `AP_MAVLinkCAN::handle_can_forward`.
+Після успіху Pixhawk реєструє callback і шле прийняті кадри шини як `CAN_FRAME` / `CANFD_FRAME` тому GCS, який увімкнув forwarding.
+Якщо `MAV_CMD_CAN_FORWARD` не повторюється, forwarding зупиняється через 5 s.
+
+Вхідний `CAN_FRAME` від GCS обробляє `AP_MAVLinkCAN::_handle_can_frame`.
+Кадр ставиться в буфер і відправляється на шину через `hal.can[bus]->send(..., IsForwardedFrame)`.
+Для TX `CAN_FRAME` окремий PARAM_SET не потрібен.
+Щоб відповідь VESC повернулась у MAVLink, `CAN_FORWARD` має лишатись увімкненим.
+
+`CANFrame` використовує extended ID: `FlagEFF = 1 << 31`.
+Native VESC CAN використовує extended ID. Пізніша реалізація має ставити цей прапорець.
+
+Поточний Owner уже вміє писати в свій serial FD і вже тримає `CAN_FORWARD` bus 1 через маркер RTData.
+Тому пізніше читання конфігурації може йти через Owner FD без другого serial owner.
+
+### VESC firmware 7.1 / 7.01
+
+Джерела commit `65d0f3ff770d`:
+`comm/commands.c`, `comm/comm_can.c`, `confgenerator.c`, `comm/packet.h`, `datatypes.h`.
+
+Поточний режим за заявою оператора: UAVCAN and VESC = `CAN_MODE_VESC_UAVCAN`.
+У цьому режимі `comm_can` спочатку віддає кадр у `canard_process_frame`.
+Якщо кадр не UAVCAN, викликається `process_frame_vesc` і далі `decode_msg`.
+Отже native VESC CAN команди в поточному комбінованому режимі обробляються.
+
+Якби режим був лише `CAN_MODE_UAVCAN`, `cancom_process_thread` робив би `continue` і native команди не оброблялись би.
+Зараз CAN Mode не змінюється і не повертається.
+
+`COMM_GET_MCCONF` = 14.
+`COMM_GET_APPCONF` = 17.
+Обидві команди є read-only: firmware копіює поточну конфігурацію і відправляє serialized blob.
+`COMM_SET_MCCONF` = 13 і `COMM_SET_APPCONF` = 16 є записом і для пізнішого читання заборонені.
+
+Запит `COMM_GET_MCCONF` або `COMM_GET_APPCONF` має довжину 1 байт.
+Він вміщується в `CAN_PACKET_PROCESS_SHORT_BUFFER`.
+При `send=0` VESC викликає `commands_process_packet(..., send_packet_wrapper)`.
+`send_packet_wrapper` відправляє відповідь на `rx_buffer_last_id`.
+
+Відповідь довша за 6 байт, тому йде long buffer:
+`CAN_PACKET_FILL_RX_BUFFER`, за потреби `CAN_PACKET_FILL_RX_BUFFER_LONG`, потім `CAN_PACKET_PROCESS_RX_BUFFER`.
+`PACKET_MAX_PL_LEN` = 512.
+`RX_BUFFER_SIZE` = `PACKET_MAX_PL_LEN`.
+
+Оцінка serialized розміру firmware 7.01:
+- mcconf: 488 байт, відповідь з packet id 489 байт
+- appconf: 284 байти, відповідь з packet id 285 байт
+Обидві відповіді вміщуються в 512 байт і потребують збирання багатокадрової CAN відповіді.
+
+Повна конфігурація VESC Tool для цього firmware = mcconf + appconf.
+У цих blob уже є раніше потрібні ліміти:
+`l_min_duty`, `l_max_duty`, `l_current_max`, `l_current_min`,
+`l_in_current_max`, `l_in_current_min`, `l_abs_current_max`,
+`timeout_msec`, `timeout_brake_current`, а також `controller_id`, `can_mode`, `uavcan_esc_index`.
+
+Лівий ID=2 і правий ID=1 є допустимими адресами native VESC CAN.
+Обидва контролери вже видні на CAN через Pixhawk.
+
+### Висновок можливості
+
+Повну конфігурацію обох VESC технічно можна прочитати наявним шляхом
+Pi → MAVLink → Pixhawk → CAN → VESC
+без USB, без зміни CAN Mode і без другого serial owner.
+
+USB для цього читання не обов'язковий.
+USB лишається запасним шляхом лише якщо пізніше виявиться, що CAN читання технічно неможливе.
+Зараз такої технічної неможливості джерела не показують.
+
+Живе читання зараз не виконувалось.
+Окремого допуску саме на цей CAN шлях ще немає.
+
+### Точний текст допуску на пізніше read-only читання
+
+```
+Допускаю read-only читання повної конфігурації обох VESC через наявний шлях:
+Raspberry Pi → MAVLink Owner FD /dev/ttyACM1 → Pixhawk → CAN1 → VESC.
+Не допускаю другого serial owner.
+Owner лишається єдиним власником /dev/ttyACM1.
+Не допускаю відкриття /dev/ttyACM0 як другого власника.
+Допускаю лише read-only команди COMM_GET_MCCONF і COMM_GET_APPCONF
+через MAVLink CAN_FRAME при вже наявному CAN_FORWARD bus 1 на Owner FD.
+Не допускаю COMM_SET_MCCONF, COMM_SET_APPCONF і будь-який запис конфігурації VESC.
+Не допускаю motor control CAN команди SET_DUTY, SET_CURRENT, SET_CURRENT_BRAKE, SET_RPM, SET_POS.
+CAN Mode VESC не змінювати і не повертати.
+Pixhawk PARAM_SET не допускаю.
+USB VESC не підключати.
+ARM, RELEASE, STOP RESET, рух не допускаю.
+Платформа закріплена. Гальма затиснуті. Фізичний STOP досяжний.
+Оператор присутній. SA вгору, SB вгору, SC вгору, SD вгору.
+Лівий стік у нейтралі. Правий стік у нейтралі.
+```
+
+## Залишкові блокери після перевірки CAN config path
+
+- Окремий допуск на live read-only читання конфігурації через Owner FD ще не даний.
+- Живі значення mcconf/appconf обох VESC ще НЕДОСТУПНО, бо читання не запускалось.
+- USB зараз не підключений і для цього CAN шляху не обов'язковий.
+- Перший пуск моторів лишається NOT RUN.
+
+## Наступна конкретна практична дія
+
+1. Не виконувати live читання конфігурації, доки оператор не дасть текст допуску вище.
+2. Не підключати USB.
+3. Не повторювати CAN discovery.
+4. Після окремого допуску читати лише `COMM_GET_MCCONF` і `COMM_GET_APPCONF` через Owner FD.
+5. Перший пуск моторів лишається NOT RUN до окремого допуску ARM/руху.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
+## GitHub SHA
+
+Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
+
 LIVE MOTION: BLOCKED.
-SUDO_N_FAIL.
+CAN config read: технічно можливий, live NOT RUN.
 USB_NOT_CONNECTED.
-NEED_OPERATOR_USB_CONNECT.
-Live HMI RTData: ще не встановлений.
+USB для CAN config path не обов'язковий.
+Live Owner RTData: встановлений.
 Перший пуск: NOT RUN.
