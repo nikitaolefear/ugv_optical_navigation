@@ -40,6 +40,10 @@ SHA256 `7d583157e7ff3e3346ceb7338c18686768a68c4a9cb4101a5f29ffee57fc8a37`.
 SHA256 `0787fa568208a29af5fdd4f7d33a0af8166397d25e91a17957bdb65bcff63cb8`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\can\confirm-serial-decode-can.txt`
 SHA256 `9b3a1377e8b71ed26139e5a93691f48be0f9fa46f4dbecb7bebf761d42b81fbc`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\investigate-second-vesc-node.txt`
+SHA256 `c6dd4fe4843173c6678c3e4c4e0a49d085e125a0c1cfae0da69a1eb76d993864`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\check-serial-holders-nosudo.txt`
+SHA256 `4a56b28a31c655c268ad309fdc6875cc476f75bcb35b6fadbb9079809d04e941`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -691,23 +695,154 @@ Node 10 шле `esc.RawCommand` dtype 1030 з нульовим payload. Це к�
 - `PARAM_SET` не виконувався
 - CAN forwarding вимкнений
 
+## Повторний read-only пошук другого VESC node
+
+UTC 2026-12-14T11:43:33Z–11:44:18Z.
+Оператор підтвердив: обидва VESC зараз фізично під живленням і мають індикацію.
+Це заява оператора. Індикація не є виміром CAN TX.
+Boot повторно прочитаний: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`PARAM_SET` не виконувався. `CAN_P2_DRIVER`, `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL` не змінювались.
+ARM, RELEASE, STOP RESET, рух і запит руху стіків не виконувались.
+Нове обладнання не додавалось.
+
+### Захисти до вікна
+
+- HOLD mode 4 / DISARMED
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `drive_control_activated=false`
+- Owner PID 962, active/running, NRestarts 0
+
+`sudo -n true` на цьому зрізі знову FAIL. Для read-only `CAN_FORWARD` пароль не знадобився.
+Exclusive `fuser` через sudo не знімався. Обходу пароля немає.
+
+### Serial і USB
+
+- `/dev/ttyACM0` interface `00`, у читабельних `/proc/*/fd` власника немає
+- `/dev/ttyACM1` interface `02`, Owner PID 962
+- `SERIAL2_PROTOCOL=23` = RCIN
+- USB: hub, MyMedia MyUSB Drive, Holybro Pixhawk6C
+- VESC USB немає
+
+Вільний шлях вікна: `/dev/ttyACM0`. `/dev/ttyACM1` не відкривався.
+
+Параметри до і після вікна збіглися:
+`CAN_P1_DRIVER=1`, `CAN_P2_DRIVER=0`, `CAN_D1_PROTOCOL=1`, `CAN_P1_BITRATE=1000000`,
+`CAN_D1_UC_NODE=10`, `CAN_D1_UC_ESC_BM=15`, `CAN_D1_UC_ESC_OF=0`, `CAN_D1_UC_ESC_RV=15`,
+`CAN_SLCAN_SERNUM=-1`, `SERIAL0_PROTOCOL=2`, `SERIAL2_PROTOCOL=23`.
+
+### Вікно CAN_FORWARD
+
+`MAV_CMD_CAN_FORWARD` bus 1: ACK result 0.
+8 s, 3689 кадрів, усі extended, bus 0.
+Не-extended ID: 0.
+Source ID лише `1` і `10`. Інших source: 0.
+Node ID 0 / anonymous allocation: немає.
+Toggle fail 0. CRC missing 0. Transfer 881.
+
+NodeStatus:
+- node 1: uptime 6572 s, health 0, mode 0
+- node 10: uptime 6556 s, health 0, mode 0
+Інших NodeStatus немає.
+
+`esc.Status`:
+- лише source node 1
+- `esc_index=4`
+- 246 transfer
+- інших `esc_index` немає
+
+GetNodeInfo:
+- відповідь лише від node 1 до node 10
+- name `org.vesc.FSESC_75_200_ALU`
+- software 7.1
+- unique_id `28005600075045335632332000000000`
+- запит GetNodeInfo від node 10 був лише до dest 1
+- GetNodeInfo другого VESC немає
+
+Другий VESC node ID: відсутній.
+`SECOND_VESC_NODE_PRESENT=False`.
+
+Після вікна forwarding вимкнено: ACK result 0, залишкових `CAN_FRAME` = 0.
+
+### Нова телеметрія цього вікна
+
+Останній `esc.Status` node 1 / `esc_index=4`:
+
+| Поле | Значення |
+| --- | --- |
+| voltage | 64.8125 V |
+| current | 0.0 A |
+| temperature | 292.75 K = 19.60 degC |
+| rpm | 0 |
+| power_rating_pct | 0. Це не duty |
+| error_count | 0 |
+| duty | НЕДОСТУПНО |
+| battery current | НЕДОСТУПНО |
+| MOSFET окремо | НЕДОСТУПНО |
+| VESC fault code name | НЕДОСТУПНО |
+
+MAVLink слот 2 `ESC_TELEMETRY_1_TO_4`:
+- voltage 6481 cV = 64.81 V
+- current 0 cA = 0.00 A
+- rpm 0
+- temperature 19 degC
+- count 56393
+- слоти 0, 1, 3: count 0
+- `ESC_TELEMETRY_5_TO_8` у цьому вікні не з'явився
+
+Поле `count` у діалекті є `uint16`. Попереднє вікно мало count 62020. Поточне 56393. Переповнення `uint16` можливе, але цей зріз його окремо не доводить.
+Значення не усереднювались. Другої ноди ці поля не додають.
+
+### Захисти після вікна
+
+- HOLD mode 4 / DISARMED
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `drive_control_activated=false`
+- Owner PID 962, NRestarts 0
+- `PARAM_SET` не виконувався
+
+### Що ще можна перевірити без PARAM_SET і без нового обладнання
+
+Уже перевірено цим зрізом і попереднім CAN_FRAME:
+другий source ID на CAN1 відсутній, чужих кадрів немає, VESC USB немає.
+
+Залишкові причини, які ще можна розбирати без `PARAM_SET` і без нового обладнання:
+
+1. Обидва VESC можуть мати однаковий DroneCAN node ID 1. Тоді raw CAN показує один source. У цьому вікні toggle/CRC збоїв не було. Колізія не доведена і не виключена.
+2. Другий VESC має живлення та індикацію, але не передає жодного CAN кадру. Це узгоджується з нулем чужих source ID. Програмний шлях не бачить мовчазний вузол.
+3. Фізична перевірка вже наявного CAN-роз'єму і вже наявної CAN-пари другого VESC. Новий кабель і новий адаптер не додаються. Агент проводку не чіпає.
+
+Ці причини не є виміром режиму VESC.
+
+Що зараз прочитати не можна:
+CAN mode, node ID, ESC index і bitrate кожного VESC читаються через VESC Tool.
+Наявного VESC USB/COM зараз немає. Тому ці налаштування другого VESC зараз НЕДОСТУПНО.
+`CAN_P2_DRIVER` не змінювався: оператор заявив обидва VESC на CAN1, а запис параметрів у цьому кроці заборонений.
+
 ## Залишкові блокери
 
-- На CAN видно лише VESC node 1. Другий VESC node ID не з'явився.
+- На CAN видно лише VESC node 1. Другий VESC node ID відсутній і в повторному вікні.
 - C і D не ідентифіковані. Node 1 не названий C і не названий D.
 - DroneCAN `esc_index=4`. MAVLink живий слот 2. Відповідність цих номерів не встановлена.
 - ESC index другої ноди: НЕДОСТУПНО.
+- Можливий однаковий node ID двох VESC не виключений.
+- CAN mode / node ID / ESC index другого VESC через VESC Tool зараз НЕДОСТУПНО: наявного VESC USB/COM немає.
 - Duty VESC: НЕДОСТУПНО. `DUTY_NOT_OBSERVED`.
 - VESC fault code name: НЕДОСТУПНО. Є лише `esc.Status error_count=0`.
 - Battery current VESC: НЕДОСТУПНО.
-- MOSFET temperature як окреме поле: НЕДОСТУПНО. Є ESC temperature 19.10 degC у `esc.Status` і 19 degC у MAVLink слоті 2.
+- MOSFET temperature як окреме поле: НЕДОСТУПНО. Є ESC temperature 19.60 degC у `esc.Status` і 19 degC у MAVLink слоті 2.
 - Фактичні ліміти VESC не прочитані.
 - Фактичний duty ±0.02 не підтверджений.
 - HTTP Owner не публікує ESC телеметрію.
 - MAVLink GetNodeInfo лишається UNSUPPORTED. Ім'я node 1 взяте з CAN GetNodeInfo.
 - dtype 20601 не розібраний: DSDL не ідентифікований.
 - VESC Tool без USB/COM як і раніше не використовується.
-- Exclusive `/dev/ttyACM1` не відкривався.
+- `sudo -n` на цьому повторному зрізі знову FAIL. Exclusive `/dev/ttyACM1` не відкривався.
 - Production traction не є live motion path.
 - Drive acceptance і перший рух не відкривались.
 - `native_elrs_interlock=UNVERIFIED`.
@@ -716,13 +851,13 @@ Node 10 шле `esc.RawCommand` dtype 1030 з нульовим payload. Це к�
 
 ## Наступна конкретна практична дія
 
-Наступний безпечний крок без руху, без нового `PARAM_SET` і без нового обладнання:
+Наступний безпечний крок без руху, без `PARAM_SET` і без нового обладнання:
 
-1. Не змінювати `CAN_P2_DRIVER`. Обидва VESC заявлені на CAN1.
-2. Не змінювати `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL`. Не займати USB Owner `/dev/ttyACM1` і RCIN.
-3. SLCAN зараз не потрібен: CAN_FRAME уже дав node ID 1 і 10 без запису параметрів.
-4. З'ясувати, чому другий VESC не шле свій node ID/`esc.Status` на CAN1. Це окремий допуск, якщо знову знадобиться запис.
-5. Не називати node 1 як C або D, доки оператор або окремий доказ не дасть тотожність.
+1. Не змінювати `CAN_P2_DRIVER`, `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL`.
+2. Не займати USB Owner `/dev/ttyACM1` і RCIN.
+3. Оператор на вже наявній проводці перевіряє CAN-роз'єм і CAN-пару другого VESC, який має живлення та індикацію, але не дає node ID. Агент кабелі не чіпає.
+4. VESC Tool для читання CAN mode / node ID / ESC index зараз використати не можна: наявного VESC USB/COM немає. Нове обладнання не додається.
+5. Не називати node 1 як C або D.
 6. Duty ±0.02 і ліміти VESC лишаються відкритими. PWM як і раніше не є duty.
 7. Motor acceptance і active traction cutoff лише після фактичного duty, видимості обох приводів і окремих допусків.
 
