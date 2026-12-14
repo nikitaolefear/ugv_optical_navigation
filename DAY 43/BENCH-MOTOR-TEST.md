@@ -1,63 +1,80 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус: **інфраструктура Owner/nginx увімкнена; фізичний оберт коліс НЕ отримано**.  
+Статус: **STOP RESET/RELEASE крок ЗАБЛОКОВАНО на FC Lua; захищений HOLD-only відновлено**.  
 Гілка: `feature/ugv-day43-vesc-commissioning`. Boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
 
-## Результат live виконання (Owner path)
+## Результат кроку STOP RESET + service RELEASE (без Motor Test)
 
-### Що змінено
+### Як усунуто / що з’ясовано щодо конфлікту STOP RESET vs RELEASE
+
+| Шлях | Факт |
+| --- | --- |
+| Owner `production.reset` (STOP RESET) | **недоступний** у WEB MANUAL: `--brake-hold-only` не реєструє `STOP_RESET`; `reset_available=false` через `NATIVE_ELRS_INTERLOCK_UNVERIFIED` + `PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED` + `BRAKE_HOLD_ONLY` (немає hardwired interlock I/O). Cutoff **не** відключався. |
+| WEB MANUAL design | **вимагає** `stop_latch=true` (аварійний програмний STOP лишається). Lua STOP знімається дротом `RESET_RELEASE` + arbiter `stop=false`, не очищенням Owner latch. |
+| Live FC Lua | `/APM/scripts/ugv_brake.lua:291` — `assert(service == 0\|1\|2)` → **`Invalid UGVB_SERVICE`** при `UGVB_SERVICE=3`. Це cutoff-era Lua (DAY42/43), без WEB MANUAL (`UGVWEBMAN1`). |
+| Наслідок | Після PARAM_SET SERVICE=3 + `MAV_CMD_SCRIPTING` restart Lua падає; Owner WEB MANUAL/RELEASE/KEEP працюють, але **PWM лишається 999/999**. |
+
+Cutoff код **не** відключався. Міжблокування **не** обходились. Motor Test / ARM **не** виконувались.
+
+### Що змінено в Owner (мінімально)
 
 | Компонент | Зміна |
 | --- | --- |
-| nginx `ugv-hmi.conf` | додано POST `/api/pixhawk/brakes/release\|apply\|keep` (auth HMI) |
-| Owner `server.py` | loopback POST `/api/bench/*` дозволено |
-| Owner `bench_motor_test.py` | обмежений `DO_MOTOR_TEST` + UGVB `PARAM_SET` через sole FD `/dev/ttyACM1` |
-| Owner `hold_runner.py` | wire bench tick + `/api/bench/motor-test\|param-set\|brakes/*` |
-| service drop-in | тимчасово `VESC_ISOLATED_WEB_MANUAL`+HOLD-only; **після циклу знято**, повернено HOLD-only |
+| `bench_motor_test.py` | +gated `SCRIPTING_RESTART` (`MAV_CMD_SCRIPTING` 42701/param1=3) через sole FD |
+| `hold_runner.py` | +`/api/bench/scripting-restart`, `/api/bench/stop-reset-status`; UUID brakes dashed |
+| service drop-in | тимчасово `VESC_ISOLATED_WEB_MANUAL`; **після блокера знято** → HOLD-only |
+| nginx POST brakes | лишається увімкненим (з попереднього кроку) |
 
-Кандидати в репо: `DAY 43/drive_setup/candidate/bench_motor_test.py`, `live_hold_runner.py`, `live_server.py`, `live_ugv-hmi.conf`, `zzzzz-day43-bench-service.conf`.
+Кандидати: `run_stop_clear_release.py`, `restore_after_lua_blocker.py`, оновлені `bench_motor_test.py` / `live_hold_runner.py`.
 
-### Цикл
+### Виконаний порядок (цей крок)
 
-1. sudo OK → service Owner WEB MANUAL увімкнено  
-2. PARAM_SET `UGVB_SERVICE=3`, `UGVB_APPLY_ONLY=0` — **надіслано** (Owner FD, ok)  
-3. APPLY / RELEASE API — **REQUESTED** (з KEEP lease)  
-4. Motor Test C (instance 3, 5%, 1s) — **команда надіслана** sole FD  
-5. Зупинка RPM≈0 підтверджена перед D  
-6. Motor Test D (instance 4, 5%, 1s) — **команда надіслана**  
-7. APPLY → повернено HOLD-only drop-in  
+1. service Owner WEB MANUAL увімкнено (sole ACM1)  
+2. Зафіксовано Owner STOP RESET blockers (`reset_available=false`, `stop_reset_registered=false`)  
+3. PARAM_SET `UGVB_SERVICE=3`, `UGVB_APPLY_ONLY=0` — ok  
+4. Scripting restart — команда прийнята; STATUSTEXT: **`Lua: ... Invalid UGVB_SERVICE`**  
+5. Owner `BENCH_READY` → RELEASE `REQUESTED` + KEEP — ok  
+6. PWM **залишився 999/999** → APPLY + `UGVB_SERVICE=0` + scripting restart + HOLD-only restore  
 
-### Телеметрія під час C/D
+### Стан гальм після «RELEASE»
 
-| Проба | peak \|duty\| L/R | peak \|RPM\| L/R | peak \|I\| | fault | stop |
-| --- | --- | --- | --- | --- | --- |
-| C | ≈0.0005 / 0.0005 | **0 / 0** | 0 | 0 | yes |
-| D | ≈0.0006 / 0.0002 | **0 / 0** | 0 | 0 | yes |
+| Поле | Значення |
+| --- | --- |
+| servo5 / servo6 | **999 / 999** (APPLY) |
+| `brake_command` | APPLY |
+| Owner phase | була `BENCH_RELEASE` при KEEP, без механічного ефекту |
 
-VESC voltage лишалась ~64 V. **Оберту коліс не було.**
+Фізичне підтвердження L/R **не запитується** — відпускання не відбулось.
 
-### Фактичний блокер фізичного ефекту
+### Аварійний STOP у service
 
-Під час «RELEASE» servo гальм лишився **PWM 999/999 APPLY**.  
-Причина: WEB MANUAL вимагає `stop_latch=true`, а live `ugv_brake.lua` при latched cutoff **не знімає APPLY** навіть на RELEASE.  
-Тому механічні гальма не відпустились; `DO_MOTOR_TEST` пішов у FD, але RTData RPM лишився 0.
-
-ARM не виконувався.
+| Шлях | Статус |
+| --- | --- |
+| Програмний | Owner `stop_latch` **тримався true** увесь час; GPIO17 → cancel_service/APPLY/`latch_for_brake` лишається в WebManual; cutoff код не відключався |
+| Фізичний | незалежний power-cut; оператор уже підтверджував раніше (не ретестувався) |
 
 ### Фінальний захищений стан (після restore)
 
 | Поле | Значення |
 | --- | --- |
-| Owner | sole `/dev/ttyACM1`, HOLD-only |
+| Owner | sole `/dev/ttyACM1`, **HOLD-only** (isolated drop-in знято) |
 | Режим | HOLD / **DISARMED** |
 | STOP latch | `true` |
-| Гальма | APPLY 999/999 |
+| Гальма | APPLY **999/999** |
 | `movement_allowed` | `false` |
-| WEB | `BRAKE_SERVICE_REQUIRED` |
-| nginx POST brakes | **залишено** увімкненим |
-| bench API код | **залишено** в Owner package (disabled без isolated) |
+| WEB | `BRAKE_SERVICE_REQUIRED` / mode `INACTIVE` |
+| `UGVB_SERVICE` | повернуто **0** + scripting restart |
 
-Другий serial не відкривався. VESC config не змінювалась. Довільний MAVLink/CAN TX не відкривався.
+Другий serial не відкривався. VESC config не змінювалась. Довільний MAVLink/CAN TX не відкривався. Motor Test/ARM не виконувались.
+
+### Наступний потрібний допуск (не виконано)
+
+Щоб фізичний RELEASE став можливим штатно: FC Lua з підтримкою `UGVB_SERVICE=3` / `UGVWEBMAN1` (пакет DAY31/41 WEB MANUAL) + scripting restart, **без** відключення cutoff коду на Owner і **без** очищення Owner `stop_latch` у WEB MANUAL.
+
+## Попередній цикл Motor Test C/D (історія; фізичного оберту не було)
+
+1. service WEB MANUAL → PARAM_SET → RELEASE API REQUESTED → Motor Test C/D TX → RPM≈0 → HOLD-only  
+2. PWM під «RELEASE» лишався 999/999 (тоді ще без Lua restart; зараз уточнено блокер FC Lua SERVICE=3).
 
 ## 0. Підтвердження оператора (передумови)
 

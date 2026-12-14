@@ -85,6 +85,21 @@ class BenchMotorTest:
             )
             return dict(ok=True, request_id=req_id, pending=dict(self._pending))
 
+    def request_scripting_restart(self):
+        """Rover 4.7.2 MAV_CMD_SCRIPTING param1=3 (stop+restart). No SCR_ENABLE write."""
+        with self.lock:
+            if not self.enabled:
+                return dict(ok=False, reason="BENCH_SERVICE_DISABLED")
+            if self._pending is not None:
+                return dict(ok=False, reason="BENCH_ACTION_BUSY")
+            req_id = uuid.uuid4().hex
+            self._pending = dict(
+                kind="SCRIPTING_RESTART",
+                id=req_id,
+                queued_at=time.time(),
+            )
+            return dict(ok=True, request_id=req_id, pending=dict(self._pending))
+
     def status(self):
         with self.lock:
             return dict(
@@ -133,6 +148,21 @@ class BenchMotorTest:
                     pending["name"].encode("ascii"),
                     float(pending["value"]),
                     mav.MAV_PARAM_TYPE_REAL32,
+                )
+            elif pending["kind"] == "SCRIPTING_RESTART":
+                # MAV_CMD_SCRIPTING=42701, SCRIPTING_CMD_STOP_AND_RESTART=3
+                msg = mav.MAVLink_command_long_message(
+                    1,
+                    1,
+                    42701,
+                    0,
+                    3.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
                 )
             else:
                 self._finish(pending, ok=False, reason="UNKNOWN_ACTION")

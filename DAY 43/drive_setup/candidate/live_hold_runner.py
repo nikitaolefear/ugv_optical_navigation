@@ -998,9 +998,27 @@ def main(*, interlock_io=None, native_interlock=None):
         from flask import request as _req
         body = _req.get_json(silent=True) or {}
         return jsonify(bench_mt.request_param_set(body.get('name'), float(body.get('value'))))
+    @page_app.post('/api/bench/scripting-restart')
+    def bench_scripting_restart_route():
+        return jsonify(bench_mt.request_scripting_restart())
     @page_app.get('/api/bench/motor-test/status')
     def bench_motor_test_status():
         return jsonify(bench_mt.status())
+    @page_app.get('/api/bench/stop-reset-status')
+    def bench_stop_reset_status():
+        # WEB MANUAL keeps Owner stop_latch; production.reset is intentionally
+        # unavailable under --brake-hold-only. Surface blockers without bypass.
+        if production is None:
+            return jsonify(ok=False, reason='OWNER_UNAVAILABLE', reset_available=False)
+        snap = production.status(43, 'day43-bench', '00000000-0000-4000-8000-000000000001')
+        return jsonify({
+            'ok': True,
+            'stop_latch': snap.get('stop_latch'),
+            'reset_available': snap.get('reset_available'),
+            'blocking_reasons': snap.get('blocking_reasons'),
+            'stop_reset_registered': (not args.brake_hold_only),
+            'note': 'WEB_MANUAL_KEEPS_STOP_LATCH; Lua STOP clears via RESET_RELEASE wire',
+        })
     @page_app.post('/api/bench/brakes/<action>')
     def bench_brakes_route(action):
         from flask import request as _req
@@ -1011,7 +1029,7 @@ def main(*, interlock_io=None, native_interlock=None):
         if op is None:
             return jsonify(ok=False, reason='INVALID_ACTION'), 404
         body = _req.get_json(silent=True) or {}
-        request_id = body.get('request_id') or _uuid.uuid4().hex
+        request_id = body.get('request_id') or str(_uuid.uuid4())
         actor_id = int(body.get('actor_id') or 43)
         actor = str(body.get('actor') or 'day43-bench')
         reply = production.web_brake(op, actor_id, actor, request_id)
