@@ -30,6 +30,12 @@ SHA256 `92e8ba044c276428818f2b884778f8ebae64b3a048292f21b54d07b8fa254095`.
 SHA256 `25d79fbe935da177e5a893b9e969e57a4a49521c5467522e72007aed9f840819`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\can\observe-can1-nodes.txt`
 SHA256 `e836ac5831829212404325190d1039ddcd390ef11a43d278c5863c423b08d62e`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\discover-node-ids.txt`
+SHA256 `11e3e6200cc01a18bab10bc6d8d7e056356bcbbb07199bc8f2335bb9bcfdcc72`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\read-serial-for-slcan.txt`
+SHA256 `421e21c8a2e4e90a6d58c57147409f6cf0917a739b2302d06050a0e84b50a492`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\request-uavcan-node-stream.txt`
+SHA256 `7d583157e7ff3e3346ceb7338c18686768a68c4a9cb4101a5f29ffee57fc8a37`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -65,6 +71,8 @@ SHA256 `e836ac5831829212404325190d1039ddcd390ef11a43d278c5863c423b08d62e`.
 - тотожність C/D зараз назвати не можна
 
 Через CAN1 зміна `CAN_P2_DRIVER` не є наступним кроком. `PARAM_SET` не виконувався.
+
+Пізніше оператор заявив: обидва VESC уже в режимі CAN/UAVCAN, але node ID і ESC index зараз невідомі.
 
 ## Стан після ввімкнення
 
@@ -412,11 +420,100 @@ Node ID лишаються НЕДОСТУПНО.
 
 Жоден кандидат зараз не доведений. Доведеним лишається лише факт: видно один слот індексу 2.
 
+## Read-only пошук node ID і ESC index
+
+UTC 2026-12-14T11:16:10Z–11:17:13Z.
+Boot знову `3a16863c-1c07-436b-8b0e-2325415dd751`.
+Захисти до і після: HOLD/DISARMED, STOP latch, inhibit YES, APPLY 999/999, TX OFF, `movement_allowed=false`.
+`PARAM_SET` не виконувався. CAN_FRAME forwarding не вмикався.
+
+### Що перевірено без запису параметрів
+
+- Наявний MAVLink потік `/dev/ttyACM0`
+- Коротке вікно `ESC_TELEMETRY` 15 s
+- Пошук файлів/скриптів на Pi: збігів `uavcan`/`dronecan`/`esc_telem`/`node_id`/`can_frame`/`vesc` = 0
+- `candump` відсутній, `slcand` відсутній, CAN на Pi відсутній
+- Повторний `PARAM_REQUEST_READ` serial/SLCAN параметрів
+- `MAV_CMD_SET_MESSAGE_INTERVAL` для `UAVCAN_NODE_STATUS` і `UAVCAN_NODE_INFO`
+
+### Результат короткого вікна
+
+Живий як і раніше лише слот 2.
+Count 42294 → 42974, пізніше 44763.
+Напруга 6493 cV = 64.93 V, RPM 0, струм 0.00 A, температура 18 degC.
+Слоти 0, 1, 3: `count=0`.
+Друга нода не з'явилась.
+`ESC_TELEMETRY_5_TO_8`, `UAVCAN_NODE_STATUS`, `UAVCAN_NODE_INFO`, `CAN_FRAME`: 0.
+
+Node ID: НЕДОСТУПНО.
+ESC index видимої телеметрії: слот 2. Це індекс MAVLink слота, не підтверджений DroneCAN node ID і не ім'я C/D.
+ESC index другої ноди: НЕДОСТУПНО.
+
+`SET_MESSAGE_INTERVAL` для msgid 310 і 311 отримав `COMMAND_ACK` result 2 = DENIED.
+Потік node status не з'явився.
+
+### Чому discovery зараз зупиняється
+
+Поточні значення:
+
+- `SERIAL0_PROTOCOL=2` MAVLink2. Це USB шлях Owner. Не змінювати.
+- `SERIAL1_PROTOCOL=2` MAVLink2
+- `SERIAL2_PROTOCOL=23` RCIN. Не змінювати.
+- `SERIAL3_PROTOCOL=5`, `SERIAL4_PROTOCOL=5`
+- `SERIAL5_PROTOCOL=-1`, `SERIAL6_PROTOCOL=-1`
+- `CAN_SLCAN_CPORT=1`
+- `CAN_SLCAN_SERNUM=-1` — SLCAN не прив'язаний до serial
+- `CAN_SLCAN_TIMOUT=2`
+- `CAN_P1_OPTIONS=0`
+- `CAN_D1_UC_OPTION=0`
+- `CAN_LOGLEVEL=0`
+- `LOG_DISARMED=0`
+
+Наявний потік уже несе ESC телеметрію одного слота і не несе node ID.
+Увімкнення SLCAN або `CAN_FRAME` forwarding потребує `PARAM_SET`.
+Тому discovery node ID через CAN_FRAME/SLCAN зараз зупинено. Параметри не змінювались.
+
+Точний текст потрібного допуску, без застосування:
+
+```
+Допуск на read-only SLCAN/CAN_FRAME discovery, boot 3a16863c-1c07-436b-8b0e-2325415dd751.
+
+Підтверджую фізично зараз:
+- колеса нерухомі
+- обидва гальма затиснуті
+- фізичний STOP досяжний
+- оператор присутній
+- SA вгору, SB вгору, SC вгору, SD вгору
+- лівий стік у нейтралі
+- правий стік у нейтралі
+- обидва VESC на CAN1
+- обидва VESC у CAN/UAVCAN
+- node ID і ESC index зараз невідомі
+
+Допускаю лише PARAM_SET для увімкнення наявного SLCAN/CAN_FRAME forwarding, щоб прочитати node ID та ESC index.
+Не допускаю зміну SERIAL0_PROTOCOL і SERIAL2_PROTOCOL.
+Не допускаю ARM, RELEASE, STOP RESET, рух, зміну параметрів VESC, safety bypass.
+
+Перед записом мають бути збережені rollback:
+SERIAL0_PROTOCOL=2
+SERIAL1_PROTOCOL=2
+SERIAL2_PROTOCOL=23
+SERIAL5_PROTOCOL=-1
+SERIAL6_PROTOCOL=-1
+CAN_SLCAN_CPORT=1
+CAN_SLCAN_SERNUM=-1
+CAN_SLCAN_TIMOUT=2
+
+Точний serial для SLCAN застосовується лише після окремого підтвердження, що цей serial вільний і не є USB Owner та не є RCIN.
+```
+
 ## Залишкові блокери
 
 - Жива ESC-телеметрія є лише для слота 2. Друга нода на CAN1 не видна.
 - C і D не ідентифіковані. Оператор зараз не може назвати тотожність.
 - Node ID: НЕДОСТУПНО.
+- ESC index другої ноди: НЕДОСТУПНО.
+- Подальший discovery node ID потребує допуску на PARAM_SET SLCAN/CAN_FRAME. Без цього допуску запис не виконується.
 - Duty VESC: НЕДОСТУПНО. `DUTY_NOT_OBSERVED`.
 - Fault codes VESC: НЕДОСТУПНО.
 - Battery current VESC: НЕДОСТУПНО.
@@ -437,11 +534,11 @@ Node ID лишаються НЕДОСТУПНО.
 
 Наступний безпечний крок без руху, без `PARAM_SET` і без нового обладнання:
 
-1. Не змінювати `CAN_P2_DRIVER`. Обидва VESC уже заявлені на CAN1.
-2. Оператор, без руху стіків, повідомляє лише вже відомі йому факти наявних VESC, якщо вони відомі без VESC Tool і без нового кабелю: чи обидва VESC стоять у CAN/UAVCAN, чи відомі їхні node ID / ESC index. Якщо невідомо — так і записати.
-3. Якщо на ровері вже є існуючий USB-кабель VESC, який можна підключити без нового обладнання, окремий допуск на read-only VESC Tool: режим CAN, node ID, ESC index, bitrate, без запису і без команд мотора.
-4. Якщо USB VESC зараз немає, наступна програмна read-only дія лишається спостереження `ESC_TELEMETRY_1_TO_4` на `/dev/ttyACM0`. Новий інвентар node ID цим шляхом зараз НЕДОСТУПНИЙ.
-5. Duty ±0.02 і ліміти VESC лишаються відкритими, доки немає наявного поля duty або read-only читання конфігурації VESC.
+1. Не змінювати `CAN_P2_DRIVER`. Обидва VESC уже заявлені на CAN1 і в CAN/UAVCAN.
+2. Node ID і ESC index наявним read-only шляхом не відкрились. Наступний discovery потребує окремого допуску на `PARAM_SET` SLCAN/CAN_FRAME. Текст допуску записаний вище. Без цього тексту параметри не писати.
+3. Не змінювати `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL`.
+4. Якщо оператор дасть допуск, спочатку підтвердити вільний serial для SLCAN, зберегти rollback, потім один короткий read-only зріз кадрів CAN. Після зрізу повернути rollback, якщо так буде в допуску.
+5. Duty ±0.02 і ліміти VESC лишаються відкритими.
 6. Motor acceptance і active traction cutoff лише після фактичного duty, видимості обох приводів і окремих допусків.
 
 Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
