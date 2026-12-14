@@ -76,9 +76,30 @@ class ServiceModeTests(unittest.TestCase):
     def test_emergency_exits_service(self):
         self.svc.enter()
         self.svc.request_motor_test("C", 5, 1)
+        self.svc.note_release("rid-1")
         self.svc.emergency_stop("GPIO_PRESSED")
         self.assertFalse(self.svc.active)
         self.assertFalse(self.svc.suppress_cutoff_tx())
+        self.assertIsNone(self.svc.release_request_id)
+
+    def test_owner_auto_keep_while_service_release(self):
+        self.svc.enter()
+        self.svc.note_release("rid-keep", actor_id=43, actor="day43-bench")
+        self.assertTrue(self.svc.status()["release_keep_active"])
+        self.prod.web_brake.return_value = {"state": "REQUESTED"}
+        r1 = self.svc.tick_release_keep()
+        self.assertTrue(r1.get("keep"))
+        self.prod.web_brake.assert_called()
+        args = self.prod.web_brake.call_args[0]
+        self.assertEqual(args[0], "BRAKE_WEB_KEEP")
+        self.assertEqual(args[3], "rid-keep")
+        # Throttled within KEEP_PERIOD_S
+        r2 = self.svc.tick_release_keep()
+        self.assertTrue(r2.get("throttled"))
+        self.svc.note_apply()
+        self.assertFalse(self.svc.status()["release_keep_active"])
+        self.svc.exit()
+        self.assertIsNone(self.svc.release_request_id)
 
     def test_duration_limit(self):
         self.svc.enter()

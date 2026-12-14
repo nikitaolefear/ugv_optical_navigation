@@ -16,6 +16,8 @@ import uuid
 MT_WIRE = b"UGVSRVMT01"
 MT_MAX_S = 5.0
 DUTY_ABORT = 0.02
+# Owner-side KEEP period must stay well under Lua permit_lease (2000 ms).
+KEEP_PERIOD_S = 0.10
 
 
 class ServiceMode:
@@ -35,6 +37,13 @@ class ServiceMode:
         self.mt_request_id = None
         self.last_stop_reason = None
         self.suppress_cutoff = False
+        # Bench RELEASE hold: Owner auto-KEEP while SERVICE MODE active.
+        self.release_request_id = None
+        self.release_actor_id = 43
+        self.release_actor = "day43-bench"
+        self.release_keep_at = None
+        self.release_keep_ok = 0
+        self.release_keep_fail = 0
 
     def status(self) -> dict:
         with self.lock:
@@ -55,6 +64,10 @@ class ServiceMode:
                 "motor_test_remaining_s": mt_remaining,
                 "suppress_cutoff_tx": self.suppress_cutoff,
                 "last_stop_reason": self.last_stop_reason,
+                "release_keep_active": bool(self.active and self.release_request_id),
+                "release_request_id": self.release_request_id,
+                "release_keep_ok": self.release_keep_ok,
+                "release_keep_fail": self.release_keep_fail,
                 "limits": {
                     "throttle_pct_max": getattr(self.bench_mt, "MAX_THROTTLE_PCT", 15.0),
                     "duration_s_max": MT_MAX_S,
@@ -76,6 +89,7 @@ class ServiceMode:
     def exit(self, *, actor_id=43, actor="day43-service", request_id=None) -> dict:
         with self.lock:
             self._clear_mt_locked("SERVICE_EXIT")
+            self._clear_release_locked()
             self.active = False
             self.entered_at = None
             self.bench_mt.enable(False)
@@ -97,9 +111,10 @@ class ServiceMode:
             return dict(ok=True, state="STOPPED", reason=reason, **self.status())
 
     def emergency_stop(self, reason="EMERGENCY_STOP") -> dict:
-        """Unconditional: clear MT, resume cutoff TX, APPLY brakes, exit service."""
+        """Unconditional: clear MT, stop RELEASE keep, APPLY brakes, exit service."""
         with self.lock:
             self._clear_mt_locked(reason)
+            self._clear_release_locked()
             self.active = False
             self.entered_at = None
             self.bench_mt.enable(False)
@@ -112,6 +127,48 @@ class ServiceMode:
                 except Exception as exc:  # noqa: BLE001
                     apply_reply = {"error": type(exc).__name__}
             return dict(ok=True, state="EMERGENCY", apply=apply_reply, **self.status())
+
+    def note_release(self, request_id, *, actor_id=43, actor="day43-bench") -> None:
+        """Arm Owner auto-KEEP after a successful BRAKE_RELEASE while in service."""
+        with self.lock:
+            if not self.active:
+                return
+            self.release_request_id = str(request_id)
+            self.release_actor_id = int(actor_id)
+            self.release_actor = str(actor)
+            self.release_keep_at = None
+            self.release_keep_ok = 0
+            self.release_keep_fail = 0
+
+    def note_apply(self) -> None:
+        with self.lock:
+            self._clear_release_locked()
+
+    def tick_release_keep(self) -> dict:
+        """Refresh WEB MANUAL KEEP lease from Owner tick (no external helper required)."""
+        with self.lock:
+            if not self.active or not self.release_request_id or self.production is None:
+                return {"keep": False}
+            now = time.time()
+            if self.release_keep_at is not None and (now - self.release_keep_at) < KEEP_PERIOD_S:
+                return {"keep": False, "throttled": True}
+            rid = self.release_request_id
+            actor_id = self.release_actor_id
+            actor = self.release_actor
+        try:
+            reply = self.production.web_brake("BRAKE_WEB_KEEP", actor_id, actor, rid)
+            with self.lock:
+                self.release_keep_at = time.time()
+                if isinstance(reply, dict) and reply.get("state") == "REQUESTED":
+                    self.release_keep_ok += 1
+                else:
+                    self.release_keep_fail += 1
+                return {"keep": True, "reply": reply}
+        except Exception as exc:  # noqa: BLE001
+            with self.lock:
+                self.release_keep_fail += 1
+                self.release_keep_at = time.time()
+            return {"keep": False, "error": type(exc).__name__}
 
     def request_motor_test(self, motor, throttle_pct=5.0, duration_s=1.0) -> dict:
         with self.lock:
@@ -181,3 +238,7 @@ class ServiceMode:
         self.mt_request_id = None
         self.suppress_cutoff = False
         self.last_stop_reason = reason
+
+    def _clear_release_locked(self) -> None:
+        self.release_request_id = None
+        self.release_keep_at = None

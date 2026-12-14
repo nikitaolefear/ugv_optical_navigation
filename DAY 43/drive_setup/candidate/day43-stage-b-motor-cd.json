@@ -1,0 +1,749 @@
+{
+  "stage": "B",
+  "motor_test_executed": true,
+  "operator_confirm": "brakes_physically_released_both",
+  "runs": [
+    {
+      "motor": "C",
+      "throttle_pct": 5.0,
+      "duration_s": 1.0,
+      "request": {
+        "mt_until": 1797266269.620535,
+        "ok": true,
+        "pending": {
+          "duration_s": 1.0,
+          "id": "ab8a6a7593b340eaaca99680b7894bb5",
+          "instance": 3,
+          "kind": "MOTOR_TEST",
+          "motor": "C",
+          "queued_at": 1797266268.6205227,
+          "throttle_pct": 5.0
+        },
+        "request_id": "ab8a6a7593b340eaaca99680b7894bb5",
+        "service_mode": true
+      },
+      "last": {
+        "duration_s": 1.0,
+        "finished_at": 1797266268.6239853,
+        "id": "ab8a6a7593b340eaaca99680b7894bb5",
+        "instance": 3,
+        "kind": "MOTOR_TEST",
+        "motor": "C",
+        "ok": true,
+        "queued_at": 1797266268.6205227,
+        "reason": null,
+        "sent_at": 1797266268.623977,
+        "throttle_pct": 5.0
+      },
+      "before": {
+        "tag": "pre_C_5pct_1s",
+        "t": 1797266268.614112,
+        "service_mode": true,
+        "motor_test_active": false,
+        "release_keep_active": null,
+        "stop_latch": true,
+        "phase": "BENCH_RELEASE",
+        "pwm": {
+          "s5": 2000,
+          "s6": 2000,
+          "cmd": "RELEASE"
+        },
+        "left": {
+          "rpm": -0.0,
+          "duty": -0.0004425048828125,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "right": {
+          "rpm": -0.0,
+          "duty": -2.6226043701171875e-05,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        }
+      },
+      "after": {
+        "tag": "post_C_5pct_1s",
+        "t": 1797266272.4880981,
+        "service_mode": true,
+        "motor_test_active": false,
+        "release_keep_active": null,
+        "stop_latch": true,
+        "phase": "BENCH_RELEASE",
+        "pwm": {
+          "s5": 2000,
+          "s6": 2000,
+          "cmd": "RELEASE"
+        },
+        "left": {
+          "rpm": -0.0,
+          "duty": -0.0005898475646972656,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "right": {
+          "rpm": -0.0,
+          "duty": 9.202957153320312e-05,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        }
+      },
+      "peak_rpm_abs": 0.0,
+      "peak_duty_abs": 0.0006666183471679688,
+      "physical_spin_observed": false,
+      "direction": null,
+      "stopped_both": true,
+      "stop_time_s": 0.22455883026123047,
+      "samples_n": 20,
+      "sample_peak": {
+        "t": 0.026520967483520508,
+        "side": {
+          "rpm": -0.0,
+          "duty": -0.0005421638488769531,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "other": {
+          "rpm": -0.0,
+          "duty": 0.0001245737075805664,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "pwm": {
+          "s5": 2000,
+          "s6": 2000
+        }
+      },
+      "stop_samples_tail": [
+        {
+          "t": 0.010032415390014648,
+          "left_rpm": -0.0,
+          "right_rpm": -0.0
+        },
+        {
+          "t": 0.22455883026123047,
+          "left_rpm": -0.0,
+          "right_rpm": -0.0
+        }
+      ]
+    },
+    {
+      "motor": "D",
+      "throttle_pct": 5.0,
+      "duration_s": 1.0,
+      "request": {
+        "mt_until": 1797266273.5247953,
+        "ok": true,
+        "pending": {
+          "duration_s": 1.0,
+          "id": "c1c8fe79c82542dfb76a3cfb52bf1286",
+          "instance": 4,
+          "kind": "MOTOR_TEST",
+          "motor": "D",
+          "queued_at": 1797266272.5247912,
+          "throttle_pct": 5.0
+        },
+        "request_id": "c1c8fe79c82542dfb76a3cfb52bf1286",
+        "service_mode": true
+      },
+      "last": {
+        "duration_s": 1.0,
+        "finished_at": 1797266272.5294316,
+        "id": "c1c8fe79c82542dfb76a3cfb52bf1286",
+        "instance": 4,
+        "kind": "MOTOR_TEST",
+        "motor": "D",
+        "ok": true,
+        "queued_at": 1797266272.5247912,
+        "reason": null,
+        "sent_at": 1797266272.5294304,
+        "throttle_pct": 5.0
+      },
+      "before": {
+        "tag": "pre_D_5pct_1s",
+        "t": 1797266272.5236676,
+        "service_mode": true,
+        "motor_test_active": false,
+        "release_keep_active": null,
+        "stop_latch": true,
+        "phase": "BENCH_RELEASE",
+        "pwm": {
+          "s5": 2000,
+          "s6": 2000,
+          "cmd": "RELEASE"
+        },
+        "left": {
+          "rpm": -0.0,
+          "duty": -0.00046253204345703125,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "right": {
+          "rpm": -0.0,
+          "duty": 0.00014603137969970703,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        }
+      },
+      "after": {
+        "tag": "post_D_5pct_1s",
+        "t": 1797266276.4595237,
+        "service_mode": true,
+        "motor_test_active": false,
+        "release_keep_active": null,
+        "stop_latch": true,
+        "phase": "BENCH_RELEASE",
+        "pwm": {
+          "s5": 2000,
+          "s6": 2000,
+          "cmd": "RELEASE"
+        },
+        "left": {
+          "rpm": -0.0,
+          "duty": -0.0003840923309326172,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "right": {
+          "rpm": -0.0,
+          "duty": 0.00013148784637451172,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        }
+      },
+      "peak_rpm_abs": 0.0,
+      "peak_duty_abs": 0.0004680156707763672,
+      "physical_spin_observed": false,
+      "direction": null,
+      "stopped_both": true,
+      "stop_time_s": 0.23981118202209473,
+      "samples_n": 20,
+      "sample_peak": {
+        "t": 0.012873172760009766,
+        "side": {
+          "rpm": -0.0,
+          "duty": 0.00024127960205078125,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "other": {
+          "rpm": -0.0,
+          "duty": -0.0004963874816894531,
+          "current_motor": null,
+          "current_in": null,
+          "v_in": null,
+          "fault": 0,
+          "raw_keys": [
+            "age_s",
+            "battery_current_a",
+            "duty",
+            "fault_code",
+            "function",
+            "motor_current_a",
+            "operator_index",
+            "pixhawk_slot",
+            "pwm_is_duty",
+            "rpm",
+            "servo",
+            "side",
+            "state",
+            "vesc_id",
+            "voltage_v"
+          ]
+        },
+        "pwm": {
+          "s5": 2000,
+          "s6": 2000
+        }
+      },
+      "stop_samples_tail": [
+        {
+          "t": 0.012090682983398438,
+          "left_rpm": -0.0,
+          "right_rpm": -0.0
+        },
+        {
+          "t": 0.23981118202209473,
+          "left_rpm": -0.0,
+          "right_rpm": -0.0
+        }
+      ]
+    }
+  ],
+  "precheck": {
+    "tag": "precheck",
+    "t": 1797266268.5703523,
+    "service_mode": true,
+    "motor_test_active": false,
+    "release_keep_active": null,
+    "stop_latch": true,
+    "phase": "BENCH_RELEASE",
+    "pwm": {
+      "s5": 2000,
+      "s6": 2000,
+      "cmd": "RELEASE"
+    },
+    "left": {
+      "rpm": -0.0,
+      "duty": -0.0004940032958984375,
+      "current_motor": null,
+      "current_in": null,
+      "v_in": null,
+      "fault": 0,
+      "raw_keys": [
+        "age_s",
+        "battery_current_a",
+        "duty",
+        "fault_code",
+        "function",
+        "motor_current_a",
+        "operator_index",
+        "pixhawk_slot",
+        "pwm_is_duty",
+        "rpm",
+        "servo",
+        "side",
+        "state",
+        "vesc_id",
+        "voltage_v"
+      ]
+    },
+    "right": {
+      "rpm": -0.0,
+      "duty": 0.0004353523254394531,
+      "current_motor": null,
+      "current_in": null,
+      "v_in": null,
+      "fault": 0,
+      "raw_keys": [
+        "age_s",
+        "battery_current_a",
+        "duty",
+        "fault_code",
+        "function",
+        "motor_current_a",
+        "operator_index",
+        "pixhawk_slot",
+        "pwm_is_duty",
+        "rpm",
+        "servo",
+        "side",
+        "state",
+        "vesc_id",
+        "voltage_v"
+      ]
+    },
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    }
+  },
+  "c_no_spin_at_5pct": true,
+  "c_note": "На 5%/1s оберт за телеметрією не зафіксовано (RPM peak <30). Не крутимо сліпо до 15%. Переходимо до D на мінімумі.",
+  "d_no_spin_at_5pct": true,
+  "before_apply": {
+    "tag": "before_apply",
+    "t": 1797266276.9789457,
+    "service_mode": true,
+    "motor_test_active": false,
+    "release_keep_active": null,
+    "stop_latch": true,
+    "phase": "BENCH_RELEASE",
+    "pwm": {
+      "s5": 2000,
+      "s6": 2000,
+      "cmd": "RELEASE"
+    },
+    "left": {
+      "rpm": -0.0,
+      "duty": -0.00032806396484375,
+      "current_motor": null,
+      "current_in": null,
+      "v_in": null,
+      "fault": 0,
+      "raw_keys": [
+        "age_s",
+        "battery_current_a",
+        "duty",
+        "fault_code",
+        "function",
+        "motor_current_a",
+        "operator_index",
+        "pixhawk_slot",
+        "pwm_is_duty",
+        "rpm",
+        "servo",
+        "side",
+        "state",
+        "vesc_id",
+        "voltage_v"
+      ]
+    },
+    "right": {
+      "rpm": -0.0,
+      "duty": 0.000423431396484375,
+      "current_motor": null,
+      "current_in": null,
+      "v_in": null,
+      "fault": 0,
+      "raw_keys": [
+        "age_s",
+        "battery_current_a",
+        "duty",
+        "fault_code",
+        "function",
+        "motor_current_a",
+        "operator_index",
+        "pixhawk_slot",
+        "pwm_is_duty",
+        "rpm",
+        "servo",
+        "side",
+        "state",
+        "vesc_id",
+        "voltage_v"
+      ]
+    },
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    }
+  },
+  "apply": {
+    "actor_id": 43,
+    "id": "6baa76fb-6ea4-4f50-a3c3-dd3471330b3b",
+    "ok": true,
+    "state": "REQUESTED"
+  },
+  "exit": {
+    "apply": {
+      "actor_id": 43,
+      "id": "bd3638e4-2157-4ba9-9e64-2d31af506a58",
+      "state": "REQUESTED"
+    },
+    "bench_enabled": false,
+    "boot_id": "3a16863c-1c07-436b-8b0e-2325415dd751",
+    "entered_at": null,
+    "last_stop_reason": "SERVICE_EXIT",
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "service_mode": false,
+    "state": "EXITED",
+    "suppress_cutoff_tx": false
+  },
+  "final": {
+    "tag": "final",
+    "t": 1797266278.043972,
+    "service_mode": false,
+    "motor_test_active": false,
+    "release_keep_active": null,
+    "stop_latch": true,
+    "phase": "BENCH_READY",
+    "pwm": {
+      "s5": 999,
+      "s6": 999,
+      "cmd": "APPLY"
+    },
+    "left": {
+      "rpm": -0.0,
+      "duty": -0.0004057884216308594,
+      "current_motor": null,
+      "current_in": null,
+      "v_in": null,
+      "fault": 0,
+      "raw_keys": [
+        "age_s",
+        "battery_current_a",
+        "duty",
+        "fault_code",
+        "function",
+        "motor_current_a",
+        "operator_index",
+        "pixhawk_slot",
+        "pwm_is_duty",
+        "rpm",
+        "servo",
+        "side",
+        "state",
+        "vesc_id",
+        "voltage_v"
+      ]
+    },
+    "right": {
+      "rpm": -0.0,
+      "duty": 0.00023818016052246094,
+      "current_motor": null,
+      "current_in": null,
+      "v_in": null,
+      "fault": 0,
+      "raw_keys": [
+        "age_s",
+        "battery_current_a",
+        "duty",
+        "fault_code",
+        "function",
+        "motor_current_a",
+        "operator_index",
+        "pixhawk_slot",
+        "pwm_is_duty",
+        "rpm",
+        "servo",
+        "side",
+        "state",
+        "vesc_id",
+        "voltage_v"
+      ]
+    },
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    }
+  },
+  "ok": true,
+  "summary": {
+    "C_spin": false,
+    "D_spin": false,
+    "C_peak_rpm": 0,
+    "D_peak_rpm": 0,
+    "C_peak_duty": 0.0006666183471679688,
+    "D_peak_duty": 0.0004680156707763672,
+    "final_pwm": {
+      "s5": 999,
+      "s6": 999,
+      "cmd": "APPLY"
+    },
+    "service_mode": false
+  }
+}

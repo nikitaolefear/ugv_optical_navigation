@@ -88,14 +88,16 @@ SERVICE MODE **не** є постійним дозволом ненавмисн�
 | Enter SERVICE MODE | OK |
 | Motor Test | **НЕ виконувався** |
 | Телеметрійний RELEASE | **OK** — PWM L/R **2000/2000**, `brake_command=RELEASE`, `UGVB_REL_RX WEB_MANUAL` |
-| KEEP lease | активний (чекає підтвердження оператора) |
-| Фізичне підтвердження L/R | **очікується від оператора** |
+| KEEP lease | **Owner auto-KEEP** (і helper) тримає RELEASE поки SERVICE MODE активний |
+| Фізичне підтвердження L/R | **підтверджено оператором** (відпущені і залишаються) |
+| ЕТАП B Motor Test C/D | виконано на 5%/1s; **фізичного оберту не зафіксовано**; APPLY+exit → захищений стан (див. `SERVICE-MODE-STAGE-B.md`) |
 
 ### Чому гальма були фізично затиснуті (PWM 999)
 
-1. **Корінь:** incomplete MAVFTP `cmd_put` без `process_ftp_reply("CreateFile")` під час SERVICE MODE install — файл `/APM/scripts/ugv_brake.lua` на FC **зник** (rename-away без завершеного put). Lua не працювала → PWM лишався APPLY 999/999.
-2. **Додатково виправлено в Lua:** `UGVSTOPC1` (штатний cutoff heartbeat) більше **не** форсує механічний brake APPLY; лише знімає MT permit + hold_throttle (як до SERVICE MODE).
-3. Відновлення: повний MAVFTP put+readback verify фіксованого `ugv_brake_service3.lua`, enter, RELEASE+KEEP → PWM 2000/2000.
+1. **Корінь (раніше):** incomplete MAVFTP `cmd_put` без `process_ftp_reply("CreateFile")` — `/APM/scripts/ugv_brake.lua` на FC зник.
+2. **Повторний затиск після короткого RELEASE:** зовнішній KEEP process помер (`KEEP_PROCESS_DEAD`) → Lua `permit_lease` (~2 s) протух → APPLY. Не cutoff «форсує APPLY», а відсутність KEEP.
+3. **Стабілізація:** Owner `ServiceMode.tick_release_keep()` шле `BRAKE_WEB_KEEP` кожні ~100 ms після `RELEASE`, поки SERVICE MODE активний; `APPLY` / `exit` / GPIO emergency знімають keep і роблять APPLY. Аварійний STOP не відключений.
+4. Lua: `UGVSTOPC1` не форсує механічний APPLY (лише MT revoke + hold_throttle).
 
 ## Заборони (дотримано)
 

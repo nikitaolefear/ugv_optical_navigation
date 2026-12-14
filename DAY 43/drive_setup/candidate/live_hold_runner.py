@@ -930,6 +930,8 @@ def main(*, interlock_io=None, native_interlock=None):
         def service_bench_tick(fd, _prev=_bench_prev_tick, _mt=bench_mt, _svc=service_mode):
             # Emit timed UGVSRVMT01 before the main tick (which may skip UGVSTOPC1).
             _svc.tick(fd, encoder)
+            # Owner auto-KEEP while SERVICE MODE holds a RELEASE lease (survives helper death).
+            _svc.tick_release_keep()
             if _prev is not None:
                 _prev(fd)
             guards = dict(
@@ -1149,7 +1151,12 @@ def main(*, interlock_io=None, native_interlock=None):
         actor_id = int(body.get('actor_id') or 43)
         actor = str(body.get('actor') or 'day43-bench')
         reply = production.web_brake(op, actor_id, actor, request_id)
-        return jsonify(dict(reply, ok=reply.get('state') == 'REQUESTED'))
+        if action == 'release' and reply.get('state') == 'REQUESTED':
+            service_mode.note_release(request_id, actor_id=actor_id, actor=actor)
+        elif action == 'apply':
+            service_mode.note_apply()
+        return jsonify(dict(reply, ok=reply.get('state') == 'REQUESTED',
+                            service=service_mode.status()))
     page = make_server('127.0.0.1', 8084, page_app, threaded=True)
     threading.Thread(target=page.serve_forever, daemon=True).start()
     gpio.start()
