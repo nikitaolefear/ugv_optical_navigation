@@ -72,6 +72,14 @@ SHA256 `1e2ab66728bbd24b6d819338fe33b8bed6021ccef9d7b79e42bcabdc355ecd79`.
 SHA256 `268ca722f4a8e38186bdec656de79fb4608f7d03c97525488a0a2566bef8228f`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\can-config-possibility.txt`
 SHA256 `89a75cad341c6e75ba695d5fab603b855646630c13151fba2f152238d730fb5c`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\protect-now-conf-read.txt`
+SHA256 `4483598bad713d9928ab6ee6ea596a4e04fc0b1869725f59465f6367e8f99f7d`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\vesc-conf-read-exec.txt`
+SHA256 `de63b48bc52e22b4debf4f762c6a1564a31c8848379c6ae1fb64b0cbc6080731`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\vesc-conf-read-retry.txt`
+SHA256 `2f1e43d3ac71988a913b71f6573b3f381a356777aa9066b3d0700e82605f67d3`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\protect-after-conf-read.txt`
+SHA256 `a974b2ff39484595e645db859f2bd5ee63c18a3c3dfd0b8fb99a46179aa71def`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -1720,13 +1728,160 @@ ARM, RELEASE, STOP RESET, рух не допускаю.
 
 Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
 
+## Read-only читання конфігурації обох VESC через Owner FD
+
+Оператор допустив read-only читання повної конфігурації обох VESC через
+Pi → MAVLink Owner FD `/dev/ttyACM1` → Pixhawk → CAN1 → VESC.
+
+Фізичне підтвердження:
+платформа закріплена, гальма затиснуті, фізичний STOP досяжний, оператор присутній,
+SA вгору, SB вгору, SC вгору, SD вгору, лівий стік у нейтралі, правий стік у нейтралі.
+
+Свіжий зріз перед читанням: UTC 2026-12-14T13:12:01Z.
+Boot: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = PASS.
+
+Захисти перед читанням:
+HOLD / DISARMED, STOP latch, inhibit, APPLY 999/999, TX OFF, `movement_allowed=false`.
+Owner PID 126705 єдиний власник `/dev/ttyACM1`. `/dev/ttyACM0` вільний і не відкривався.
+USB VESC не підключений.
+
+Читання виконано лише командами `COMM_GET_MCCONF` і `COMM_GET_APPCONF`.
+Owner лишався єдиним serial owner і сам надсилав `CAN_FRAME` зі свого FD.
+`CAN_FORWARD` bus 1 лишався на Owner FD.
+`CAN_FRAME.bus=0` = HAL CAN1.
+Відповіді зібрані з long buffer і перевірені CRC16.
+
+Перша спроба дала appconf OK і mcconf `LENGTH_MISMATCH`.
+Причина: walker пропустив поле `m_fault_stop_time_ms` типу int32.
+Значення mcconf з тієї спроби не використовувались.
+Після виправлення walker повторне read-only читання дало `status=OK` для обох VESC.
+
+Надіслані COMM id: лише 14 і 17.
+`motor_commands_sent=0`.
+`write_commands_sent=0`.
+
+### Лівий VESC ID=2
+
+| Параметр | Значення |
+| --- | --- |
+| Maximum Duty Cycle | 0.95 |
+| Minimum Duty Cycle | 0.005 |
+| Motor Current Max | 200.0 A |
+| Motor Current Max Brake | -50.0 A |
+| Battery Current Max | 55.0 A |
+| Battery Regen Current | -5.0 A |
+| Absolute Maximum Current | 270.0 A |
+| Timeout | 1000 ms |
+| Timeout Brake Current | 0.0 A |
+| VESC ID | 2 |
+| CAN Mode | 4 = `CAN_MODE_VESC_UAVCAN` |
+| ESC Index | 1 |
+
+### Правий VESC ID=1
+
+| Параметр | Значення |
+| --- | --- |
+| Maximum Duty Cycle | 0.95 |
+| Minimum Duty Cycle | 0.005 |
+| Motor Current Max | 200.0 A |
+| Motor Current Max Brake | -50.0 A |
+| Battery Current Max | 55.0 A |
+| Battery Regen Current | -5.0 A |
+| Absolute Maximum Current | 270.0 A |
+| Timeout | 1000 ms |
+| Timeout Brake Current | 0.0 A |
+| VESC ID | 1 |
+| CAN Mode | 4 = `CAN_MODE_VESC_UAVCAN` |
+| ESC Index | 2 |
+
+Жодне поле з цього списку не було НЕДОСТУПНО після успішного читання.
+Налаштування не записувались.
+
+### Звірка лімітів
+
+Проєктний ліміт команди лишається duty ±0.02.
+Програмний `DUTY_LIMIT=0.02` не є лімітом конфігурації VESC.
+PWM не є duty VESC.
+
+Фактичні VESC duty limits:
+- Maximum Duty Cycle = 0.95 на обох контролерах
+- Minimum Duty Cycle = 0.005 на обох контролерах
+
+Конфігурація VESC не обмежує duty до ±0.02.
+Maximum Duty Cycle 0.95 ширший за проєктний ±0.02.
+Minimum Duty Cycle 0.005 є порогом VESC, не проєктним clamp ±0.02.
+Перший пуск, якщо колись буде окремо допущений, має лишатись у програмному ±0.02.
+VESC max duty 0.95 не дозволяє збільшувати команду.
+
+Живий RTData після успішного читання, UTC 2026-12-14T13:15:27Z:
+- лівий ID=2: duty 0.0004916191101074219, 64.25 V, RPM 0.0, FRESH
+- правий ID=1: duty -0.0002224445343017578, 64.5 V, RPM -0.0, FRESH
+Ці duty спокою входять у ±0.02. Це спостереження нейтралі без команди руху.
+Командний duty під час пуску лишається невиміряним, бо перший пуск NOT RUN.
+Fault RTData у цьому зрізі = None, тому fault після читання = НЕДОСТУПНО.
+
+Проєктні документи DAY42/DAY43 вимагають читати timeout VESC і не задають окреме числове значення timeout.
+Фактичний Timeout = 1000 ms на обох VESC.
+Це збігається з попередньою заявою оператора USB/VESC Tool.
+Timeout Brake Current = 0.0 A на обох VESC.
+CAN Mode 4 підтверджує UAVCAN and VESC.
+ID і ESC Index збігаються з картою: лівий 2 / Index 1, правий 1 / Index 2.
+
+Запис лімітів не виконувався.
+
+### Захисти після читання
+
+Одразу після успішного читання Owner PID 130926, HOLD/DISARMED, STOP, inhibit, APPLY 999/999, TX OFF, `movement_allowed=false`, `/dev/ttyACM0` вільний, `/dev/ttyACM1` лише Owner.
+
+Свіжий повторний зріз UTC 2026-12-14T13:15:27Z:
+- той самий boot `3a16863c-1c07-436b-8b0e-2325415dd751`
+- `sudo -n true` = PASS
+- HOLD / DISARMED
+- STOP latch, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`
+- `drive_control_activated=false`
+- Owner PID 130926 єдиний власник `/dev/ttyACM1`
+- `/dev/ttyACM0` вільний і не відкривався
+- CAN_FORWARD marker і conf-read marker присутні
+- RTData обох VESC FRESH
+- USB: hub, MyMedia, Pixhawk6C. VESC USB немає
+- результат читання лишається `OK`
+- `motor_commands_sent=0`
+- `write_commands_sent=0`
+- надіслані COMM лише `(2,14)`, `(2,17)`, `(1,14)`, `(1,17)`
+
+Перший пуск моторів не виконувався.
+ARM, RELEASE, STOP RESET, рух не виконувались.
+CAN Mode не змінювався і не повертався.
+Pixhawk `PARAM_SET` не виконувався.
+USB VESC не підключався.
+CAN discovery не повторювалось.
+
+## Залишкові блокери після читання конфігурації
+
+- Перший пуск моторів не допущений і не запускався.
+- VESC Maximum Duty Cycle 0.95 не є проєктним лімітом ±0.02.
+- Командний duty під час пуску ще не виміряний, бо пуск NOT RUN.
+- Рух і ARM лишаються заборонені.
+
+## Наступна конкретна практична дія
+
+1. Не запускати мотори.
+2. Не змінювати VESC і Pixhawk параметри.
+3. Перший пуск лише після окремого допуску ARM і окремого допуску руху.
+4. Навіть тоді команда має лишатись у межах програмного duty ±0.02.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
+
 ## GitHub SHA
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
 LIVE MOTION: BLOCKED.
-CAN config read: технічно можливий, live NOT RUN.
+CAN config read: OK, обидва VESC.
 USB_NOT_CONNECTED.
-USB для CAN config path не обов'язковий.
-Live Owner RTData: встановлений.
 Перший пуск: NOT RUN.
