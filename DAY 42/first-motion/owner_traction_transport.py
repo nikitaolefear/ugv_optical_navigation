@@ -15,6 +15,7 @@ import math
 import os
 import struct
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -228,6 +229,34 @@ def motion_brake_ok(ctx: dict | None) -> bool:
     return ctx.get('brake_physical') in ('RELEASED', 'READY')
 
 
+def drive_feedback(snapshot, stopped_after=None):
+    if not isinstance(snapshot, dict) or snapshot.get('source') != 'vesc.RTData':
+        return 'VESC_RTDATA_UNAVAILABLE', False
+    stopped = True
+    for side, identity in (('left', 2), ('right', 1)):
+        drive = snapshot.get(side)
+        if (not isinstance(drive, dict) or drive.get('state') != 'FRESH'
+                or drive.get('vesc_id') != identity or drive.get('pwm_is_duty') is not False):
+            return 'VESC_RTDATA_UNAVAILABLE', False
+        for field in ('age_s', 'duty', 'rpm', 'motor_current_a', 'battery_current_a', 'fault_code'):
+            value = drive.get(field)
+            if type(value) not in (int, float) or not math.isfinite(value):
+                return 'VESC_RTDATA_INCOMPLETE', False
+        if not 0 <= drive['age_s'] <= 0.5:
+            return 'VESC_RTDATA_STALE', False
+        if drive['fault_code'] != 0:
+            return 'VESC_FAULT', False
+        if abs(drive['duty']) > VESC_DUTY_LIMIT:
+            return 'VESC_ACTUAL_DUTY_LIMIT', False
+        received = drive.get('received_monotonic_s')
+        after_zero = stopped_after is None or (
+            type(received) in (int, float) and math.isfinite(received)
+            and received > stopped_after
+        )
+        stopped = stopped and after_zero and drive['rpm'] == 0 and drive['duty'] == 0
+    return None, stopped
+
+
 class OwnerTractionTransport:
     """Writes milliduty NAMED_VALUE_INT frames onto a caller-supplied Owner fd."""
 
@@ -238,6 +267,8 @@ class OwnerTractionTransport:
         self.write = write
         self.published_bytes = 0
         self.last_milli = 0
+        self.last_nonzero_milli = 0
+        self.zero_since = None
         self.last_reason = ''
         self.stop_latched = False
         self.real_output_enabled = True
@@ -274,7 +305,16 @@ class OwnerTractionTransport:
                 blocks = evaluate_gates(ctx)
                 if abs(float(duty)) > 1e-12 and not motion_brake_ok(ctx):
                     blocks.append('BRAKE_UNCONFIRMED')
-                if ctx.get('direction') == 'REVERSE' and ctx.get('stop_confirmed') is not True:
+                feedback_error, drives_stopped = drive_feedback(
+                    ctx.get('vesc_rtdata'), self.zero_since,
+                )
+                if feedback_error and (self.last_milli != 0 or float(duty) != 0):
+                    self.latch_stop()
+                    blocks.append(feedback_error)
+                reversing = (self.last_nonzero_milli * float(duty) < 0
+                             or (not self.last_nonzero_milli and float(duty) < 0))
+                if reversing and (ctx.get('stop_confirmed') is not True or not drives_stopped
+                                  or (self.last_nonzero_milli and self.zero_since is None)):
                     blocks.append('WAIT_STOP_BEFORE_REVERSAL')
                     duty = 0.0
                 if ctx.get('direction') not in (None, 'HOLD', 'FORWARD', 'REVERSE'):
@@ -310,6 +350,11 @@ class OwnerTractionTransport:
             self.last_reason = 'PARTIAL_WRITE'
             return self._result(False, 0, ['PARTIAL_WRITE'], 0.0)
         self.published_bytes = len(packet)
+        if milli:
+            self.last_nonzero_milli = milli
+            self.zero_since = None
+        elif self.zero_since is None:
+            self.zero_since = time.monotonic()
         self.last_milli = milli
         self.last_reason = blocks[0] if blocks else ''
         return self._result(True, len(packet), blocks, duty_from_milli(milli), packet=packet)

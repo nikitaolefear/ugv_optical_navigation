@@ -141,10 +141,14 @@ def attach_owner_traction(owner_tick, *, owner, reader, encoder, brake=None, nav
         snap_admissions = dict(admissions)
         snap_admissions['cutoff_active'] = cutoff_active
         snap_admissions.setdefault('owner_fresh', True)
-        return build_traction_snapshot(
+        rtdata = getattr(reader, 'vesc_rtdata', None)
+        snapshot = build_traction_snapshot(
             production=production, brake=brake, nav=nav, diagnostics=diagnostics,
             inhibit_file=inhibit_file, hold_only=hold_only, admissions=snap_admissions,
         )
+
+        snapshot['vesc_rtdata'] = rtdata.snapshot() if rtdata is not None else None
+        return snapshot
 
     owner.traction_snapshot = traction_snapshot
     owner.traction_loop = loop

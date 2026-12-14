@@ -213,8 +213,8 @@ class RtDataStore:
             if decoded is None:
                 return
             vesc_id = decoded.get("vesc_id")
-            if vesc_id not in DRIVE_MAP:
-                vesc_id = rec["src"] if rec["src"] in DRIVE_MAP else vesc_id
+            if vesc_id not in DRIVE_MAP or rec["src"] != vesc_id:
+                return
             decoded["src"] = rec["src"]
             self.samples[vesc_id] = (now, decoded)
             self.rtdata_count += 1
@@ -242,6 +242,7 @@ class RtDataStore:
             stamp, sample = item
             age = max(0.0, now - stamp)
             drives[mapping["side"]] = drive_record(vesc_id, sample, round(age, 3), active and age <= self.timeout_s)
+            drives[mapping["side"]]["received_monotonic_s"] = stamp
         return dict(
             source="vesc.RTData",
             dtype=DT_RTDATA,
