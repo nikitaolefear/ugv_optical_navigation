@@ -36,6 +36,10 @@ SHA256 `11e3e6200cc01a18bab10bc6d8d7e056356bcbbb07199bc8f2335bb9bcfdcc72`.
 SHA256 `421e21c8a2e4e90a6d58c57147409f6cf0917a739b2302d06050a0e84b50a492`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\can\request-uavcan-node-stream.txt`
 SHA256 `7d583157e7ff3e3346ceb7338c18686768a68c4a9cb4101a5f29ffee57fc8a37`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\decode-can-frames.txt`
+SHA256 `0787fa568208a29af5fdd4f7d33a0af8166397d25e91a17957bdb65bcff63cb8`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\can\confirm-serial-decode-can.txt`
+SHA256 `9b3a1377e8b71ed26139e5a93691f48be0f9fa46f4dbecb7bebf761d42b81fbc`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -537,24 +541,173 @@ Node ID: НЕДОСТУПНО.
 ESC index другої ноди: НЕДОСТУПНО.
 Друга нода як і раніше не підтверджена цим кроком.
 
+## SLCAN/CAN_FRAME discovery після `sudo -n` PASS
+
+UTC 2026-12-14T11:21:28Z–11:23:12Z.
+Оператор підтвердив, що `sudo -v` виконано. Повторний `sudo -n true` = PASS.
+Boot лишився `3a16863c-1c07-436b-8b0e-2325415dd751`.
+ARM, RELEASE, STOP RESET, рух, зміна параметрів VESC і safety bypass не виконувались.
+`SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL` не змінювались.
+
+### Вільний serial
+
+Live перевірка перед вікном кадрів:
+
+- `/dev/ttyACM0` існує, USB interface `00`, власника немає
+- `/dev/ttyACM1` існує, USB interface `02`, тримає Owner PID 962
+- `SERIAL2_PROTOCOL=23` = RCIN. Це не USB serial і не `/dev/ttyACM0`
+- `SERIAL0_PROTOCOL=2` лишається MAVLink2
+
+Вільний serial для цього кроку: `/dev/ttyACM0`.
+Він не є USB Owner і не є RCIN.
+`/dev/ttyACM1` не відкривався.
+
+### Rollback і PARAM_SET
+
+Перед вікном збережено rollback:
+
+- `SERIAL0_PROTOCOL=2`
+- `SERIAL1_PROTOCOL=2`
+- `SERIAL2_PROTOCOL=23`
+- `SERIAL3_PROTOCOL=5`
+- `SERIAL4_PROTOCOL=5`
+- `SERIAL5_PROTOCOL=-1`
+- `SERIAL6_PROTOCOL=-1`
+- `SERIAL7_PROTOCOL=2`
+- `CAN_SLCAN_CPORT=1`
+- `CAN_SLCAN_SERNUM=-1`
+- `CAN_SLCAN_TIMOUT=2`
+- `CAN_P1_DRIVER=1`
+- `CAN_P2_DRIVER=0`
+- `CAN_D1_PROTOCOL=1`
+- `CAN_D1_UC_NODE=10`
+- `CAN_D1_UC_ESC_BM=15`
+- `CAN_D1_UC_ESC_OF=0`
+- `CAN_D1_UC_ESC_RV=15`
+
+Мінімальний `PARAM_SET` = жоден запис.
+Причина: на вільному `/dev/ttyACM0` уже працює MAVLink `MAV_CMD_CAN_FORWARD`.
+SLCAN на serial не вмикався. `CAN_SLCAN_SERNUM` лишився `-1`.
+Після вікна всі rollback-значення збіглися. Розбіжностей немає.
+Відновлювати записані параметри не було чого: запису не було.
+
+### Вікно CAN_FRAME
+
+`MAV_CMD_CAN_FORWARD` bus 1: `COMMAND_ACK` result 0.
+Коротке вікно 8 s на `/dev/ttyACM0`.
+Після вікна forwarding вимкнено: `COMMAND_ACK` result 0, залишкових `CAN_FRAME` = 0.
+
+Перше вікно 11:21:28Z дало 3689 кадрів і ті самі source node 1 та 10.
+Поля `esc.Status` з того вікна не використані: багатокадровий CRC тоді не знімався.
+
+Підтверджене вікно 11:22:59Z–11:23:12Z:
+
+- кадрів: 3689
+- зібраних UAVCAN transfer: 882
+- toggle fail: 0
+- CRC missing: 0
+- source ID: лише `1` і `10`
+- node `10` = `CAN_D1_UC_NODE`, це Pixhawk
+- node `1` = єдина інша видима нода
+
+### Node ID
+
+| Node ID | Хто | Доказ |
+| --- | --- | --- |
+| 10 | Pixhawk / ArduPilot | `CAN_D1_UC_NODE=10`, NodeStatus uptime 5323 s, health 0, mode 0 |
+| 1 | VESC | NodeStatus uptime 5337 s, health 0, mode 0; GetNodeInfo name `org.vesc.FSESC_75_200_ALU` |
+
+GetNodeInfo node 1, відповідь на CAN між node 10 і node 1:
+
+- software_version 7.1
+- optional_field_flags 3
+- vcs_commit 1
+- image_crc 0
+- hardware_version 0.0
+- unique_id `28005600075045335632332000000000`
+- certificate length 0
+- name `org.vesc.FSESC_75_200_ALU`
+
+MAVLink `MAV_CMD_UAVCAN_GET_NODE_INFO` раніше був UNSUPPORTED. Ім'я взяте з CAN GetNodeInfo, не з MAVLink node info.
+Другого VESC node ID у вікні немає.
+Тотожність C/D не встановлена. Node 1 не названий C і не названий D.
+
+### ESC index
+
+Єдиний `uavcan.equipment.esc.Status` dtype 1034:
+
+- source node 1
+- 246 зібраних transfer
+- `esc_index=4`
+- інших `esc_index` немає
+
+`CAN_D1_UC_ESC_BM=15` покриває індекси 0..3. Індекс 4 у цю маску не входить.
+MAVLink у тому самому вікні як і раніше показує живий слот 2 `ESC_TELEMETRY_1_TO_4`, count 62020.
+Слоти 0, 1 і 3 мають count 0.
+Відповідність DroneCAN `esc_index=4` і MAVLink слота 2 не встановлена. Обидва числа записані як спостережені факти.
+ESC index другої ноди: НЕДОСТУПНО.
+
+### Телеметрія з CAN і MAVLink
+
+Останній зібраний `esc.Status` node 1 / `esc_index=4`:
+
+| Поле | Значення |
+| --- | --- |
+| voltage | 64.875 V |
+| current | 0.0 A |
+| temperature | 292.25 K = 19.10 degC. Це поле ESC temperature, не окремий MOSFET |
+| rpm | 0 |
+| power_rating_pct | 0. Це не duty |
+| error_count | 0 |
+| duty | НЕДОСТУПНО. У `esc.Status` немає duty |
+| battery current | НЕДОСТУПНО |
+| MOSFET окремо | НЕДОСТУПНО |
+| VESC fault code name | НЕДОСТУПНО |
+
+Останній MAVLink слот 2 у тому самому вікні:
+
+- voltage 6493 cV = 64.93 V
+- rpm 0
+- current 0 cA = 0.00 A
+- temperature 19 degC
+- totalcurrent 0 mAh. Це не battery current VESC
+
+Значення CAN і MAVLink не усереднювались.
+`esc.Status` current 0.0 A збігається з нульовим струмом слота 2. Battery current цим полем не названий.
+
+Node 1 також шле dtype 20601, 68 байт, 245 transfer. Перші два байти мають те саме float16 кодування напруги 64.875 V. DSDL цього dtype не ідентифікований. Поля duty/fault/MOSFET з dtype 20601 не читались і не вигадувались.
+
+Node 10 шле `esc.RawCommand` dtype 1030 з нульовим payload. Це командний кадр автопілота, не duty VESC.
+
+### Захисти після вікна
+
+- HOLD mode 4 / DISARMED
+- STOP latch true, `reset_available=false`
+- inhibit YES
+- APPLY 999/999 FRESH, `brake_release=HOLD`
+- ExternalNav TX OFF, sent 0
+- `movement_allowed=false`, `drive_control_activated=false`
+- Owner PID 962, `/dev/ttyACM1`, NRestarts 0
+- `PARAM_SET` не виконувався
+- CAN forwarding вимкнений
+
 ## Залишкові блокери
 
-- Жива ESC-телеметрія є лише для слота 2. Друга нода на CAN1 не видна.
-- C і D не ідентифіковані. Оператор зараз не може назвати тотожність.
-- Node ID: НЕДОСТУПНО.
+- На CAN видно лише VESC node 1. Другий VESC node ID не з'явився.
+- C і D не ідентифіковані. Node 1 не названий C і не названий D.
+- DroneCAN `esc_index=4`. MAVLink живий слот 2. Відповідність цих номерів не встановлена.
 - ESC index другої ноди: НЕДОСТУПНО.
-- Подальший discovery node ID потребує допуску на PARAM_SET SLCAN/CAN_FRAME. Допуск отримано.
-- `sudo -n` FAIL. Без `sudo -v` запис SLCAN не починається.
 - Duty VESC: НЕДОСТУПНО. `DUTY_NOT_OBSERVED`.
-- Fault codes VESC: НЕДОСТУПНО.
+- VESC fault code name: НЕДОСТУПНО. Є лише `esc.Status error_count=0`.
 - Battery current VESC: НЕДОСТУПНО.
-- MOSFET temperature як окреме поле: НЕДОСТУПНО. Є лише ESC temperature 18 degC слота 2.
+- MOSFET temperature як окреме поле: НЕДОСТУПНО. Є ESC temperature 19.10 degC у `esc.Status` і 19 degC у MAVLink слоті 2.
 - Фактичні ліміти VESC не прочитані.
 - Фактичний duty ±0.02 не підтверджений.
 - HTTP Owner не публікує ESC телеметрію.
-- GetNodeInfo на цьому MAVLink шляху UNSUPPORTED.
+- MAVLink GetNodeInfo лишається UNSUPPORTED. Ім'я node 1 взяте з CAN GetNodeInfo.
+- dtype 20601 не розібраний: DSDL не ідентифікований.
 - VESC Tool без USB/COM як і раніше не використовується.
-- `sudo -n` на цьому boot вимагає пароль. Exclusive `/dev/ttyACM1` не відкривався.
+- Exclusive `/dev/ttyACM1` не відкривався.
 - Production traction не є live motion path.
 - Drive acceptance і перший рух не відкривались.
 - `native_elrs_interlock=UNVERIFIED`.
@@ -563,14 +716,15 @@ ESC index другої ноди: НЕДОСТУПНО.
 
 ## Наступна конкретна практична дія
 
-Наступний безпечний крок без руху, без `PARAM_SET` і без нового обладнання:
+Наступний безпечний крок без руху, без нового `PARAM_SET` і без нового обладнання:
 
-1. Не змінювати `CAN_P2_DRIVER`. Обидва VESC уже заявлені на CAN1 і в CAN/UAVCAN.
-2. Допуск на SLCAN/CAN_FRAME discovery отримано. Запис зупинено, бо `sudo -n` FAIL.
-3. Оператор виконує `sudo -v` у своєму SSH. Після `sudo -n` PASS можна підтвердити вільний serial, зберегти rollback і виконати мінімальний `PARAM_SET`.
-4. Не змінювати `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL`. Не займати USB Owner і RCIN.
-5. Duty ±0.02 і ліміти VESC лишаються відкритими.
-6. Motor acceptance і active traction cutoff лише після фактичного duty, видимості обох приводів і окремих допусків.
+1. Не змінювати `CAN_P2_DRIVER`. Обидва VESC заявлені на CAN1.
+2. Не змінювати `SERIAL0_PROTOCOL` і `SERIAL2_PROTOCOL`. Не займати USB Owner `/dev/ttyACM1` і RCIN.
+3. SLCAN зараз не потрібен: CAN_FRAME уже дав node ID 1 і 10 без запису параметрів.
+4. З'ясувати, чому другий VESC не шле свій node ID/`esc.Status` на CAN1. Це окремий допуск, якщо знову знадобиться запис.
+5. Не називати node 1 як C або D, доки оператор або окремий доказ не дасть тотожність.
+6. Duty ±0.02 і ліміти VESC лишаються відкритими. PWM як і раніше не є duty.
+7. Motor acceptance і active traction cutoff лише після фактичного duty, видимості обох приводів і окремих допусків.
 
 Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і `--first-motion-traction`.
 
