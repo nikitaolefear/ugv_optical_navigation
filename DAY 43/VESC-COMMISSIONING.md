@@ -94,6 +94,10 @@ SHA256 `2e6ab643cf54a2e70c533bef8b3399b8fe03bf16be1b99871773c526276315ba`.
 SHA256 `f01a33e5d583edb040ee5ebebe74b04b6c30aa30e9813777da75869f3e2f8b32`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\verify-first-motion-attach.txt`
 SHA256 `3b90c4d7ff3721799b1afabd2a8a38556841e842db4220b1431e5b70b196456e`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\pre-lua-consumer-install.txt`
+SHA256 `1c699d2af059299f1f838a22854b2e08bee14613dc2d612f6d5faf4b3ba6f5a9`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\post-lua-consumer-block.txt`
+SHA256 `83d8383949bd103bb2bd9b918f11e2ce9cedf4682e41a7ad63498be2f74c14df`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -2384,8 +2388,111 @@ ARM цим кроком не запитувався і не виконувавс
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
+## Pixhawk consumer Lua: зупинка через другий autoload
+
+База цього кроку: `bd5e481e157a00d889ad2006b34d1e0c1076a1df`.
+Оператор допустив live install Pixhawk consumer `ugv_auto_traction.lua`.
+Цей допуск не є ARM, RELEASE, STOP RESET або рухом.
+ARM не виконувався. RELEASE не виконувався. Моторні команди не надсилались.
+Pixhawk `PARAM_SET` не виконувався. CAN Mode не змінювався.
+Maximum Duty Cycle = 0.95 не змінювався.
+Другий serial owner не створювався. `/dev/ttyACM0` не відкривався.
+Owner не зупинявся. Exclusive serial для Lua install не відкривався.
+
+Фізичне підтвердження:
+платформа закріплена, гальма затиснуті, фізичний STOP досяжний, оператор присутній,
+SA вгору, SB вгору, SC вгору, SD вгору, лівий стік у нейтралі, правий стік у нейтралі.
+
+### Свіжий зріз
+
+UTC 2026-12-14T13:27:34Z.
+Boot: `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = PASS.
+HOLD / DISARMED, STOP latch, inhibit, APPLY 999/999 FRESH, TX OFF.
+`movement_allowed=false`, `drive_control_activated=false`.
+`traction_readiness.ready=false`, `BRAKE_HOLD_ONLY`.
+Owner PID 137684 єдиний власник `/dev/ttyACM1`.
+Cmdline містить `--first-motion-traction` і `--brake-hold-only`.
+`--web-arm-boot-id` відсутній.
+RTData FRESH: лівий duty 0.0004105567932128906, RPM 0.0, струми 0.0 A, fault 0, 64.25 V.
+RTData FRESH: правий duty -0.00024139881134033203, RPM -0.0, струми 0.0 A, fault 0, 64.5 V.
+`/var/lib/ugv-day42-first-motion/ugv_auto_traction.lua` на Pi присутній.
+
+### Чому install зупинено
+
+Наявна first-motion Lua install procedure окремо не існує.
+Наявний Pixhawk Lua install path: `DAY 30/web-direct-lua-install.py`.
+Він пише лише `/APM/scripts/ugv_brake.lua`.
+DAY42 вимагає в `/APM/scripts` рівно один autoload `.lua`: `ugv_brake.lua`.
+Зайвий autoload `.lua` = FAIL.
+Rover 4.7.2 autoload завантажує кожен `*.lua` у `/APM/scripts`.
+
+Запис `/APM/scripts/ugv_auto_traction.lua` створив би другий autoload.
+Наявна процедура не вимагає злиття consumer у `ugv_brake.lua`.
+Тому злиття не виконувалось.
+Другий autoload не створювався.
+`ugv_brake.lua` не замінювався.
+Pixhawk файли цим кроком не змінювались.
+
+Статус: BLOCKED.
+Причина: install `ugv_auto_traction.lua` як окремого `/APM/scripts/*.lua` порушує правило одного autoload.
+Consumer на Pixhawk не встановлений.
+
+`ugv_brake.lua` лишається єдиним autoload за наявною процедурою.
+Новий live Lua inventory цього кроку не знімався, бо exclusive serial не відкривався.
+Встановленого live readback consumer на Pixhawk немає без exclusive serial.
+Consumer на FC цим кроком не підтверджений як присутній.
+
+### Зріз після зупинки
+
+UTC 2026-12-14T13:28:06Z.
+Той самий boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = PASS.
+Owner PID 137684, active/running, NRestarts 0.
+Єдиний власник `/dev/ttyACM1`. `/dev/ttyACM0` вільний.
+HOLD mode 4 / DISARMED, STOP latch, inhibit, APPLY 999/999 FRESH, TX OFF.
+`movement_allowed=false`, `drive_control_activated=false`.
+`traction_readiness.ready=false`, `BRAKE_HOLD_ONLY`.
+Cmdline містить `--first-motion-traction` і `--brake-hold-only`.
+`--web-arm-boot-id` відсутній.
+RTData FRESH: лівий duty 0.0004456043243408203, RPM 0.0, струми 0.0 A, fault 0, 64.25 V.
+RTData FRESH: правий duty -0.00022411346435546875, RPM -0.0, струми 0.0 A, fault 0, 64.5 V.
+Pixhawk файли не змінювались.
+
+### Чи можна зараз запитувати окремий ARM
+
+Ні.
+Немає `--web-arm-boot-id`.
+`--brake-hold-only` виключає Web ARM.
+Pixhawk consumer не встановлений.
+
+## Залишкові блокери після зупинки Lua consumer
+
+- Pixhawk consumer `ugv_auto_traction.lua` не встановлений.
+- Другий autoload заборонений наявною процедурою.
+- Злиття в `ugv_brake.lua` наявна процедура не вимагає і не виконувалось.
+- Окремий ARM зараз не можна запитувати.
+- RELEASE не допущений. `BRAKE_HOLD_ONLY`.
+- Native MANUAL і стіки не допущені.
+- Перший пуск NOT RUN.
+
+## Наступна конкретна практична дія
+
+1. Не встановлювати другий autoload.
+2. Не виконувати ARM, RELEASE, STOP RESET і рух.
+3. Не надсилати моторні команди і не робити PARAM_SET.
+4. Якщо оператор хоче consumer, потрібен окремий допуск на злиття `ugv_auto_traction.lua` в єдиний `ugv_brake.lua` або інший явно допущений механізм, який не створює другий autoload.
+5. Перший пуск лишається NOT RUN.
+
+Цей звіт не відкриває ARM, RELEASE, STOP RESET, рух, PARAM_SET і не встановлює другий autoload Lua.
+
+## GitHub SHA
+
+Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
+
 LIVE MOTION: BLOCKED.
 Owner first-motion path: ENABLED, HOLD-only, not commanding.
+Pixhawk consumer Lua: BLOCKED, другий autoload не створювався.
 CAN config read: OK, обидва VESC. Повторно не читалось.
 USB_NOT_CONNECTED.
 Перший пуск: NOT RUN.
