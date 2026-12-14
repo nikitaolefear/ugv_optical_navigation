@@ -1,0 +1,1794 @@
+{
+  "boot": "3a16863c-1c07-436b-8b0e-2325415dd751",
+  "operator_l_r_confirmed": true,
+  "base_sha": "2454eba706d5de1c93d4837d1fdb1881e3249397",
+  "steps": [],
+  "precheck": {
+    "pwm": {
+      "servo5_raw_us": 2000,
+      "servo6_raw_us": 2000,
+      "brake_command": "RELEASE"
+    },
+    "brake_release": "BENCH_RELEASE",
+    "sole": true,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "keep_alive": true,
+    "rpm_l": -0.0,
+    "rpm_r": -0.0
+  },
+  "motor_C": {
+    "motor": "C",
+    "mapping": {
+      "servo": "SERVO2",
+      "vesc_id": 2,
+      "mp": "Test Motor C"
+    },
+    "req_code": 200,
+    "req": {
+      "ok": true,
+      "pending": {
+        "duration_s": 1.0,
+        "id": "7fe5f11abbf14f73aaef33c5e171a368",
+        "instance": 3,
+        "kind": "MOTOR_TEST",
+        "motor": "C",
+        "queued_at": 1797263885.6186533,
+        "throttle_pct": 5.0
+      },
+      "request_id": "7fe5f11abbf14f73aaef33c5e171a368"
+    },
+    "status_last": {
+      "duration_s": 1.0,
+      "finished_at": 1797263885.6194196,
+      "id": "7fe5f11abbf14f73aaef33c5e171a368",
+      "instance": 3,
+      "kind": "MOTOR_TEST",
+      "motor": "C",
+      "ok": true,
+      "queued_at": 1797263885.6186533,
+      "reason": null,
+      "sent_at": 1797263885.6194172,
+      "throttle_pct": 5.0
+    },
+    "before": {
+      "left": {
+        "state": "FRESH",
+        "vesc_id": 2,
+        "rpm": -0.0,
+        "duty": -0.0005450248718261719,
+        "voltage_v": 63.90625,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.003
+      },
+      "right": {
+        "state": "FRESH",
+        "vesc_id": 1,
+        "rpm": -0.0,
+        "duty": 0.00044846534729003906,
+        "voltage_v": 64.1875,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.003
+      },
+      "sole": true,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "flight_mode": {
+        "state": "FRESH",
+        "value": {
+          "autopilot": 3,
+          "base_mode": 1,
+          "custom_mode": 4,
+          "vehicle_type": 10
+        }
+      }
+    },
+    "after": {
+      "left": {
+        "state": "FRESH",
+        "vesc_id": 2,
+        "rpm": -0.0,
+        "duty": -0.0004165172576904297,
+        "voltage_v": 63.875,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.017
+      },
+      "right": {
+        "state": "FRESH",
+        "vesc_id": 1,
+        "rpm": -0.0,
+        "duty": 0.0002720355987548828,
+        "voltage_v": 64.1875,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.019
+      },
+      "sole": true,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "flight_mode": {
+        "state": "FRESH",
+        "value": {
+          "autopilot": 3,
+          "base_mode": 1,
+          "custom_mode": 4,
+          "vehicle_type": 10
+        }
+      }
+    },
+    "peak": {
+      "left": {
+        "duty": 0.0005850791931152344,
+        "rpm": 0.0,
+        "i_motor": 0.0,
+        "i_batt": 0.0,
+        "voltage": 63.875
+      },
+      "right": {
+        "duty": 0.00032067298889160156,
+        "rpm": 0.0,
+        "i_motor": 0.0,
+        "i_batt": 0.0,
+        "voltage": 64.1875
+      }
+    },
+    "fault_codes_seen": {
+      "left": [
+        0
+      ],
+      "right": [
+        0
+      ]
+    },
+    "stopped": true,
+    "stop_at": 1797263887.3255436,
+    "stop_delay_after_cmd_s": 0.7118449211120605,
+    "elapsed_s": 1.71197509765625,
+    "sample_count": 16,
+    "samples": [
+      {
+        "t": 0.009922027587890625,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005021095275878906,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.002
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.0001952648162841797,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.003
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.11652994155883789,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0004222393035888672,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.008
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00017726421356201172,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.012
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.2201681137084961,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00033211708068847656,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.0001817941665649414,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.013
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.3264608383178711,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005850791931152344,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00032067298889160156,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.4312164783477783,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.000263214111328125,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.012
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00021982192993164062,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.018
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.5429041385650635,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0004394054412841797,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.002
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00012129545211791992,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.004
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.6521546840667725,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0004930496215820312,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.008
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 0.00010246038436889648,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.7544786930084229,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0004019737243652344,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.0002148151397705078,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.012
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.8613994121551514,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005002021789550781,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.011
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.0001881122589111328,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.015
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.9643778800964355,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.000518798828125,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.014
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -7.528066635131836e-05,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.016
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.067586898803711,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0004949569702148438,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.011
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -4.0411949157714844e-05,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.015
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.175530195236206,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0003819465637207031,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.018
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 0.0002510547637939453,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.019
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.2860395908355713,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00042557716369628906,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.004
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 6.669759750366211e-05,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.006
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.3895256519317627,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005202293395996094,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.002
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00011849403381347656,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.006
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.4938478469848633,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005259513854980469,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.007
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 0.0003113746643066406,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.007
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.5976898670196533,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005245208740234375,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.029
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00014448165893554688,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.032
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      }
+    ],
+    "brake_pwm_during": {
+      "brake_command": "RELEASE",
+      "interval_request": "DISABLED",
+      "mechanical_brake_state": "UNCONFIRMED",
+      "rc8_us": 999,
+      "rc_age_s": 0.33796122499916237,
+      "rc_received_unix_s": 1797263886.9902377,
+      "rc_state": "FRESH",
+      "servo5_raw_us": 2000,
+      "servo6_raw_us": 2000,
+      "servo_age_s": 0.3380272069989587,
+      "servo_received_unix_s": 1797263886.9900966,
+      "servo_state": "FRESH",
+      "source": "PIXHAWK_REPORTED_PWM"
+    }
+  },
+  "between_cd": {
+    "stopped": true,
+    "telemetry": {
+      "left": {
+        "state": "FRESH",
+        "vesc_id": 2,
+        "rpm": -0.0,
+        "duty": -0.00026535987854003906,
+        "voltage_v": 63.875,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.003
+      },
+      "right": {
+        "state": "FRESH",
+        "vesc_id": 1,
+        "rpm": -0.0,
+        "duty": 0.00022804737091064453,
+        "voltage_v": 64.125,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.005
+      },
+      "sole": true,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "flight_mode": {
+        "state": "FRESH",
+        "value": {
+          "autopilot": 3,
+          "base_mode": 1,
+          "custom_mode": 4,
+          "vehicle_type": 10
+        }
+      }
+    },
+    "pwm": {
+      "brake_command": "RELEASE",
+      "interval_request": "DISABLED",
+      "mechanical_brake_state": "UNCONFIRMED",
+      "rc8_us": 999,
+      "rc_age_s": 0.6513555060009821,
+      "rc_received_unix_s": 1797263886.9902377,
+      "rc_state": "FRESH",
+      "servo5_raw_us": 2000,
+      "servo6_raw_us": 2000,
+      "servo_age_s": 0.6514214880007785,
+      "servo_received_unix_s": 1797263886.9900966,
+      "servo_state": "FRESH",
+      "source": "PIXHAWK_REPORTED_PWM"
+    }
+  },
+  "motor_D": {
+    "motor": "D",
+    "mapping": {
+      "servo": "SERVO3",
+      "vesc_id": 1,
+      "mp": "Test Motor D"
+    },
+    "req_code": 200,
+    "req": {
+      "ok": true,
+      "pending": {
+        "duration_s": 1.0,
+        "id": "f56c6bf3ee544b6899a9238ecafc17c3",
+        "instance": 4,
+        "kind": "MOTOR_TEST",
+        "motor": "D",
+        "queued_at": 1797263887.668513,
+        "throttle_pct": 5.0
+      },
+      "request_id": "f56c6bf3ee544b6899a9238ecafc17c3"
+    },
+    "status_last": {
+      "duration_s": 1.0,
+      "finished_at": 1797263887.6754057,
+      "id": "f56c6bf3ee544b6899a9238ecafc17c3",
+      "instance": 4,
+      "kind": "MOTOR_TEST",
+      "motor": "D",
+      "ok": true,
+      "queued_at": 1797263887.668513,
+      "reason": null,
+      "sent_at": 1797263887.675404,
+      "throttle_pct": 5.0
+    },
+    "before": {
+      "left": {
+        "state": "FRESH",
+        "vesc_id": 2,
+        "rpm": -0.0,
+        "duty": -0.00026535987854003906,
+        "voltage_v": 63.875,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.019
+      },
+      "right": {
+        "state": "FRESH",
+        "vesc_id": 1,
+        "rpm": -0.0,
+        "duty": 0.00022804737091064453,
+        "voltage_v": 64.125,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.021
+      },
+      "sole": true,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "flight_mode": {
+        "state": "FRESH",
+        "value": {
+          "autopilot": 3,
+          "base_mode": 1,
+          "custom_mode": 4,
+          "vehicle_type": 10
+        }
+      }
+    },
+    "after": {
+      "left": {
+        "state": "FRESH",
+        "vesc_id": 2,
+        "rpm": -0.0,
+        "duty": -0.0004315376281738281,
+        "voltage_v": 63.875,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.025
+      },
+      "right": {
+        "state": "FRESH",
+        "vesc_id": 1,
+        "rpm": -0.0,
+        "duty": -0.00011718273162841797,
+        "voltage_v": 64.125,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.027
+      },
+      "sole": true,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "flight_mode": {
+        "state": "FRESH",
+        "value": {
+          "autopilot": 3,
+          "base_mode": 1,
+          "custom_mode": 4,
+          "vehicle_type": 10
+        }
+      }
+    },
+    "peak": {
+      "left": {
+        "duty": 0.0008215904235839844,
+        "rpm": 0.0,
+        "i_motor": 0.0,
+        "i_batt": 0.0,
+        "voltage": 63.875
+      },
+      "right": {
+        "duty": 0.00036597251892089844,
+        "rpm": 0.0,
+        "i_motor": 0.0,
+        "i_batt": 0.0,
+        "voltage": 64.125
+      }
+    },
+    "fault_codes_seen": {
+      "left": [
+        0
+      ],
+      "right": [
+        0
+      ]
+    },
+    "stopped": true,
+    "stop_at": 1797263889.3975182,
+    "stop_delay_after_cmd_s": 0.7310256958007812,
+    "elapsed_s": 1.731142282485962,
+    "sample_count": 16,
+    "samples": [
+      {
+        "t": 0.010567903518676758,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00040078163146972656,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.02
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00016295909881591797,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.02
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.11590361595153809,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00046825408935546875,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.003
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.0002224445343017578,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.003
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.2231912612915039,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0006775856018066406,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.003
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00028133392333984375,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.003
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.3302595615386963,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00035190582275390625,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 0.00036597251892089844,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.013
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.4402642250061035,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0003135204315185547,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.015
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -6.73532485961914e-05,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.018
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.5461905002593994,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005011558532714844,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.019
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 0.00020802021026611328,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.02
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.6504888534545898,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00034546852111816406,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.017
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.0002586841583251953,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.003
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.7529573440551758,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0003943443298339844,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.002
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 0.00013327598571777344,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.004
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.8596210479736328,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0003147125244140625,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.025
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00018036365509033203,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.007
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 0.9671638011932373,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005855560302734375,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.008
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00013494491577148438,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.0724036693572998,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00035190582275390625,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.011
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00012254714965820312,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.015
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.1787786483764648,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0005812644958496094,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.012
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00019240379333496094,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.012
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.281261682510376,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.000453948974609375,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.008
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00010573863983154297,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.008
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.3907904624938965,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.00047469139099121094,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.021
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.0001323223114013672,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.002
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.500962495803833,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0008215904235839844,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.008
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": 0.00018858909606933594,
+          "voltage_v": 64.1875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.01
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      },
+      {
+        "t": 1.610642433166504,
+        "left": {
+          "state": "FRESH",
+          "vesc_id": 2,
+          "rpm": -0.0,
+          "duty": -0.0006117820739746094,
+          "voltage_v": 63.875,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.005
+        },
+        "right": {
+          "state": "FRESH",
+          "vesc_id": 1,
+          "rpm": -0.0,
+          "duty": -0.00014531612396240234,
+          "voltage_v": 64.125,
+          "motor_current_a": 0.0,
+          "battery_current_a": 0.0,
+          "fault_code": 0,
+          "age_s": 0.008
+        },
+        "sole": true,
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        }
+      }
+    ],
+    "brake_pwm_during": {
+      "brake_command": "RELEASE",
+      "interval_request": "DISABLED",
+      "mechanical_brake_state": "UNCONFIRMED",
+      "rc8_us": 999,
+      "rc_age_s": 0.4053270930016879,
+      "rc_received_unix_s": 1797263888.9941392,
+      "rc_state": "FRESH",
+      "servo5_raw_us": 2000,
+      "servo6_raw_us": 2000,
+      "servo_age_s": 0.40535105600065435,
+      "servo_received_unix_s": 1797263888.99409,
+      "servo_state": "FRESH",
+      "source": "PIXHAWK_REPORTED_PWM"
+    }
+  },
+  "restore": [
+    {
+      "killed_keep": 249939
+    },
+    {
+      "param_set": "UGVB_SERVICE",
+      "code": 200,
+      "reply": {
+        "ok": true,
+        "pending": {
+          "id": "a0ca288e106b4675bf9ee08c1f04038f",
+          "kind": "PARAM_SET",
+          "name": "UGVB_SERVICE",
+          "queued_at": 1797263889.8640175,
+          "value": 0.0
+        },
+        "request_id": "a0ca288e106b4675bf9ee08c1f04038f"
+      },
+      "last": {
+        "finished_at": 1797263889.876205,
+        "id": "a0ca288e106b4675bf9ee08c1f04038f",
+        "kind": "PARAM_SET",
+        "name": "UGVB_SERVICE",
+        "ok": true,
+        "queued_at": 1797263889.8640175,
+        "reason": null,
+        "sent_at": 1797263889.8762016,
+        "value": 0.0
+      }
+    },
+    {
+      "param_set": "UGVB_APPLY_ONLY",
+      "code": 200,
+      "reply": {
+        "ok": true,
+        "pending": {
+          "id": "b705aabc1dd54c76954ad5ab1621747c",
+          "kind": "PARAM_SET",
+          "name": "UGVB_APPLY_ONLY",
+          "queued_at": 1797263889.9352973,
+          "value": 1.0
+        },
+        "request_id": "b705aabc1dd54c76954ad5ab1621747c"
+      },
+      "last": {
+        "finished_at": 1797263889.9370122,
+        "id": "b705aabc1dd54c76954ad5ab1621747c",
+        "kind": "PARAM_SET",
+        "name": "UGVB_APPLY_ONLY",
+        "ok": true,
+        "queued_at": 1797263889.9352973,
+        "reason": null,
+        "sent_at": 1797263889.9370093,
+        "value": 1.0
+      }
+    },
+    {
+      "scripting_restart": {
+        "code": 200,
+        "reply": {
+          "ok": true,
+          "pending": {
+            "id": "ce445142c66949c4b9088bcebfb33607",
+            "kind": "SCRIPTING_RESTART",
+            "queued_at": 1797263889.9413764
+          },
+          "request_id": "ce445142c66949c4b9088bcebfb33607"
+        },
+        "last": {
+          "finished_at": 1797263889.942038,
+          "id": "ce445142c66949c4b9088bcebfb33607",
+          "kind": "SCRIPTING_RESTART",
+          "ok": true,
+          "queued_at": 1797263889.9413764,
+          "reason": null,
+          "sent_at": 1797263889.9420362
+        }
+      }
+    },
+    {
+      "removed_dropin": "/etc/systemd/system/ugv-hmi.service.d/zzzzz-day43-bench-service.conf"
+    }
+  ],
+  "final": {
+    "stop_latch": true,
+    "brake_release": "HOLD",
+    "web_brake": {
+      "apply_available": true,
+      "apply_blocker": null,
+      "control_session": "9529fd325b0744d6aad2c9587deb4dc0:0",
+      "go_remaining_s": null,
+      "heartbeat_safety_serial": 0,
+      "mode": "INACTIVE",
+      "record_remaining_s": null,
+      "release_blocker": "BRAKE_SERVICE_REQUIRED",
+      "release_remaining_s": null,
+      "setup_remaining_s": null,
+      "test_id": null,
+      "test_phase": null,
+      "test_reason": null
+    },
+    "movement_allowed": false,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "sole": true,
+    "pwm": {
+      "servo5_raw_us": 999,
+      "servo6_raw_us": 999,
+      "brake_command": "APPLY"
+    },
+    "telemetry": {
+      "left": {
+        "state": "FRESH",
+        "vesc_id": 2,
+        "rpm": -0.0,
+        "duty": -0.000476837158203125,
+        "voltage_v": 63.875,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.01
+      },
+      "right": {
+        "state": "FRESH",
+        "vesc_id": 1,
+        "rpm": -0.0,
+        "duty": -0.00023055076599121094,
+        "voltage_v": 64.125,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.01
+      },
+      "sole": true,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "flight_mode": {
+        "state": "FRESH",
+        "value": {
+          "autopilot": 3,
+          "base_mode": 1,
+          "custom_mode": 4,
+          "vehicle_type": 10
+        }
+      }
+    },
+    "owner_active": "active",
+    "cmdline": "257728 /opt/ugv-disarm/venv-owner/bin/python -u -m stop_latch_test.hold_runner --journal /home/ugvs2/.local/state/ugv-hmi/hold-bench.jsonl --web-disarm-socket /run/ugv-pixhawk-control/backend.sock --web-disarm-db /var/lib/ugv-pixhawk/disarm.sqlite3 --web-disarm-client-uid 997 --web-disarm-client-gid 983 --inhibit-file /run/ugv-disarm-policy/inhibit --externalnav-observe-only --observe-brake-pwm --brake-hold-only --functional-brake-boot-id 3a16863c-1c07-436b-8b0e-2325415dd751 --first-motion-traction"
+  },
+  "ok": true
+}

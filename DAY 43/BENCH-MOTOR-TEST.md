@@ -1,9 +1,66 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус: **FC Lua SERVICE=3 встановлено; service RELEASE зняв APPLY (PWM ≠ 999). Чекаємо фізичне підтвердження L/R. Motor Test НЕ запускався.**  
+Статус: **Цикл C/D виконано після фізичного L/R. DO_MOTOR_TEST TX ok; RPM≈0 (тяга cutoff). Захищений стан відновлено.**  
 Гілка: `feature/ugv-day43-vesc-commissioning`. Boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
 
-## Результат: live Lua SERVICE=3 + service RELEASE (без Motor Test)
+## Результат: Motor Test C/D після фізичного RELEASE
+
+### Передумови (підтверджено)
+
+| Поле | Значення |
+| --- | --- |
+| Оператор L/R | **обидва гальма фізично відпущені** |
+| PWM перед C/D | **2000/2000** RELEASE, KEEP alive, sole ACM1, DISARMED |
+| Lua | `ugv_brake_service3` SHA256 `216f7a52…`, `UGVB_SERVICE=3` |
+| Cutoff | **збережено** (`UGVSTOPC1` / S3SRC1) |
+
+### Motor Test C — LEFT (SERVO2 / VESC ID=2 / Test Motor C)
+
+| Поле | Значення |
+| --- | --- |
+| Команда | `DO_MOTOR_TEST` instance=3, throttle **5%**, duration **1.0 s** |
+| TX | `ok=true`, `sent_at` прийнято Owner sole FD |
+| PWM під час тесту | **2000/2000** RELEASE |
+| Peak L (ID=2) | RPM **0.0**, \|duty\|≈**0.0006**, I_mot=**0**, I_batt=**0**, V≈**63.9 V**, fault=**0** |
+| Peak R (ID=1) | RPM **0.0**, \|duty\|≈**0.0003**, I=**0**, V≈**64.2 V**, fault=**0** |
+| Зупинка | RPM≈0 з обох сторін; stop_delay≈**0.71 s** після кінця 1 s cmd |
+| Аварія | немає |
+
+### Motor Test D — RIGHT (SERVO3 / VESC ID=1 / Test Motor D)
+
+| Поле | Значення |
+| --- | --- |
+| Команда | `DO_MOTOR_TEST` instance=4, throttle **5%**, duration **1.0 s** |
+| TX | `ok=true` |
+| PWM під час тесту | **2000/2000** RELEASE |
+| Peak L (ID=2) | RPM **0.0**, \|duty\|≈**0.0008**, I=**0**, V≈**63.9 V**, fault=**0** |
+| Peak R (ID=1) | RPM **0.0**, \|duty\|≈**0.0004**, I=**0**, V≈**64.1 V**, fault=**0** |
+| Зупинка | RPM≈0 з обох сторін; stop_delay≈**0.73 s** |
+| Аварія | немає |
+
+**Висновок C/D:** штатний Owner `DO_MOTOR_TEST` відправлений; фізичного оберту коліс **немає** (RPM≈0, \|duty\|≪5%). Найімовірніше тяга лишається заблокована STOP cutoff / DISARMED (cutoff **не** відключався за допуском). Гальма під час тестів лишались RELEASE 2000/2000.
+
+Сирий звіт: `DAY 43/drive_setup/candidate/day43-motor-cd-result.json`  
+Скрипт: `DAY 43/drive_setup/candidate/run_motor_cd_after_release.py`
+
+### Фінальний захищений стан (після C/D)
+
+| Поле | Значення |
+| --- | --- |
+| Owner | sole `/dev/ttyACM1`, **HOLD-only** (`--brake-hold-only`, isolated drop-in знято) |
+| Режим | HOLD / custom_mode 4, **DISARMED** |
+| STOP latch | `true` |
+| Гальма | APPLY **999/999** |
+| `movement_allowed` | `false` |
+| WEB | `BRAKE_SERVICE_REQUIRED` / mode `INACTIVE` |
+| `UGVB_SERVICE` | **0**, `UGVB_APPLY_ONLY` **1** + scripting restart |
+| RTData | FRESH; RPM≈0; fault=0; sole=true |
+
+VESC config не змінювалась. Другий serial не відкривався. Cutoff не відключався.
+
+---
+
+## Попередній результат: live Lua SERVICE=3 + service RELEASE
 
 ### Встановлений код
 
