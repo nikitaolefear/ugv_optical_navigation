@@ -37,6 +37,7 @@ class CandidateIngestTests(unittest.TestCase):
                     get_type=lambda: "CAN_FRAME",
                     get_srcSystem=lambda: 1,
                     get_srcComponent=lambda: 1,
+                    bus=0,
                     id=can_id,
                     data=list(data),
                     len=len(data),

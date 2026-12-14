@@ -253,7 +253,8 @@ class PixhawkTelemetry:
                 self.received_unix_s[kind] = self.wall_clock()
 
     def _observe_can_frame(self, msg):
-        if self.vesc_rtdata is None:
+        if (self.vesc_rtdata is None or msg.get_srcSystem() != 1
+                or msg.get_srcComponent() != 1 or getattr(msg, 'bus', None) != 0):
             return
         data = getattr(msg, 'data', None)
         length = getattr(msg, 'len', None)
