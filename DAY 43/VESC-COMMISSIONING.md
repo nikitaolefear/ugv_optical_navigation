@@ -98,6 +98,12 @@ SHA256 `3b90c4d7ff3721799b1afabd2a8a38556841e842db4220b1431e5b70b196456e`.
 SHA256 `1c699d2af059299f1f838a22854b2e08bee14613dc2d612f6d5faf4b3ba6f5a9`.
 `C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\post-lua-consumer-block.txt`
 SHA256 `83d8383949bd103bb2bd9b918f11e2ce9cedf4682e41a7ad63498be2f74c14df`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\prep-lua-consumer-hashes.txt`
+SHA256 `4991951b186f77bae2d45357867864d1c3040302a765df687738cfd8f37f3ac6`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\prep-lua-attested-hash.txt`
+SHA256 `b0e708cc3b414216230ab0a7f57a193c21c68f792109b242bdf3084ec8697c7d`.
+`C:\Users\user\Documents\UGV-Day43-secure-20261214\drive\prep-lua-pi-backup.txt`
+SHA256 `00e399f9b52484784c57fa41d3ac4e579772fc8574ac89eb249516515af6104b`.
 
 ## Підтвердження оператора на цьому boot
 
@@ -2490,9 +2496,105 @@ Pixhawk consumer не встановлений.
 
 Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
 
+## Підготовка інтеграції Lua consumer у єдиний ugv_brake.lua
+
+База цього кроку: `ee9df6aed20d1042181a471ef177559d25be7e98`.
+Оператор допустив підготовку інтеграції traction consumer у єдиний `ugv_brake.lua`.
+Це не допуск live встановлення на Pixhawk.
+Live запис на FC не виконувався. Owner не зупинявся. Exclusive serial не відкривався.
+ARM, RELEASE, STOP RESET, рух, PARAM_SET і моторні команди не виконувались.
+Maximum Duty Cycle = 0.95 не змінювався. CAN Mode не змінювався.
+
+### Що інтегровано
+
+Кандидат: `DAY 43/lua_consumer/ugv_brake.lua`.
+SHA256 `f1f9326ee49b521404aabcc67a49cfc3031b9779f2a3ac041a21db1866a22a55`.
+База: живий cutoff Lua `fb6913cba4cc8910a22a6c2779fb0151e1160a7372edc923bafc72255b5206a8`.
+Consumer: `DAY 42/first-motion/ugv_auto_traction.lua`.
+Другий autoload не створювався. `DAY 42/stop_traction_cutoff/ugv_brake.lua` не змінювався.
+
+У єдиний файл додано:
+- прийом `UGVTRACTN1` на тому самому Owner link
+- milliduty ±200
+- `vehicle:set_steering_and_throttle(0, duty)`
+- командний clamp ±0.02
+- єдиний арбітраж тяги після запису гальмівного PWM
+
+### Гальма, STOP, persist, failsafe, no-auto-resume
+
+Збережено APPLY/RELEASE, CH8, WEB-direct, isolated service, APPLY-only handoff.
+STOP cutoff як і раніше: немає свіжого `UGVSTOPC1` = CUTOFF, дозвільного значення немає.
+`request_cutoff()` ставить HOLD mode 4 і DISARM. ARM не викликається.
+Поки cutoff latched, RELEASE не знімає APPLY 999/999.
+Persist лишається Owner-записом `/var/lib/ugv-day42-stop-cutoff/`. Persist не вмикає рух і не знімає блок тяги.
+Автоматичного відновлення руху немає.
+
+### Єдиний арбітраж
+
+ELRS CH3, Owner WEB і AUTO не командують тягу разом.
+Owner WEB traction лишається 0. AUTO і Owner first-motion використовують один wire `UGVTRACTN1`.
+Якщо CH3 не в нейтралі, команда тяги = 0.
+DISARMED, HOLD, STOP latch, APPLY, `UGVB_APPLY_ONLY=1`, SERVICE ≠ 0 і відсутність ARM/RELEASE тримають вихід тяги 0.
+Inhibit, `BRAKE_HOLD_ONLY` і TX OFF лишаються Owner-захистами: Lua їх не читає, Owner тримає milliduty 0.
+Поточний STOP cutoff як і раніше latched, тому навіть після пізнішого install вихід тяги лишається 0, доки немає окремого ARM і RELEASE.
+
+DAY42 факт лишається: `set_steering_and_throttle()` у Rover працює в GUIDED і не перехоплює native MANUAL. Фактичний ELRS cutoff як і раніше HOLD+DISARM.
+
+### Clamp команди ±0.02
+
+Lua відкидає milliduty поза ±200 і обмежує команду duty до ±0.02.
+Це обмеження команди. Воно не є гарантією фактичного VESC duty при Maximum Duty Cycle = 0.95 і Current Control.
+Фактичний duty пізніше спостерігається лише через RTData. Зараз моторні команди не надсилались.
+
+### Цільові перевірки
+
+`python -m unittest "DAY 43.test_lua_consumer_integration"`: 9 tests, OK.
+Локального Lua interpreter на цій Windows-машині немає. Runtime harness Lua не запускався.
+Загальні аудити, CAN discovery, VESC readback і перевірки пульта не повторювались.
+
+### Backup і rollback
+
+Готові без зупинки Owner:
+- `DAY 43/lua_consumer/backup/ugv_brake.lua` SHA256 `fb6913cba4cc8910a22a6c2779fb0151e1160a7372edc923bafc72255b5206a8`
+- `/var/lib/ugv-day43-lua-consumer/backup/ugv_brake.lua.attested` той самий hash
+- джерело Pi copy: `/var/lib/ugv-day30-4e59f5a/candidate.lua`
+
+FC live backup NOT RUN: свіжий download `/APM/scripts/ugv_brake.lua` потребує exclusive serial і зупинки Owner.
+Процедура: `DAY 43/LUA-CONSUMER-INSTALL-PROCEDURE.md`.
+Installer `DAY 30/web-direct-lua-install.py` пише лише `ugv_brake.lua` і не робить PARAM_SET.
+
+### Live install
+
+Live install NOT RUN. Pixhawk файли не змінювались.
+`ugv_brake.lua` на FC лишається попередній єдиний autoload.
+
+### Короткий захищений зріз
+
+UTC 2026-12-14T13:37:59Z.
+Boot `3a16863c-1c07-436b-8b0e-2325415dd751`.
+`sudo -n true` = PASS.
+Owner PID 137684 єдиний власник `/dev/ttyACM1`. `/dev/ttyACM0` вільний.
+HOLD / DISARMED, STOP latch, inhibit, APPLY 999/999 FRESH, TX OFF.
+`movement_allowed=false`, `BRAKE_HOLD_ONLY`.
+RTData FRESH: лівий duty 0.0003941059112548828, правий duty -8.744001388549805e-05, струми 0.0 A, fault 0.
+
+### Наступна конкретна дія
+
+Окремий операторський допуск на live встановлення інтегрованого `ugv_brake.lua` з вимкненою тягою.
+
+Точний текст допуску:
+
+«Допускаю live встановлення інтегрованого `/APM/scripts/ugv_brake.lua` з `DAY 43/lua_consumer/ugv_brake.lua` наявним `DAY 30/web-direct-lua-install.py`. Тяга лишається вимкненою. Це не ARM, не RELEASE, не STOP RESET і не рух. Дозволяю зупинку Owner лише на exclusive serial window, backup поточного FC `ugv_brake.lua`, запис лише одного autoload `ugv_brake.lua`, Lua restart і повернення HOLD-only Owner. PARAM_SET не допускаю. Maximum Duty Cycle не змінювати. Другий autoload не створювати. Моторні команди не надсилати. Платформа закріплена, гальма затиснуті, фізичний STOP досяжний, оператор присутній, SA/SB/SC/SD вгору, стіки в нейтралі.»
+
+Цей звіт не відкриває live install, ARM, RELEASE, STOP RESET, рух, PARAM_SET і не надсилає traction command.
+
+## GitHub SHA
+
+Опублікований tip після commit/push звіряється `git ls-remote` і не підставляється сам у себе в цей файл.
+
 LIVE MOTION: BLOCKED.
 Owner first-motion path: ENABLED, HOLD-only, not commanding.
-Pixhawk consumer Lua: BLOCKED, другий autoload не створювався.
+Pixhawk consumer Lua: підготовлено в єдиному кандидаті `ugv_brake.lua`. Live install NOT RUN.
 CAN config read: OK, обидва VESC. Повторно не читалось.
 USB_NOT_CONNECTED.
 Перший пуск: NOT RUN.
