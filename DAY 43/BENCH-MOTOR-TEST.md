@@ -1,46 +1,52 @@
 # DAY43 — Стендовий Motor Test через Mission Planner
 
-Статус поточного кроку: **§7 BLOCKED — немає підтвердженої фізичної ізоляції живлення тяги**.  
+Статус поточного кроку: **BLOCKED — NEED_SUDO_V** (live enable service Owner).  
 Live STOP RESET / Owner profile / PARAM_SET / RELEASE / Motor Test / ARM — **не виконувались**.
 
 Гілка: `feature/ugv-day43-vesc-commissioning`.
 
-Пріоритет: один штатний RELEASE у isolated service. **Motor Test ЗАБОРОНЕНИЙ.**
+Пріоритет: штатний стендовий Motor Test **із живленням VESC** (колеса вивішені).  
+Попередній блокер `PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED` **знятий** зміною завдання оператора.
 
-## BLOCKER — спроба виконання §7 зупинена
+## BLOCKER — спроба стендового Motor Test зупинена
 
-Read-only факти (boot `3a16863c-1c07-436b-8b0e-2325415dd751`):
+Оператор підтвердив (не переперевірялось агентом): ровер зафіксовано; колеса вивішені; оператор поза зоною обертання; фіз./програмний STOP перевірені. VESC під напругою (~64 V) — очікувано для цієї проби.
 
-| Перевірка | Результат |
+Короткий зріз перед стартом (boot `3a16863c-1c07-436b-8b0e-2325415dd751`):
+
+| Поле | Значення |
 | --- | --- |
-| RTData left `voltage_v` | **64.0 V** (VESC під напругою) |
-| RTData right `voltage_v` | **64.25 V** (VESC під напругою) |
-| `physical_drive_interlocked` | `false` |
-| Owner blocking | містить `PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED` |
-| Оператор у повідомленні на §7 | **не** підтвердив фізичний розрив живлення тягових приводів / VESC |
-| HOLD/DISARMED / колеса вивішені / фізичний STOP | програмні/стендові факти; **не** замінюють фізичну ізоляцію живлення тяги |
+| Owner | sole `/dev/ttyACM1`, `--brake-hold-only`, **без** `--isolated-brake-cycle` |
+| Режим | HOLD / DISARMED |
+| STOP latch | `true`, `reset_available=false` |
+| Гальма | APPLY / `brake_release=HOLD` |
+| WEB RELEASE | `BRAKE_SERVICE_REQUIRED` |
+| Traction | `BRAKE_HOLD_ONLY` |
+| `sudo -n true` | **FAIL** (password required) |
 
-**Конкретний технічний блокер:** фізична ізоляція живлення тягових приводів не підтверджена; обидва VESC живі за RTData (~64 V).  
-§7 (STOP RESET / service Owner / PARAM_SET / RELEASE) **не стартував**. Обхід не імпровізувався.
+Штатний service path для RELEASE+Motor Test потребує live enable Owner:
 
-### Питання оператору (потрібна відповідь перед §7)
+- зняти `--brake-hold-only`
+- додати `--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL` + boot-id  
+(кандидат: `drive_setup/candidate/ugv-hmi.bench-service.conf.candidate`)
 
-Підтвердіть **прямо**, чи зараз виконана **фізична ізоляція живлення** тягових приводів (розрив живлення VESC/моторів, не лише HOLD/DISARMED і не лише вивішені колеса).  
-Якщо так — опишіть як саме (наприклад: силові кабелі VESC C/D від’єднані / контактор розімкнений / інший фізичний розрив).  
-Якщо ні — §7 лишається заблокованим, доки ізоляція не буде зроблена і підтверджена.
+Це вимагає запису systemd drop-in + `daemon-reload` + restart Owner → **потрібен sudo**.
+
+**Конкретний технічний блокер: `NEED_SUDO_V`.**  
+Без sudo штатний service Owner недоступний; RELEASE лишається `BRAKE_HOLD_ONLY` / `BRAKE_SERVICE_REQUIRED`. Обхід не імпровізувався. STOP RESET / PARAM_SET / RELEASE / Motor Test не стартували.
+
+Після `sudo -v` на Pi оператором — повторити цикл: service Owner → STOP RESET → PARAM_SET UGVB → RELEASE → Motor Test C → stop → Motor Test D → stop → APPLY → HOLD/DISARMED.
 
 ## 0. Підтвердження оператора (передумови)
 
 | № | Підтвердження | Статус |
 | --- | --- | --- |
-| 1 | Працездатність **програмного STOP** під час Motor Test | підтверджено оператором |
-| 2 | **Фізичний аварійний STOP** перевірений / незалежний | підтверджено оператором |
-| 3 | Ровер **зафіксований**, ведучі колеса **вивішені** | підтверджено оператором |
-| 4 | Допуск на §7 (STOP RESET + service + PARAM_SET + один RELEASE) | текст дано, але **заблоковано** відсутністю фізичної ізоляції живлення тяги |
-| 5 | Motor Test / ARM / моторні команди | **заборонено** |
-| 6 | **Фізична ізоляція живлення** тягових приводів | **НЕ підтверджена** (VESC ~64 V) |
-
-Перед RELEASE агент знову звіряє: фіксація; вивішені колеса; незалежний фізичний STOP; **фізична ізоляція живлення тяги**.
+| 1 | Програмний STOP перевірений | підтверджено оператором |
+| 2 | Фізичний STOP перевірений | підтверджено оператором |
+| 3 | Ровер зафіксований, колеса вивішені, оператор поза зоною | підтверджено оператором |
+| 4 | Motor Test із живленням VESC у стендовому service | допущено завданням |
+| 5 | STOP RESET / service Owner / PARAM_SET UGVB / RELEASE для цього циклу | допущено завданням |
+| 6 | Live enable service Owner | **BLOCKED: NEED_SUDO_V** |
 
 ## 1. Короткий зріз захистів (read-only)
 
