@@ -81,6 +81,22 @@ SERVICE MODE **не** є постійним дозволом ненавмисн�
 
 **Потребує окремого операторського допуску:** фізичний Motor Test з очікуваним обертом колеса (платформа зафіксована, колеса вивішені, фізичний STOP готовий).
 
+## ЕТАП A — фізичне приймання (RELEASE)
+
+| Крок | Статус |
+| --- | --- |
+| Enter SERVICE MODE | OK |
+| Motor Test | **НЕ виконувався** |
+| Телеметрійний RELEASE | **OK** — PWM L/R **2000/2000**, `brake_command=RELEASE`, `UGVB_REL_RX WEB_MANUAL` |
+| KEEP lease | активний (чекає підтвердження оператора) |
+| Фізичне підтвердження L/R | **очікується від оператора** |
+
+### Чому гальма були фізично затиснуті (PWM 999)
+
+1. **Корінь:** incomplete MAVFTP `cmd_put` без `process_ftp_reply("CreateFile")` під час SERVICE MODE install — файл `/APM/scripts/ugv_brake.lua` на FC **зник** (rename-away без завершеного put). Lua не працювала → PWM лишався APPLY 999/999.
+2. **Додатково виправлено в Lua:** `UGVSTOPC1` (штатний cutoff heartbeat) більше **не** форсує механічний brake APPLY; лише знімає MT permit + hold_throttle (як до SERVICE MODE).
+3. Відновлення: повний MAVFTP put+readback verify фіксованого `ugv_brake_service3.lua`, enter, RELEASE+KEEP → PWM 2000/2000.
+
 ## Заборони (дотримано)
 
 - VESC config не змінювати  

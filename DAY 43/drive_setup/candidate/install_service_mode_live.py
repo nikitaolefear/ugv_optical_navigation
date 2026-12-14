@@ -56,32 +56,44 @@ def stop_owner():
     raise RuntimeError("serial still busy")
 
 
+def _ftp_check(reply, label="ftp"):
+    if getattr(reply, "error_code", 1) != 0:
+        raise RuntimeError(f"{label} failed: {reply}")
+
+
 def install_lua(path: Path):
+    """MAVFTP put MUST call process_ftp_reply or the remote file is never created."""
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     data = path.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
-    connection = mavutil.mavlink_connection(str(PORT), baud=115200, source_system=255)
+    connection = mavutil.mavlink_connection(
+        str(PORT), baud=115200, source_system=255, source_component=190, autoreconnect=False
+    )
     try:
         connection.wait_heartbeat(timeout=10)
-        ftp = mavftp.MAVFTP(connection, target_system=connection.target_system,
-                           target_component=connection.target_component)
-        # backup existing
+        ftp = mavftp.MAVFTP(connection, 1, 1)
         local_bak = BACKUP_DIR / "pixhawk-before-service-mode.lua"
         try:
-            ftp.cmd_get([ACTIVE, str(local_bak)])
+            local_bak.unlink(missing_ok=True)
+            _ftp_check(ftp.cmd_get([ACTIVE, str(local_bak)]), "backup_get")
+            _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "backup_open")
         except Exception as exc:
             print("backup_get_warn", exc, flush=True)
-        remote_bak = f"{ACTIVE}.svcmode-{uuid.uuid4().hex[:8]}.bak"
-        try:
-            ftp.cmd_rename([ACTIVE, remote_bak])
-        except Exception:
-            remote_bak = None
+        # Prefer overwrite+verify; avoid rename-away without completed put.
         tmp = BACKUP_DIR / "upload.lua"
         tmp.write_bytes(data)
-        ftp.cmd_put([str(tmp), ACTIVE])
+        _ftp_check(ftp.cmd_put([str(tmp), ACTIVE]), "put")
+        _ftp_check(ftp.process_ftp_reply("CreateFile", timeout=20), "CreateFile")
+        verify = BACKUP_DIR / "upload-verify.lua"
+        verify.unlink(missing_ok=True)
+        _ftp_check(ftp.cmd_get([ACTIVE, str(verify)]), "verify_get")
+        _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "verify_open")
+        got = verify.read_bytes()
+        if hashlib.sha256(got).hexdigest() != digest:
+            raise RuntimeError("MAVFTP readback sha mismatch")
         meta = {
             "installed_sha256": digest,
-            "remote_backup": remote_bak,
+            "verified_sha256": hashlib.sha256(got).hexdigest(),
             "local_backup": str(local_bak),
             "boot": BOOT,
         }

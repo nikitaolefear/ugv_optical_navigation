@@ -388,14 +388,13 @@ local function web_manual_update(link)
             apply = true
         end
 
-        -- STOP / UGVSTOPC1 has unconditional priority over timed MT permit.
+        -- UGVSTOPC1 is the fail-closed traction heartbeat (Owner TX every tick).
+        -- It MUST revoke timed MT permit and zero throttle, but must NOT force
+        -- mechanical brake APPLY — WEB MANUAL RELEASE is independent while DISARMED.
         if stop_seen then
             clear_mt_permit()
             request_cutoff()
             hold_throttle()
-            apply = true
-            reset_arbiter()
-            last_permit = nil
         elseif (not apply) and mt_ms then
             -- Timed SERVICE motor-test window: do not fight DO_MOTOR_TEST with
             -- hold_throttle. Window is absolute ≤ MT_MAX_MS from this packet.
@@ -421,7 +420,7 @@ local function web_manual_update(link)
                 end
             end)
         else
-            -- Default fail-closed: cutoff posture + zero throttle.
+            -- Default fail-closed traction (same as pre-SERVICE-MODE WEB MANUAL).
             clear_mt_permit()
             request_cutoff()
             hold_throttle()
