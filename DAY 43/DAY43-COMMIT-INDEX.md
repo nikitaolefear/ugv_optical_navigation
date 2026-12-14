@@ -1,12 +1,12 @@
-# DAY43 — індекс комітів і гілок (14.12.2026)
+﻿# DAY43 — індекс комітів і гілок (14.12.2026)
 
 ## Активні гілки (НЕ merge у main)
 
 | Гілка | Призначення | SHA |
 |-------|-------------|-----|
-| `feature/ugv-day43-vesc-commissioning` | Основний commissioning | tip = backup final (цей pin) |
+| `feature/ugv-day43-vesc-commissioning` | Основний commissioning | `88b8c3e5acf4587493985a1fadda4c19186e3aab` |
 | `feature/ugv-day43-vesc-hmi` | Offline HMI RTData tablet | `ba86a5038ca38d60013bbb0202d1d5a2ed2c52d8` |
-| `backup/ugv-day43-20261214-final` | Фінальний backup | tip commissioning |
+| `backup/ugv-day43-20261214-final` | Фінальний backup | `88b8c3e5acf4587493985a1fadda4c19186e3aab` |
 
 **Content SHA (fix+docs+probes):** `819100fdf727c9a44a7d25fcf6d4565aa3759f77`
 
@@ -48,3 +48,4 @@ git ls-remote origin feature/ugv-day43-vesc-commissioning
 git ls-remote origin backup/ugv-day43-20261214-final
 git ls-remote origin feature/ugv-day43-vesc-hmi
 ```
+

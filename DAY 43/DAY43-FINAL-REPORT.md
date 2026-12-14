@@ -1,9 +1,9 @@
-# DAY43 FINAL REPORT — 14.12.2026
+﻿# DAY43 FINAL REPORT — 14.12.2026
 
 **Статус дня: CLOSED (з відкритим offline-виправленням для DAY44)**  
 **Базовий SHA сесії:** `eb5f14beadaebfaa828646fb8fae8b5d7f296017`  
 **Фінальна tip closeout content:** `819100fdf727c9a44a7d25fcf6d4565aa3759f77`  
-**Backup:** `backup/ugv-day43-20261214-final` (після pin = tip commissioning).
+**Backup tip:** `88b8c3e5acf4587493985a1fadda4c19186e3aab` (ackup/ugv-day43-20261214-final).
 
 ## Що зроблено
 
@@ -44,3 +44,4 @@
 | `backup/ugv-day43-20261214-final` | = tip commissioning (+ індекс HMI) |
 
 Деталі SHA після push — у `DAY43-COMMIT-INDEX.md`.
+

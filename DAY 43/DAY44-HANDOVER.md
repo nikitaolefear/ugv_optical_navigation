@@ -1,4 +1,4 @@
-# DAY44 HANDOVER — CODEX LOCAL (після 14.12.2026)
+﻿# DAY44 HANDOVER — CODEX LOCAL (після 14.12.2026)
 
 Передача з Cursor DAY43 FINAL. **Не merge у main.**
 
@@ -38,7 +38,7 @@
 
 | Ref | SHA |
 |-----|-----|
-| `feature/ugv-day43-vesc-commissioning` | tip = `backup/ugv-day43-20261214-final` |
+| `feature/ugv-day43-vesc-commissioning` / `backup/ugv-day43-20261214-final` | `88b8c3e5acf4587493985a1fadda4c19186e3aab` |
 | Content (fix+docs) | `819100fdf727c9a44a7d25fcf6d4565aa3759f77` |
 | `feature/ugv-day43-vesc-hmi` | `ba86a5038ca38d60013bbb0202d1d5a2ed2c52d8` |
 | База сесії FINAL | `eb5f14beadaebfaa828646fb8fae8b5d7f296017` |
@@ -91,3 +91,4 @@ SSH: `ugvs2@192.168.110.60`, BatchMode, identity `%USERPROFILE%\.ssh\id_ed25519`
 - Приймання SERVICE MODE  
 - Фізичне обертання вивішених коліс (C→D, ramp лише після контрольованого spin+stop)  
 - Не змінювати VESC; не другий serial; не обхід захистів  
+
