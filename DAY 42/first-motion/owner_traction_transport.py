@@ -204,6 +204,8 @@ def evaluate_gates(ctx: dict | None) -> list[str]:
         reasons.append('TELEMETRY_LOST')
     if ctx.get('mode') == 0:
         reasons.append('NATIVE_MANUAL_THROTTLE_PATH')
+    elif ctx.get('mode') != 15:
+        reasons.append('GUIDED_REQUIRED')
     brake = ctx.get('brake_physical')
     if brake in (None, '', 'UNKNOWN'):
         reasons.append('BRAKE_UNCONFIRMED')

@@ -13,6 +13,7 @@ UNKNOWN = 'UNKNOWN'
 
 HOLD_MODE = 4
 MANUAL_MODE = 0
+GUIDED_MODE = 15
 DUTY_LIMIT = 0.02
 
 
@@ -26,9 +27,8 @@ def classify(snapshot: dict | None) -> str:
         return HOLD_ONLY
     if service == 3 and apply_only == 0 and mode == HOLD_MODE:
         return WEB_MANUAL
-    if service not in (3, None) and apply_only == 0 and mode == MANUAL_MODE:
-        return MISSION
-    if snap.get('mission_lua') is True and mode == MANUAL_MODE and apply_only == 0:
+    if (service == 0 and apply_only == 0 and mode == GUIDED_MODE
+            and snap.get('mission_lua') is True):
         return MISSION
     return UNKNOWN
 
@@ -58,8 +58,8 @@ def evaluate(snapshot: dict | None) -> dict:
     if profile == MISSION:
         if snap.get('web_manual_active') is True:
             blocks.append('WEB_MANUAL_ACTIVE')
-        if snap.get('mode') != MANUAL_MODE:
-            blocks.append('MISSION_MANUAL_REQUIRED')
+        if snap.get('mode') != GUIDED_MODE:
+            blocks.append('MISSION_GUIDED_REQUIRED')
         if snap.get('armed') is not True:
             blocks.append('DISARMED_GATE')
         if snap.get('apply_only') == 1:
