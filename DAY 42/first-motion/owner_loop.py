@@ -118,6 +118,9 @@ class ProductionTractionLoop:
         if snapshot.get('mode') == 0:
             self.brakes.request_apply('NATIVE_MANUAL_THROTTLE_PATH')
             return self._halt(fd, 'NATIVE_MANUAL_THROTTLE_PATH')
+        if snapshot.get('mode') != 15:
+            self.brakes.request_apply('GUIDED_REQUIRED')
+            return self._halt(fd, 'GUIDED_REQUIRED')
         phase = self.state.observe(snapshot)
         if phase['phase'] == MissionPhase.STOPPED.value:
             self.brakes.request_apply(phase['reason'] or 'STOP')
@@ -209,7 +212,7 @@ class ProductionTractionLoop:
             'cutoff_active': cutoff_active,
             'owner_fresh': extra.get('owner_fresh') is True,
             'rc_fresh': extra.get('rc_fresh') is True,
-            'mode': extra.get('mode', mode),
+            'mode': mode,
             'fault': extra.get('fault') is True,
             'hold_only': self.brakes.hold_only(),
             'heartbeat_fresh': heartbeat_fresh,

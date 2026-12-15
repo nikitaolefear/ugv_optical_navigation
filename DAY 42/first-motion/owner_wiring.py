@@ -63,6 +63,7 @@ def build_traction_snapshot(*, production=None, brake=None, nav=None, diagnostic
         'mode': status.get('mode'),
         'armed': status.get('armed') is True,
         'stop': status.get('stop_latch') is not False,
+        'cutoff_active': admissions.get('cutoff_active') is not False,
         'web_manual_active': status.get('web_manual_active') is True,
         'mission_lua': admissions.get('mission_lua') is True,
         'movement_permission': status.get('movement_allowed') is True,
