@@ -206,6 +206,21 @@ def parse_args(argv=None):
     if args.nav_mission_tx and (args.nav_bench_tx or not args.dynamic_mission_profile):
         parser.error('NAV_MISSION_TX requires mission storage and excludes the short bench TX profile')
     planar_tx = args.nav_bench_tx or args.nav_mission_tx
+    auto_hold = args.functional_brake_boot_id == 'current-hold-only'
+    if auto_hold:
+        if (not args.brake_hold_only or not args.web_disarm_socket
+                or not args.observe_brake_pwm or not args.externalnav_observe_only
+                or any((args.isolated_brake_cycle, args.web_arm_boot_id, args.externalnav_tx,
+                        args.enable_bench_hold, planar_tx, args.first_motion_traction,
+                        args.dynamic_mission_profile, args.externalnav_bench_profile,
+                        args.navigation_hold_watchdog, args.ch6_mode_change,
+                        args.local_ekf_bench_action, args.stage3_operator_mode))
+                or not os.path.isfile(args.inhibit_file)):
+            parser.error('Automatic HOLD-only requires passive observations and trusted inhibit')
+        with open('/proc/sys/kernel/random/boot_id', encoding='ascii') as boot_file:
+            args.functional_brake_boot_id = boot_file.read().strip()
+        if not args.functional_brake_boot_id:
+            parser.error('Current boot identity unavailable')
     pwm_enabled = args.observe_brake_pwm or args.brake_pwm_interval_us is not None
     if pwm_enabled and (not args.web_disarm_socket or args.enable_bench_hold or args.diagnostic_params or args.diagnostic_brake_params or args.export_pixhawk_params or
                         args.web_arm_boot_id):
@@ -222,6 +237,7 @@ def parse_args(argv=None):
         parser.error('Functional brake bench excludes Web ARM')
     # DAY44: ExternalNav TX may share HOLD-only functional brakes, and WEB MANUAL
     # isolated SERVICE, for VisOdom. Other isolated cycles stay TX-off.
+    # Automatic current-hold-only reboot path still forbids TX via auto_hold above.
     if (args.functional_brake_boot_id and args.externalnav_tx
             and (not args.brake_hold_only
                  or (args.isolated_brake_cycle
@@ -1103,6 +1119,8 @@ def main(*, interlock_io=None, native_interlock=None):
 
     @page_app.post('/api/service/enter')
     def service_enter_route():
+        if args.isolated_brake_cycle != 'VESC_ISOLATED_WEB_MANUAL':
+            return jsonify(ok=False, reason='SEPARATE_WEB_MANUAL_ADMISSION_REQUIRED'), 403
         from flask import request as _req
         body = _req.get_json(silent=True) or {}
         return jsonify(service_mode.enter(

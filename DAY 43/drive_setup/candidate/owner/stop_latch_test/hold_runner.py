@@ -10,8 +10,14 @@ from werkzeug.serving import make_server
 from web_hmi.app import create_app as telemetry_app
 from web_hmi.pixhawk_telemetry import PixhawkTelemetry
 from vesc_rtdata import CanForwardGate
+from vesc_conf import ConfReader
 from web_hmi.pixhawk_owner_client import open_with_owner_helper
 from stop_latch_test.hold_bench import HoldBench, hold_sender
+from stop_latch_test.bench_motor_test import BenchMotorTest  # DAY43_BENCH_MOTOR_TEST
+try:
+    from stop_latch_test.motor_test_journal import MotorTestJournal  # DAY43_MT_JOURNAL
+except ImportError:
+    from motor_test_journal import MotorTestJournal  # deployed beside hold_runner
 from stop_latch_test.stop_latch import monitor
 from stop_latch_test.server import create_app
 
@@ -200,6 +206,21 @@ def parse_args(argv=None):
     if args.nav_mission_tx and (args.nav_bench_tx or not args.dynamic_mission_profile):
         parser.error('NAV_MISSION_TX requires mission storage and excludes the short bench TX profile')
     planar_tx = args.nav_bench_tx or args.nav_mission_tx
+    auto_hold = args.functional_brake_boot_id == 'current-hold-only'
+    if auto_hold:
+        if (not args.brake_hold_only or not args.web_disarm_socket
+                or not args.observe_brake_pwm or not args.externalnav_observe_only
+                or any((args.isolated_brake_cycle, args.web_arm_boot_id, args.externalnav_tx,
+                        args.enable_bench_hold, planar_tx, args.first_motion_traction,
+                        args.dynamic_mission_profile, args.externalnav_bench_profile,
+                        args.navigation_hold_watchdog, args.ch6_mode_change,
+                        args.local_ekf_bench_action, args.stage3_operator_mode))
+                or not os.path.isfile(args.inhibit_file)):
+            parser.error('Automatic HOLD-only requires passive observations and trusted inhibit')
+        with open('/proc/sys/kernel/random/boot_id', encoding='ascii') as boot_file:
+            args.functional_brake_boot_id = boot_file.read().strip()
+        if not args.functional_brake_boot_id:
+            parser.error('Current boot identity unavailable')
     pwm_enabled = args.observe_brake_pwm or args.brake_pwm_interval_us is not None
     if pwm_enabled and (not args.web_disarm_socket or args.enable_bench_hold or args.diagnostic_params or args.diagnostic_brake_params or args.export_pixhawk_params or
                         args.web_arm_boot_id):
@@ -216,6 +237,7 @@ def parse_args(argv=None):
         parser.error('Functional brake bench excludes Web ARM')
     # DAY44: ExternalNav TX may share HOLD-only functional brakes, and WEB MANUAL
     # isolated SERVICE, for VisOdom. Other isolated cycles stay TX-off.
+    # Automatic current-hold-only reboot path still forbids TX via auto_hold above.
     if (args.functional_brake_boot_id and args.externalnav_tx
             and (not args.brake_hold_only
                  or (args.isolated_brake_cycle
@@ -286,6 +308,8 @@ def main(*, interlock_io=None, native_interlock=None):
         from pymavlink.dialects.v20 import ardupilotmega as mav
         encoder=mav.MAVLink(None,srcSystem=255,srcComponent=190)
     vesc_forward = CanForwardGate(encoder)
+    vesc_conf = ConfReader()
+    reader.can_frame_observer = vesc_conf.observe_mavlink
     diagnostics=Diagnostics(reader,encoder,query=args.diagnostic_params,
                             brake_query=args.diagnostic_brake_params, export_params=args.export_pixhawk_params,
                             pwm_observe=(args.observe_brake_pwm or args.brake_pwm_interval_us is not None),
@@ -805,6 +829,8 @@ def main(*, interlock_io=None, native_interlock=None):
         last_bench_sync = None
         auto_bench_tick_ok = False
         owner_heartbeat = None
+        # Filled after ServiceMode construction; used to pause UGVSTOPC1 during MT window.
+        service_mode_ref = {'svc': None}
         if args.gcs_heartbeat_bench:
             owner_heartbeat = build_owner_heartbeat(reader.clock, encoder,
                 mav.MAVLink_heartbeat_message(
@@ -815,7 +841,8 @@ def main(*, interlock_io=None, native_interlock=None):
             guarded.tick(fd)
             if brake is not None:
                 brake.tick(fd)
-            if stop_cutoff is not None:
+            svc = service_mode_ref.get('svc')
+            if stop_cutoff is not None and not (svc is not None and svc.suppress_cutoff_tx()):
                 if enable_stop_cutoff_tx is not None:
                     enable_stop_cutoff_tx(stop_cutoff)
                 stop_cutoff.tick(fd)
@@ -872,6 +899,17 @@ def main(*, interlock_io=None, native_interlock=None):
                     stop_latch=bool(stop_state is not None and stop_state.stop_latch is True),
                     inhibit=os.path.isfile(args.inhibit_file),
                 )
+            if vesc_conf is not None:
+                hb = reader.messages.get('HEARTBEAT')
+                stop_state = production.core.snapshot() if production is not None else None
+                vesc_conf.tick(
+                    fd,
+                    encoder,
+                    hold=bool(hb and hb[1].custom_mode == 4),
+                    disarmed=bool(hb and not (hb[1].base_mode & 128)),
+                    stop_latch=bool(stop_state is not None and stop_state.stop_latch is True),
+                    inhibit=os.path.isfile(args.inhibit_file),
+                )
 
             if owner_heartbeat is not None:
                 status = operator_status()
@@ -901,6 +939,110 @@ def main(*, interlock_io=None, native_interlock=None):
                 inhibit_file=args.inhibit_file, hold_only=bool(args.brake_hold_only),
                 admitted=True, stop_cutoff=stop_cutoff)
             reader.bench_tick = owner_tick
+        # DAY43_BENCH_MOTOR_TEST + SERVICE MODE: gated DO_MOTOR_TEST on sole Owner FD.
+        # Session starts inactive after every Owner process start / reboot.
+        bench_mt = BenchMotorTest()
+        mt_journal = MotorTestJournal(
+            Path('/home/ugvs2/.local/state/ugv-hmi/motor-test-journal.jsonl'))
+        try:
+            from stop_latch_test.service_mode import ServiceMode  # DAY43_SERVICE_MODE
+        except ImportError:
+            from service_mode import ServiceMode  # deployed beside hold_runner
+        service_mode = ServiceMode(
+            boot_id=Path('/proc/sys/kernel/random/boot_id').read_text(encoding='ascii').strip(),
+            bench_mt=bench_mt,
+            production=production,
+            inhibit_file=args.inhibit_file,
+        )
+        service_mode_ref['svc'] = service_mode
+        bench_mt.enable(False)
+        # GPIO / physical STOP: clear timed MT and exit service session.
+        _prev_gpio = gpio_observer
+        def gpio_observer(contact, observed_at, _prev=_prev_gpio, _svc=service_mode):
+            if contact != 'RELEASED':
+                _svc.emergency_stop(reason=f'GPIO_{contact}')
+            if _prev is not None:
+                _prev(contact, observed_at)
+        _bench_prev_tick = reader.bench_tick
+        def service_bench_tick(fd, _prev=_bench_prev_tick, _mt=bench_mt, _svc=service_mode):
+            # Emit timed UGVSRVMT01 before the main tick (which may skip UGVSTOPC1).
+            _svc.tick(fd, encoder)
+            # Owner auto-KEEP while SERVICE MODE holds a RELEASE lease (survives helper death).
+            _svc.tick_release_keep()
+            if _prev is not None:
+                _prev(fd)
+            guards = dict(
+                service_enabled=bool(_svc.active),
+                sole_serial=True,
+                disarmed=True,
+                inhibit=os.path.isfile(args.inhibit_file),
+                hold_mode=True,
+                stop_latched=True,
+            )
+            try:
+                item = reader.messages.get('HEARTBEAT')
+                if item is not None:
+                    hb = item[1]
+                    guards['hold_mode'] = hb.custom_mode == 4
+                    guards['disarmed'] = not bool(hb.base_mode & 128)
+                if production is not None:
+                    snap = production.status(0, 'diagnostic', '')
+                    guards['stop_latched'] = bool(snap.get('stop_latch'))
+            except Exception:
+                pass
+            before = _mt.status().get('last')
+            _mt.tick(fd, encoder, guards=guards)
+            after = _mt.status().get('last')
+            if after is not None and after != before and after.get('kind') == 'MOTOR_TEST':
+                mt_journal.record(
+                    'MOTOR_TEST_TX',
+                    ok=after.get('ok'),
+                    reason=after.get('reason'),
+                    motor=after.get('motor'),
+                    throttle_pct=after.get('throttle_pct'),
+                    duration_s=after.get('duration_s'),
+                    instance=after.get('instance'),
+                    sent_at=after.get('sent_at'),
+                    service=_svc.status(),
+                )
+            # Journal RX only while SERVICE MT window is open (avoid flood).
+            st = _svc.status()
+            if st.get('mt_deadline') or (after and after.get('kind') == 'MOTOR_TEST'):
+                try:
+                    ack = reader.messages.get('COMMAND_ACK')
+                    if ack is not None:
+                        msg = ack[1]
+                        if getattr(msg, 'command', None) in (209, 400, 401):
+                            mt_journal.record(
+                                'COMMAND_ACK',
+                                command=int(msg.command),
+                                result=int(getattr(msg, 'result', -1)),
+                            )
+                    hb = reader.messages.get('HEARTBEAT')
+                    if hb is not None:
+                        base = int(hb[1].base_mode)
+                        mt_journal.record(
+                            'ARM_STATE',
+                            armed=bool(base & 128),
+                            custom_mode=int(hb[1].custom_mode),
+                        )
+                    servo = reader.messages.get('SERVO_OUTPUT_RAW')
+                    if servo is not None:
+                        s = servo[1]
+                        mt_journal.record(
+                            'SERVO_OUTPUT_RAW',
+                            servo2=int(getattr(s, 'servo2_raw', 0) or 0),
+                            servo3=int(getattr(s, 'servo3_raw', 0) or 0),
+                        )
+                    # VESC RTData (duty/rpm) via owner diagnostics snapshot when present.
+                    if diagnostics is not None:
+                        snap = diagnostics.snapshot() or {}
+                        vr = snap.get('vesc_rtdata') or snap.get('vesc') or {}
+                        if vr:
+                            mt_journal.record('VESC_RTDATA', left=vr.get('left'), right=vr.get('right'))
+                except Exception:
+                    pass
+        reader.bench_tick = service_bench_tick
         stop_operations = {'STOP_STATUS': production.status}
         if not args.brake_hold_only:
             stop_operations['STOP_RESET'] = production.reset
@@ -956,6 +1098,155 @@ def main(*, interlock_io=None, native_interlock=None):
     if navigation_hold is not None:
         page_app.add_url_rule('/api/navigation-hold', 'navigation_hold',
                               lambda: jsonify(navigation_hold.snapshot()), methods=['GET'])
+    # DAY43_BENCH_MOTOR_TEST + SERVICE MODE loopback routes
+    if 'bench_mt' not in locals():
+        bench_mt = BenchMotorTest()
+    if 'service_mode' not in locals():
+        try:
+            from stop_latch_test.service_mode import ServiceMode as _SM
+        except ImportError:
+            from service_mode import ServiceMode as _SM
+        service_mode = _SM(
+            boot_id=Path('/proc/sys/kernel/random/boot_id').read_text(encoding='ascii').strip(),
+            bench_mt=bench_mt,
+            production=production,
+            inhibit_file=args.inhibit_file,
+        )
+
+    @page_app.get('/api/service/status')
+    def service_status_route():
+        return jsonify(service_mode.status())
+
+    @page_app.post('/api/service/enter')
+    def service_enter_route():
+        if args.isolated_brake_cycle != 'VESC_ISOLATED_WEB_MANUAL':
+            return jsonify(ok=False, reason='SEPARATE_WEB_MANUAL_ADMISSION_REQUIRED'), 403
+        from flask import request as _req
+        body = _req.get_json(silent=True) or {}
+        return jsonify(service_mode.enter(
+            actor_id=int(body.get('actor_id') or 43),
+            actor=str(body.get('actor') or 'day43-service'),
+        ))
+
+    @page_app.post('/api/service/exit')
+    def service_exit_route():
+        from flask import request as _req
+        body = _req.get_json(silent=True) or {}
+        return jsonify(service_mode.exit(
+            actor_id=int(body.get('actor_id') or 43),
+            actor=str(body.get('actor') or 'day43-service'),
+            request_id=body.get('request_id'),
+        ))
+
+    @page_app.post('/api/service/stop')
+    def service_stop_route():
+        from flask import request as _req
+        body = _req.get_json(silent=True) or {}
+        if body.get('emergency'):
+            return jsonify(service_mode.emergency_stop(str(body.get('reason') or 'EMERGENCY_STOP')))
+        return jsonify(service_mode.stop_test(str(body.get('reason') or 'STOP_TEST')))
+
+    @page_app.get('/api/service/telemetry')
+    def service_telemetry_route():
+        # VESC both sides via existing owner-diagnostics / shared telemetry shape.
+        snap = diagnostics.snapshot() if diagnostics is not None else {}
+        tel = {}
+        try:
+            import urllib.request as _u
+            import json as _j
+            with _u.urlopen('http://127.0.0.1:8082/api/telemetry', timeout=2) as resp:
+                tel = _j.loads(resp.read().decode() or '{}')
+        except Exception as exc:  # noqa: BLE001
+            tel = {'error': type(exc).__name__}
+        vr = (tel.get('vesc_rtdata') or {})
+        return jsonify({
+            'service': service_mode.status(),
+            'brake_pwm': snap.get('brake_pwm') or {},
+            'left': vr.get('left'),
+            'right': vr.get('right'),
+            'sole_serial_owner': vr.get('sole_serial_owner'),
+            'armed': tel.get('armed'),
+        })
+
+    @page_app.post('/api/bench/motor-test')
+    def bench_motor_test_route():
+        from flask import request as _req
+        body = _req.get_json(silent=True) or {}
+        # Prefer SERVICE MODE gated path (timed UGVSRVMT01 + DO_MOTOR_TEST).
+        return jsonify(service_mode.request_motor_test(
+            body.get('motor'),
+            float(body.get('throttle_pct', 5)),
+            float(body.get('duration_s', 1)),
+        ))
+
+    @page_app.post('/api/bench/param-set')
+    def bench_param_set_route():
+        from flask import request as _req
+        body = _req.get_json(silent=True) or {}
+        # One-time install helper only; not required for enter/exit after SERVICE=3.
+        if not service_mode.active and not bool(args.isolated_brake_cycle):
+            return jsonify(ok=False, reason='SERVICE_MODE_INACTIVE')
+        bench_mt.enable(True)
+        try:
+            return jsonify(bench_mt.request_param_set(body.get('name'), float(body.get('value'))))
+        finally:
+            if not service_mode.active:
+                bench_mt.enable(False)
+
+    @page_app.post('/api/bench/scripting-restart')
+    def bench_scripting_restart_route():
+        if not service_mode.active and not bool(args.isolated_brake_cycle):
+            return jsonify(ok=False, reason='SERVICE_MODE_INACTIVE')
+        bench_mt.enable(True)
+        try:
+            return jsonify(bench_mt.request_scripting_restart())
+        finally:
+            if not service_mode.active:
+                bench_mt.enable(False)
+
+    @page_app.get('/api/bench/motor-test/status')
+    def bench_motor_test_status():
+        return jsonify(dict(bench_mt.status(), service=service_mode.status()))
+
+    @page_app.get('/api/bench/stop-reset-status')
+    def bench_stop_reset_status():
+        # WEB MANUAL keeps Owner stop_latch; production.reset is intentionally
+        # unavailable under --brake-hold-only. Surface blockers without bypass.
+        if production is None:
+            return jsonify(ok=False, reason='OWNER_UNAVAILABLE', reset_available=False)
+        snap = production.status(43, 'day43-bench', '00000000-0000-4000-8000-000000000001')
+        return jsonify({
+            'ok': True,
+            'stop_latch': snap.get('stop_latch'),
+            'reset_available': snap.get('reset_available'),
+            'blocking_reasons': snap.get('blocking_reasons'),
+            'stop_reset_registered': (not args.brake_hold_only),
+            'service_mode': service_mode.status(),
+            'note': 'WEB_MANUAL_KEEPS_STOP_LATCH; Lua STOP clears via RESET_RELEASE / UGVSTOPC1',
+        })
+
+    @page_app.post('/api/bench/brakes/<action>')
+    def bench_brakes_route(action):
+        from flask import request as _req
+        import uuid as _uuid
+        if production is None:
+            return jsonify(ok=False, reason='BRAKE_CONTROL_UNAVAILABLE'), 503
+        if action in ('release', 'keep') and not service_mode.active:
+            return jsonify(ok=False, reason='SERVICE_MODE_INACTIVE'), 403
+        op = {'apply': 'BRAKE_APPLY', 'release': 'BRAKE_RELEASE', 'keep': 'BRAKE_WEB_KEEP'}.get(action)
+        if op is None:
+            return jsonify(ok=False, reason='INVALID_ACTION'), 404
+        body = _req.get_json(silent=True) or {}
+        request_id = body.get('request_id') or str(_uuid.uuid4())
+        actor_id = int(body.get('actor_id') or 43)
+        actor = str(body.get('actor') or 'day43-bench')
+        reply = production.web_brake(op, actor_id, actor, request_id)
+        if action == 'release' and reply.get('state') == 'REQUESTED':
+            service_mode.note_release(request_id, actor_id=actor_id, actor=actor)
+        elif action == 'apply':
+            service_mode.note_apply()
+        return jsonify(dict(reply, ok=reply.get('state') == 'REQUESTED',
+                            service=service_mode.status()))
     page = make_server('127.0.0.1', 8084, page_app, threaded=True)
     threading.Thread(target=page.serve_forever, daemon=True).start()
     gpio.start()

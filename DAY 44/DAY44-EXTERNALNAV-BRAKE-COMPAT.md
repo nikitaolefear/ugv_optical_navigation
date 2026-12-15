@@ -72,3 +72,9 @@ python -m unittest "DAY 44.test_externalnav_brake_compat" -v
 - Prior tip: `f00e86aac4f20ab350dd7abdd1acaf007c11e1c6`
 - Content (WEB MANUAL TX gates + tests + docs): `85c9a19dac4c64b3a10fe605364d674ebaf01e74`
 - Verified tip before this confirmation: `38469c1eba801ea05bcbda5a3fc0481a6051f35d`
+
+## 8. Інтеграція з прийнятим SERVICE MODE
+
+Див. `DAY 44/DAY44-EXTERNALNAV-SERVICE-INTEGRATION.md`. Кандидат перебазовано
+на прийнятий live `hold_runner` `1ad54b61…` / SERVICE `88a631f…`, зі
+збереженим enter-guard і `current-hold-only`, плюс гейти WEB MANUAL TX.

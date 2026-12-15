@@ -1,6 +1,7 @@
-"""Offline DAY44: ExternalNav TX may share HOLD-only functional brakes.
+"""Offline DAY44: ExternalNav TX + accepted SERVICE MODE hold_runner.
 
-Isolated brake cycles, Web ARM, VisOdom/failsafe paths are unchanged.
+Keeps SERVICE enter guard and automatic current-hold-only. Allows TX with
+HOLD-only or VESC_ISOLATED_WEB_MANUAL only. Other isolated cycles stay TX-off.
 """
 from __future__ import annotations
 
@@ -186,6 +187,39 @@ class ExternalNavBrakeCompatTests(unittest.TestCase):
             with self.subTest(owner=name):
                 with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                     parse_args(argv)
+
+    def test_automatic_hold_only_still_rejects_externalnav_tx(self):
+        argv = [
+            '--journal', 'unused',
+            '--web-disarm-socket', 'unused',
+            '--web-disarm-db', 'unused',
+            '--web-disarm-client-uid', '999',
+            '--web-disarm-client-gid', '983',
+            '--functional-brake-boot-id', 'current-hold-only',
+            '--brake-hold-only',
+            '--observe-brake-pwm',
+            '--externalnav-tx',
+            '--inhibit-file', str(ROOT / 'DAY 44' / 'test_externalnav_brake_compat.py'),
+        ]
+        for name, parse_args in self.parsers:
+            with self.subTest(owner=name):
+                with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                    parse_args(argv)
+
+    def test_accepted_service_enter_guard_preserved(self):
+        for path in CANDIDATES:
+            text = path.read_text(encoding='utf-8')
+            with self.subTest(owner=path.name):
+                self.assertIn(
+                    "if args.isolated_brake_cycle != 'VESC_ISOLATED_WEB_MANUAL':",
+                    text,
+                )
+                self.assertIn('SEPARATE_WEB_MANUAL_ADMISSION_REQUIRED', text)
+                self.assertIn("functional_brake_boot_id == 'current-hold-only'", text)
+
+    def test_candidate_twins_identical(self):
+        a, b = (path.read_bytes() for path in CANDIDATES)
+        self.assertEqual(a, b)
 
 
 if __name__ == '__main__':
