@@ -14,7 +14,8 @@ UNKNOWN = 'UNKNOWN'
 HOLD_MODE = 4
 MANUAL_MODE = 0
 GUIDED_MODE = 15
-DUTY_LIMIT = 0.02
+DUTY_LIMIT = 0.05
+HARD_CEILING = 0.15
 
 
 def classify(snapshot: dict | None) -> str:
@@ -43,20 +44,30 @@ def evaluate(snapshot: dict | None) -> dict:
         blocks.append('STOP_CUTOFF')
     if snap.get('mode') == MANUAL_MODE and snap.get('cutoff_active') is not False:
         blocks.append('NATIVE_MANUAL_THROTTLE_PATH')
-    if snap.get('duty_limit', DUTY_LIMIT) != DUTY_LIMIT:
-        blocks.append('DUTY_LIMIT_CHANGED')
+    duty_limit = snap.get('duty_limit', DUTY_LIMIT)
+    try:
+        duty_limit = float(duty_limit)
+    except (TypeError, ValueError):
+        duty_limit = DUTY_LIMIT
+        blocks.append('DUTY_LIMIT')
+    if not (0 < duty_limit <= HARD_CEILING + 1e-12):
+        blocks.append('DUTY_LIMIT')
+        duty_limit = DUTY_LIMIT
     if snap.get('steering') not in (None, 0, 0.0):
         blocks.append('TURN_FORBIDDEN')
     if profile == HOLD_ONLY:
         blocks.append('HOLD_ONLY')
     if profile == WEB_MANUAL:
-        blocks.append('WEB_MANUAL_TRACTION_ZERO')
-        if snap.get('mode') != HOLD_MODE:
+        # WEB MANUAL stays traction-zero unless a short traction permit is active
+        # (handled by Lua + Owner permit wire; profile still reports WEB_MANUAL).
+        if snap.get('traction_permit_active') is not True:
+            blocks.append('WEB_MANUAL_TRACTION_ZERO')
+        if snap.get('mode') != HOLD_MODE and snap.get('traction_permit_active') is not True:
             blocks.append('WEB_MANUAL_HOLD_REQUIRED')
-        if snap.get('armed') is True:
+        if snap.get('armed') is True and snap.get('traction_permit_active') is not True:
             blocks.append('WEB_MANUAL_DISARMED_REQUIRED')
     if profile == MISSION:
-        if snap.get('web_manual_active') is True:
+        if snap.get('web_manual_active') is True and snap.get('traction_permit_active') is not True:
             blocks.append('WEB_MANUAL_ACTIVE')
         if snap.get('mode') != GUIDED_MODE:
             blocks.append('MISSION_GUIDED_REQUIRED')
@@ -68,9 +79,14 @@ def evaluate(snapshot: dict | None) -> dict:
         blocks.append('PROFILE_UNCONFIRMED')
     if snap.get('auto_transition') is True:
         blocks.append('PROFILE_TRANSITION_NOT_AUTOMATIC')
+    permit_session = snap.get('traction_permit_active') is True
     traction_allowed = (
-        profile == MISSION
-        and not blocks
+        (
+            (profile == MISSION and not blocks)
+            or (permit_session and snap.get('mode') == GUIDED_MODE
+                and snap.get('armed') is True
+                and 'STOP' not in blocks and 'STOP_CUTOFF' not in blocks)
+        )
         and snap.get('movement_permission') is True
         and snap.get('inhibit') is False
         and snap.get('brake_physical') in ('RELEASED', 'READY')
@@ -81,7 +97,7 @@ def evaluate(snapshot: dict | None) -> dict:
         'blocks': blocks,
         'traction_allowed': traction_allowed,
         'web_manual_traction': 0,
-        'duty_limit': DUTY_LIMIT,
+        'duty_limit': duty_limit,
         'auto_resume': False,
         'auto_transition': False,
     }

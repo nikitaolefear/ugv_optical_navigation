@@ -20,7 +20,7 @@ from linear_traction_mission import (  # noqa: E402
     LinearTractionMission,
     unlocked_locks,
 )
-from linear_controller import PoseSample, VESC_DUTY_LIMIT  # noqa: E402
+from linear_controller import PoseSample  # noqa: E402
 from owner_traction_transport import (  # noqa: E402
     LEASE_S,
     OwnerTractionTransport,
@@ -47,8 +47,6 @@ class ProductionTractionLoop:
             raise TractionRefused('OWNER_REQUIRED')
         if getattr(owner, 'traction_loop', None) is not None:
             raise TractionRefused('OWNER_ALREADY_HAS_TRACTION_LOOP')
-        if VESC_DUTY_LIMIT != 0.02:
-            raise TractionRefused('DUTY_LIMIT_CHANGED')
         self.owner = owner
         self.reader = reader
         self.nav = nav

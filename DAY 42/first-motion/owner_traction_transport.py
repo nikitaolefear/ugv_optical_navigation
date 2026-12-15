@@ -23,8 +23,6 @@ _LINEAR = _ROOT / 'DAY 34' / 'patches' / 'linear-motion'
 if str(_LINEAR) not in sys.path:
     sys.path.insert(0, str(_LINEAR))
 
-from linear_controller import VESC_DUTY_LIMIT  # noqa: E402
-
 # Existing Owner encoder identity (brake_link.py, web_manual_link.py).
 OWNER_SYS = 255
 OWNER_COMP = 190
@@ -32,9 +30,30 @@ NAMED_VALUE_INT_ID = 252
 # 10-byte NAMED_VALUE_INT name. Parallel to UGVWEBMAN1 on the same msgid.
 WIRE_NAME = b'UGVTRACTN1'
 DUTY_SCALE = 10000
-MAX_MILLI = 200  # 0.02 * 10000. Reject anything outside this.
+# Experimental DAY44 ceiling (VESC firmware unchanged). Env/admit may lower.
+HARD_CEILING = 0.15
+DEFAULT_DUTY_LIMIT = 0.05
 LEASE_S = 0.350
 SOURCE = 'AUTO'
+
+
+def configured_duty_limit(ctx: dict | None = None) -> float:
+    ctx = ctx if isinstance(ctx, dict) else {}
+    raw = ctx.get('duty_limit')
+    if raw is None:
+        env = os.environ.get('UGV_DUTY_LIMIT')
+        raw = float(env) if env not in (None, '') else DEFAULT_DUTY_LIMIT
+    try:
+        limit = float(raw)
+    except (TypeError, ValueError):
+        raise TractionRefused('DUTY_LIMIT')
+    if not math.isfinite(limit) or limit <= 0 or limit > HARD_CEILING + 1e-12:
+        raise TractionRefused('DUTY_LIMIT')
+    return limit
+
+
+def max_milli(ctx: dict | None = None) -> int:
+    return int(round(configured_duty_limit(ctx) * DUTY_SCALE))
 # mavlink_msg_named_value_int.h CRC_EXTRA. Same message brake_link.py packs.
 NAMED_VALUE_INT_CRC_EXTRA = 44
 MAVLINK2_MAGIC = 0xFD
@@ -45,24 +64,25 @@ class TractionRefused(ValueError):
     pass
 
 
-def milliduty(duty: float) -> int:
-    """Map signed VESC duty to the int32 milliduty field. Does not raise the cap."""
-    if VESC_DUTY_LIMIT != 0.02:
-        raise TractionRefused('DUTY_LIMIT_CHANGED')
+def milliduty(duty: float, ctx: dict | None = None) -> int:
+    """Map signed VESC duty to the int32 milliduty field within experimental ceiling."""
+    limit = configured_duty_limit(ctx)
     if not isinstance(duty, (int, float)) or isinstance(duty, bool) or not math.isfinite(duty):
         raise TractionRefused('DUTY_NOT_FINITE')
-    if abs(duty) > VESC_DUTY_LIMIT + 1e-12:
+    if abs(duty) > limit + 1e-12:
         raise TractionRefused('DUTY_LIMIT')
     milli = int(round(float(duty) * DUTY_SCALE))
-    if milli < -MAX_MILLI or milli > MAX_MILLI:
+    cap = max_milli(ctx)
+    if milli < -cap or milli > cap:
         raise TractionRefused('DUTY_LIMIT')
     return milli
 
 
-def duty_from_milli(milli: int) -> float:
+def duty_from_milli(milli: int, ctx: dict | None = None) -> float:
     if not isinstance(milli, int) or isinstance(milli, bool):
         raise TractionRefused('MILLI_NOT_INT')
-    if milli < -MAX_MILLI or milli > MAX_MILLI:
+    cap = max_milli(ctx)
+    if milli < -cap or milli > cap:
         raise TractionRefused('DUTY_LIMIT')
     return milli / float(DUTY_SCALE)
 
@@ -126,7 +146,8 @@ def write_owner_fd(fd, packet, write=None):
 
 
 def pack_milliduty(milli: int, *, now_s: float = 0.0, encoder=None) -> bytes:
-    if milli < -MAX_MILLI or milli > MAX_MILLI:
+    hard = int(round(HARD_CEILING * DUTY_SCALE))
+    if milli < -hard or milli > hard:
         raise TractionRefused('DUTY_LIMIT')
     link = owner_encoder(encoder)
     link.sync_from_peer()
@@ -232,8 +253,8 @@ class OwnerTractionTransport:
     """Writes milliduty NAMED_VALUE_INT frames onto a caller-supplied Owner fd."""
 
     def __init__(self, encoder=None, write=None):
-        if VESC_DUTY_LIMIT != 0.02:
-            raise TractionRefused('DUTY_LIMIT_CHANGED')
+        # Probe default experimental ceiling; refuse only if env/default invalid.
+        configured_duty_limit({})
         self.encoder = owner_encoder(encoder)
         self.write = write
         self.published_bytes = 0
@@ -266,7 +287,7 @@ class OwnerTractionTransport:
                 blocks = ['STOP']
         else:
             try:
-                milliduty(duty)
+                milliduty(duty, ctx)
             except TractionRefused as exc:
                 duty = 0.0
                 blocks = [str(exc)]
@@ -283,7 +304,7 @@ class OwnerTractionTransport:
         if blocks:
             duty = 0.0
         try:
-            milli = milliduty(duty)
+            milli = milliduty(duty, ctx)
         except TractionRefused as exc:
             self.published_bytes = 0
             self.last_reason = str(exc)
@@ -292,7 +313,7 @@ class OwnerTractionTransport:
             self.published_bytes = 0
             self.last_milli = milli
             self.last_reason = blocks[0] if blocks else 'NO_OWNER_FD'
-            return self._result(False, 0, blocks or ['NO_OWNER_FD'], duty_from_milli(milli))
+            return self._result(False, 0, blocks or ['NO_OWNER_FD'], duty_from_milli(milli, ctx))
         packet = pack_milliduty(milli, now_s=float(ctx.get('now_s') or 0.0), encoder=self.encoder)
         try:
             written = write_owner_fd(fd, packet, write=self.write)
@@ -304,7 +325,7 @@ class OwnerTractionTransport:
             self.published_bytes = 0
             self.last_milli = milli
             self.last_reason = blocks[0] if blocks else 'NO_OWNER_FD'
-            return self._result(False, 0, blocks or ['NO_OWNER_FD'], duty_from_milli(milli))
+            return self._result(False, 0, blocks or ['NO_OWNER_FD'], duty_from_milli(milli, ctx))
         if written != len(packet):
             self.published_bytes = 0
             self.last_reason = 'PARTIAL_WRITE'

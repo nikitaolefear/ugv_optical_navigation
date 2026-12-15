@@ -112,6 +112,7 @@ class OwnerCutoffHook:
         self.cutoff = OwnerStopCutoff(encoder=encoder, live_tx=DEFAULT_LIVE_TX)
         self.persist_dir = PERSIST_DIR
         self.last = {}
+        self.motion_admit = {}
 
     def enable_live_tx(self, *, install_admitted=False, live_tx_admitted=False,
                        install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER,
@@ -135,13 +136,62 @@ class OwnerCutoffHook:
                 ctx['now_s'] = float(self.reader.clock())
             except Exception:
                 ctx['now_s'] = 0.0
+        # Boot-bound motion admit may clear fail-closed unknowns for permit gate
+        # only. Absolute STOP / inhibit / link-loss stay cut in OwnerStopCutoff.
+        admit = getattr(self, 'motion_admit', None)
+        if isinstance(admit, dict) and admit.get('traction_permit') is True:
+            if admit.get('stop_latch') is False:
+                ctx['stop_latch'] = False
+            if admit.get('inhibit') is False:
+                ctx['inhibit'] = False
+            if admit.get('owner_fresh') is True:
+                ctx['owner_fresh'] = True
+            if admit.get('rc_fresh') is True:
+                ctx['rc_fresh'] = True
+            if admit.get('movement_permission') is True:
+                ctx['movement_permission'] = True
+            if admit.get('lease_fresh') is True:
+                ctx['lease_fresh'] = True
+            if admit.get('gpio17_fresh') is True:
+                ctx['gpio17_fresh'] = True
+            if admit.get('gpio17_released') is True:
+                ctx['gpio17_released'] = True
+            if admit.get('disarmed') is False:
+                ctx['disarmed'] = False
+            if admit.get('hold') is False:
+                ctx['hold'] = False
+            if admit.get('brake_apply_command') is False:
+                ctx['brake_apply_command'] = False
+            if admit.get('physical_cd_isolated') is True:
+                ctx['physical_cd_isolated'] = True
+            if admit.get('fault') is False:
+                ctx['fault'] = False
+            if admit.get('heartbeat_fresh') is True:
+                ctx['heartbeat_fresh'] = True
+            if admit.get('telemetry_fresh') is True:
+                ctx['telemetry_fresh'] = True
+            ctx['previous_cutoff'] = False
+            ctx['explicit_reset'] = True
         self.last = self.cutoff.tick(fd, ctx)
         self.last['hook_live_tx'] = self.cutoff.live_tx
-        self.last['decision'] = evaluate_cutoff(ctx)
+        # Preserve permit-opened decision from OwnerStopCutoff when active.
+        if self.last.get('traction_authority') is not True:
+            self.last['decision'] = evaluate_cutoff(ctx)
         self.last['persist'] = persist_status(self.persist_dir)
         self.last['motion_admitted'] = persistent_motion_admitted(self.persist_dir)
-        self.last['traction_blocked'] = True
+        self.last['traction_blocked'] = self.last.get('traction_authority') is not True
         return self.last
+
+    def start_permit(self, *, duration_s: float, operator_command: bool = False,
+                     motion_admit: dict | None = None) -> dict:
+        if motion_admit is not None:
+            self.motion_admit = dict(motion_admit)
+        return self.cutoff.start_permit(
+            duration_s=duration_s, operator_command=operator_command,
+        )
+
+    def stop_permit(self, reason: str = 'STOP') -> dict:
+        return self.cutoff.stop_permit(reason)
 
 
 def maybe_enable_live_tx(hook, *, install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER,

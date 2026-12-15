@@ -2,10 +2,12 @@
 -- DAY43 service-3 compatible autoload: single /APM/scripts/ugv_brake.lua.
 -- Adds UGVB_SERVICE=3 / UGVWEBMAN1 WEB MANUAL (self-contained; no modules require).
 -- STOP cutoff forces HOLD (mode 4) and DISARM and blocks traction. It does not ARM.
--- Missing or stale Owner packet UGVSTOPC1 is CUTOFF for the default path.
--- SERVICE MODE adds timed motor-test permit wire UGVSRVMT01 (1..5000 ms window).
--- UGVSTOPC1 / STOP always clears UGVSRVMT01 immediately (no auto-resume).
--- WEB MANUAL may RELEASE brakes while DISARMED; traction stays 0 unless UGVSRVMT01.
+-- Default path: missing Owner authority is CUTOFF. Active UGVSTOPC1=1 always cuts.
+-- Short confirmed traction permit UGVTRPRM01 (1..5000 ms) may clear the latch during
+-- an admitted motion session. It never overrides an active STOP command.
+-- SERVICE MODE still adds timed motor-test permit wire UGVSRVMT01 (1..5000 ms).
+-- UGVSTOPC1 / STOP always clears UGVSRVMT01 and UGVTRPRM01 immediately (no auto-resume).
+-- WEB MANUAL may RELEASE brakes while DISARMED; mission traction needs permit + GUIDED.
 -- Persist never auto-resumes motion. No second autoload script.
 local HOLD, KEEP, RESET_RELEASE = 0, 1, 2
 local period, lease = 50, 350
@@ -14,16 +16,21 @@ local GUIDED_MODE = 15
 local STOP_WIRE = "UGVSTOPC1"
 local STOP_CUTOFF = 1
 local TRACTION_WIRE = "UGVTRACTN1"
+local PERMIT_WIRE = "UGVTRPRM01"
 local MT_WIRE = "UGVSRVMT01"
 local MT_MAX_MS = 5000
-local DUTY_LIMIT = 0.02
+local PERMIT_MAX_MS = 5000
+-- Experimental command ceiling for DAY44 hung/outing. VESC firmware unchanged.
+local DUTY_LIMIT = 0.15
 local DUTY_SCALE = 10000
-local MAX_MILLI = 200
+local MAX_MILLI = 1500
 local APPLY_PWM = 999
 local cutoff_last_at
 local cutoff_latched = true
 local last_milli, last_at
 local mt_deadline
+local permit_deadline
+local owner_seen_at
 -- Absolute WEB-direct RELEASE window (ms). Lease stays 350; CH8 service has no web_started.
 local web_window = 15000
 local KEY = 87
@@ -150,9 +157,14 @@ local function clear_mt_permit()
     mt_deadline = nil
 end
 
+local function clear_traction_permit()
+    permit_deadline = nil
+end
+
 local function request_cutoff()
     cutoff_latched = true
     clear_mt_permit()
+    clear_traction_permit()
     pcall(function()
         vehicle:set_mode(STOP_HOLD_MODE)
     end)
@@ -163,11 +175,30 @@ local function request_cutoff()
     end)
 end
 
+local function gate_permit_packet(message)
+    if #message ~= 291 and #message ~= 298 then return nil end
+    local magic, length = string.unpack("<BB", message, 3)
+    if magic ~= 253 or length ~= 18 then return nil end
+    local sys, comp, id, payload
+    if #message == 291 then
+        sys, comp, id, payload = string.unpack("<BBI3", message, 8)
+    else
+        sys, comp, id, payload = string.unpack("<I4BI3", message, 8)
+    end
+    if sys ~= 255 or comp ~= 190 or id ~= 252 then return nil end
+    local sent_ms, value, name = string.unpack("<I4i4c10", message, payload)
+    if name ~= PERMIT_WIRE then return nil end
+    if type(value) ~= "number" or value ~= math.floor(value) then return nil end
+    if value < 1 or value > PERMIT_MAX_MS then return nil end
+    return value, sent_ms
+end
+
 local function observe_cutoff(bytes, channel, received, now, link)
     if channel ~= link then return end
     local age = received and (now - received):toint()
     if age and age >= 0 and age < lease and gate_cutoff_packet(bytes) then
         cutoff_last_at = received
+        owner_seen_at = received
         return true
     end
     return false
@@ -178,7 +209,10 @@ local function observe_traction(bytes, channel, received, now, link)
     local age = received and (now - received):toint()
     if age and age >= 0 and age < lease then
         local value = gate_traction_packet(bytes)
-        if value then last_milli, last_at = value, received end
+        if value then
+            last_milli, last_at = value, received
+            owner_seen_at = received
+        end
     end
 end
 
@@ -186,19 +220,63 @@ local function observe_mt(bytes, channel, received, now, link)
     if channel ~= link then return nil end
     local age = received and (now - received):toint()
     if age and age >= 0 and age < lease then
-        return gate_mt_packet(bytes)
+        local value = gate_mt_packet(bytes)
+        if value then owner_seen_at = received end
+        return value
     end
     return nil
 end
 
-local function tick_cutoff()
-    -- Fail closed default: assert CUTOFF. SERVICE MT permit may skip hold_throttle
-    -- only when UGVSTOPC1 is not asserting in the same window.
-    request_cutoff()
+local function observe_permit(bytes, channel, received, now, link)
+    if channel ~= link then return nil end
+    local age = received and (now - received):toint()
+    if age and age >= 0 and age < lease then
+        local value = gate_permit_packet(bytes)
+        if value then owner_seen_at = received end
+        return value
+    end
+    return nil
+end
+
+local function traction_permit_active(now)
+    if not permit_deadline then return false end
+    local remain = (permit_deadline - now):toint()
+    if remain <= 0 then
+        clear_traction_permit()
+        return false
+    end
+    return true
+end
+
+local function tick_cutoff(stop_seen, permit_ms)
+    -- Active STOP always latches. Fresh UGVTRPRM01 may clear the latch only when
+    -- STOP is not asserting in the same drain. Link loss (no Owner traffic) cuts.
     local now = millis()
-    local age = cutoff_last_at and (now - cutoff_last_at):toint()
-    if not (cutoff_last_at and age and age >= 0 and age < lease) then
-        cutoff_last_at = nil
+    if stop_seen then
+        request_cutoff()
+        return
+    end
+    if permit_ms then
+        local win = permit_ms
+        if win > PERMIT_MAX_MS then win = PERMIT_MAX_MS end
+        if win < 1 then win = 1 end
+        permit_deadline = now + win
+        cutoff_latched = false
+        return
+    end
+    if traction_permit_active(now) then
+        return
+    end
+    local age = owner_seen_at and (now - owner_seen_at):toint()
+    if not (owner_seen_at and age and age >= 0 and age < lease * 3) then
+        -- Link loss / silent Owner: fail closed.
+        request_cutoff()
+        owner_seen_at = nil
+        return
+    end
+    -- No active permit and no STOP this tick: keep prior latch (fail closed default).
+    if not cutoff_latched then
+        request_cutoff()
     end
 end
 
@@ -246,12 +324,14 @@ local function clamp_command_duty(milli)
 end
 
 local function traction_blocked(left_pwm, right_pwm)
-    -- Fail closed until ARM and RELEASE. Current STOP cutoff stays latched.
-    -- WEB MANUAL (service=3) never commands traction.
+    -- Fail closed until ARM, RELEASE, and open cutoff latch.
+    -- SERVICE=0 is the mission path. Active UGVTRPRM01 may also authorize
+    -- GUIDED traction while WEB MANUAL holds RELEASE (service=3).
     if cutoff_latched then return true end
     if param:get("UGVB_APPLY_ONLY") == 1 then return true end
     local service = param:get("UGVB_SERVICE")
-    if service ~= 0 then return true end
+    local permit_ok = traction_permit_active(millis())
+    if service ~= 0 and not permit_ok then return true end
     if not arming or not arming:is_armed() then return true end
     local mode = vehicle:get_mode()
     if mode ~= GUIDED_MODE then return true end
@@ -324,26 +404,17 @@ local function web_manual_update(link)
         prepared, released = false, false
     end
     local function update()
-        if param:get("UGVB_SERVICE") ~= 3
-           or param:get("UGVB_APPLY_ONLY") ~= 0 or arming:is_armed()
-           or vehicle:get_mode() ~= 4 then
-            reset_arbiter()
-            apply_outputs(true)
-            tick_cutoff()
-            hold_throttle()
-            return update, period
-        end
         local now = millis()
         if not fresh(now, last_permit, permit_lease) then
             last_permit = nil
-            reset_arbiter()
+            if not traction_permit_active(now) then reset_arbiter() end
         end
         if not fresh(now, last_hold, hold_auth) then last_hold = nil end
         -- DAY31 drain: track HOLD/RESET/KEEP separately. Same-tick KEEP must not
         -- erase an unread RESET (last-command-wins broke RELEASE+KEEP bursts).
         -- If both HOLD and RESET arrive, the newer timestamp wins.
         local hold, reset, keep
-        local stop_seen, mt_ms
+        local stop_seen, mt_ms, permit_ms
         for _ = 1, 8 do
             local bytes, channel, received = mavlink:receive_chan()
             if not bytes then break end
@@ -353,6 +424,8 @@ local function web_manual_update(link)
             observe_traction(bytes, channel, received, now, link)
             local mt_value = observe_mt(bytes, channel, received, now, link)
             if mt_value then mt_ms = mt_value end
+            local p_value = observe_permit(bytes, channel, received, now, link)
+            if p_value then permit_ms = p_value end
             if channel == link then
                 local state = gate_packet(bytes, "UGVWEBMAN1")
                 -- KEEP may sit behind STOP/cutoff NAMED_VALUE_INT in the depth-4
@@ -364,6 +437,37 @@ local function web_manual_update(link)
                     elseif state == KEEP then keep = received end
                 end
             end
+        end
+
+        tick_cutoff(stop_seen, permit_ms)
+
+        -- Active traction permit: allow GUIDED+ARMED while holding RELEASE.
+        -- Active STOP already latched above and must not be ignored.
+        if stop_seen then
+            clear_mt_permit()
+            clear_traction_permit()
+            request_cutoff()
+            hold_throttle()
+            apply_outputs(true)
+            return update, period
+        end
+
+        if traction_permit_active(now) and not cutoff_latched then
+            -- Keep mechanical RELEASE; apply Owner milliduty in GUIDED.
+            left, right = lr, rr
+            apply_outputs(false, left, right)
+            apply_traction_output(left, right)
+            return update, period
+        end
+
+        if param:get("UGVB_SERVICE") ~= 3
+           or param:get("UGVB_APPLY_ONLY") ~= 0 or arming:is_armed()
+           or vehicle:get_mode() ~= 4 then
+            reset_arbiter()
+            apply_outputs(true)
+            tick_cutoff(false, nil)
+            hold_throttle()
+            return update, period
         end
 
         local apply = true
@@ -395,34 +499,28 @@ local function web_manual_update(link)
             apply = true
         end
 
-        -- UGVSTOPC1 is the fail-closed traction heartbeat (Owner TX every tick).
-        -- It MUST revoke timed MT permit and zero throttle, but must NOT force
-        -- mechanical brake APPLY — WEB MANUAL RELEASE is independent while DISARMED.
-        if stop_seen then
-            clear_mt_permit()
-            request_cutoff()
-            hold_throttle()
-        elseif (not apply) and mt_ms then
-            -- Timed SERVICE motor-test window: do not fight DO_MOTOR_TEST with
-            -- hold_throttle OR arming:disarm() (Rover 4.7.2 rejects/zeros MT while
-            -- continuous DISARM is asserted). STOP/cutoff still clears permit below.
-            -- Window is absolute ≤ MT_MAX_MS from this packet. No auto-rearm/retry.
+        -- UGVSTOPC1 / active STOP already handled. MT permit still pauses hold_throttle.
+        -- Without MT or traction permit, fail-closed traction (hold_throttle) while
+        -- WEB MANUAL RELEASE remains independent of mechanical APPLY while DISARMED.
+        if (not apply) and mt_ms then
             local win = mt_ms
             if win > MT_MAX_MS then win = MT_MAX_MS end
             mt_deadline = now + win
-            -- Leave throttle alone for the timed window (no hold_throttle / no disarm).
         elseif (not apply) and mt_permit_active(now) then
-            -- Active permit remainder: still no disarm/hold_throttle until timeout.
+            -- Active MT remainder: still no disarm/hold_throttle until timeout.
         else
-            -- Default fail-closed traction (same as pre-SERVICE-MODE WEB MANUAL).
             clear_mt_permit()
-            request_cutoff()
-            hold_throttle()
+            if not traction_permit_active(now) then
+                hold_throttle()
+            end
         end
 
         left = apply and la or math.min(left + step, lr)
         right = apply and ra or math.min(right + step, rr)
         apply_outputs(apply, left, right)
+        if traction_permit_active(now) and not apply then
+            apply_traction_output(left, right)
+        end
         return update, period
     end
     init_gate()
@@ -459,7 +557,7 @@ local function functional_update(link, report_hold, fallback, profile)
 
     local function update()
         if fallback then
-            tick_cutoff()
+            tick_cutoff(false, nil)
             if param:get("UGVB_APPLY_ONLY") ~= 0 then
                 apply_traction_output(la, ra)
                 return fallback()
@@ -471,7 +569,7 @@ local function functional_update(link, report_hold, fallback, profile)
             profile_changed = true
             SRV_Channels:set_output_pwm(94, la)
             SRV_Channels:set_output_pwm(95, ra)
-            tick_cutoff()
+            tick_cutoff(false, nil)
             apply_traction_output(la, ra)
             return update, period
         end
@@ -500,11 +598,16 @@ local function functional_update(link, report_hold, fallback, profile)
             last_permit, last_apply_hold, authorized = nil, nil, false
         end
         local hold_received = false
+        local stop_seen, permit_ms
         for _ = 1, 8 do
             local bytes, channel, received = mavlink:receive_chan()
             if not bytes then break end
-            observe_cutoff(bytes, channel, received, now, link)
+            if observe_cutoff(bytes, channel, received, now, link) then
+                stop_seen = true
+            end
             observe_traction(bytes, channel, received, now, link)
+            local p_value = observe_permit(bytes, channel, received, now, link)
+            if p_value then permit_ms = p_value end
             local age = received and (now - received):toint()
             if channel == link and age and age >= 0 and age < lease then
                 local state, sent_ms = gate_packet(bytes, wire_name)
@@ -529,10 +632,12 @@ local function functional_update(link, report_hold, fallback, profile)
             end
         end
 
-        tick_cutoff()
-        -- Cutoff stays latched. RELEASE cannot override APPLY while STOP cutoff is active.
+        tick_cutoff(stop_seen, permit_ms)
+        -- Active STOP always latched. Traction permit may hold RELEASE in GUIDED.
         local released = (not cutoff_latched) and authorized and manual_release
-        if cutoff_latched or (service and not released) then
+        if traction_permit_active(now) and not cutoff_latched then
+            left, right = lr, rr
+        elseif cutoff_latched or (service and not released) then
             left, right = la, ra
         else
             left = ramp(left, released and lr or la)
@@ -594,7 +699,7 @@ if apply_only == 1 then
     local function apply()
         SRV_Channels:set_output_pwm(94, la)
         SRV_Channels:set_output_pwm(95, ra)
-        tick_cutoff()
+        tick_cutoff(false, nil)
         apply_traction_output(la, ra)
         if receiver then
             local ok, update = pcall(handoff, apply)

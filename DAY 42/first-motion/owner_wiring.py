@@ -71,7 +71,8 @@ def build_traction_snapshot(*, production=None, brake=None, nav=None, diagnostic
         'brake_physical': admissions.get('brake_physical'),
         'brake_observation': admissions.get('brake_observation'),
         'steering': 0,
-        'duty_limit': 0.02,
+        'duty_limit': admissions.get('duty_limit', 0.05),
+        'traction_permit_active': admissions.get('traction_permit_active') is True,
     })
     pose_fresh = nav_snap.get('pose_fresh') is True
     snapshot = {
@@ -102,8 +103,12 @@ def build_traction_snapshot(*, production=None, brake=None, nav=None, diagnostic
         'steering': 0,
         'profile': profile['profile'],
         'profile_blocks': list(profile['blocks']),
+        'duty_limit': profile.get('duty_limit', admissions.get('duty_limit', 0.05)),
+        'traction_permit_active': admissions.get('traction_permit_active') is True,
     }
-    if hold or profile['profile'] != 'MISSION' or not profile['traction_allowed']:
+    if not profile['traction_allowed']:
+        snapshot['movement_permission'] = False
+    elif hold and admissions.get('traction_permit_active') is not True:
         snapshot['movement_permission'] = False
     return snapshot
 
