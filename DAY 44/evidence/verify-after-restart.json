@@ -1,0 +1,26 @@
+{
+  "clear_patch": true,
+  "latched_ack": true,
+  "dropin_tx": true,
+  "web_manual": true,
+  "service_mode": false,
+  "nav_tx": true,
+  "sent_delta": 10,
+  "pose": "VALID_POSE",
+  "prearm_healthy": true,
+  "vision_healthy": true,
+  "visodom_texts": [
+    {
+      "age_s": 24.237968084000386,
+      "at": 11175.87595616,
+      "severity": 2,
+      "text": "PreArm: VisOdom: not healthy"
+    }
+  ],
+  "stop": true,
+  "movement": false,
+  "armed": {
+    "state": "FRESH",
+    "value": "DISARMED"
+  }
+}

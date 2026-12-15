@@ -1,0 +1,917 @@
+{
+  "before_service": {
+    "nav": {
+      "tx_enabled": true,
+      "pose_fresh": true,
+      "alignment_verified": true,
+      "marker": 24,
+      "reason": "VALID_POSE",
+      "sent_a": 1089,
+      "sent_b": 1099,
+      "sent_delta": 10,
+      "tx_fresh": true
+    },
+    "prearm": {
+      "prearm_check_healthy": true,
+      "vision_position_healthy": true,
+      "vision_position_present": true,
+      "visodom_texts": [],
+      "sys_status": {
+        "age_s": 0.41108075299962366,
+        "at": 11073.587770603,
+        "enabled": 270631055,
+        "health": 322011535,
+        "present": 322034831
+      }
+    },
+    "service": {
+      "bench_enabled": false,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": null,
+      "last_stop_reason": "SERVICE_EXIT",
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.02,
+        "throttle_pct_max": 15.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": false,
+      "release_keep_fail": 0,
+      "release_keep_ok": 0,
+      "release_request_id": null,
+      "service_mode": false,
+      "suppress_cutoff_tx": false
+    },
+    "stop": {
+      "blocking_reasons": [
+        "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+        "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+        "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+        "BRAKE_HOLD_ONLY"
+      ],
+      "brake_fault": null,
+      "brake_release": "BENCH_READY",
+      "contacts": {
+        "FRONT": "RELEASED",
+        "LEFT": "NOT_INSTALLED",
+        "REAR": "NOT_INSTALLED",
+        "RIGHT": "NOT_INSTALLED"
+      },
+      "drive_control_activated": false,
+      "installed_inputs": {
+        "FRONT": {
+          "bcm_gpio": 17
+        }
+      },
+      "motion_permitted": false,
+      "movement_allowed": false,
+      "native_elrs_interlock": "UNVERIFIED",
+      "physical_drive_interlocked": false,
+      "reasons": [],
+      "reset_available": false,
+      "stop_latch": true,
+      "test_only": false,
+      "traction_readiness": {
+        "ready": false,
+        "reason": "BRAKE_HOLD_ONLY"
+      },
+      "web_brake": {
+        "apply_available": true,
+        "apply_blocker": null,
+        "control_session": "525c76af19db41f0b252c3b570edab5e:0",
+        "diagnostic_cycle": false,
+        "go_remaining_s": null,
+        "heartbeat_safety_serial": 0,
+        "mode": "WEB_MANUAL",
+        "permit": "BENCH_READY",
+        "ready_blocker": null,
+        "record_remaining_s": null,
+        "release_blocker": null,
+        "release_remaining_s": null,
+        "setup_remaining_s": null,
+        "test_id": null,
+        "test_phase": null,
+        "test_reason": null
+      }
+    },
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    }
+  },
+  "enter": {
+    "bench_enabled": true,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": 1797337909.6245499,
+    "last_stop_reason": null,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 0,
+    "release_request_id": null,
+    "service_mode": true,
+    "state": "ENTERED",
+    "suppress_cutoff_tx": false
+  },
+  "in_service": {
+    "service": {
+      "bench_enabled": true,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": 1797337909.6245499,
+      "last_stop_reason": null,
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.02,
+        "throttle_pct_max": 15.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": false,
+      "release_keep_fail": 0,
+      "release_keep_ok": 0,
+      "release_request_id": null,
+      "service_mode": true,
+      "suppress_cutoff_tx": false
+    },
+    "entered": true,
+    "nav_samples": [
+      {
+        "tx_enabled": true,
+        "pose_fresh": true,
+        "alignment_verified": true,
+        "marker": 24,
+        "reason": "VALID_POSE",
+        "sent_a": 1104,
+        "sent_b": 1114,
+        "sent_delta": 10,
+        "tx_fresh": true
+      },
+      {
+        "tx_enabled": true,
+        "pose_fresh": true,
+        "alignment_verified": true,
+        "marker": 24,
+        "reason": "VALID_POSE",
+        "sent_a": 1114,
+        "sent_b": 1124,
+        "sent_delta": 10,
+        "tx_fresh": true
+      },
+      {
+        "tx_enabled": true,
+        "pose_fresh": true,
+        "alignment_verified": true,
+        "marker": 24,
+        "reason": "VALID_POSE",
+        "sent_a": 1124,
+        "sent_b": 1134,
+        "sent_delta": 10,
+        "tx_fresh": true
+      },
+      {
+        "tx_enabled": true,
+        "pose_fresh": true,
+        "alignment_verified": true,
+        "marker": 24,
+        "reason": "VALID_POSE",
+        "sent_a": 1134,
+        "sent_b": 1144,
+        "sent_delta": 10,
+        "tx_fresh": true
+      },
+      {
+        "tx_enabled": true,
+        "pose_fresh": true,
+        "alignment_verified": true,
+        "marker": 24,
+        "reason": "VALID_POSE",
+        "sent_a": 1144,
+        "sent_b": 1154,
+        "sent_delta": 10,
+        "tx_fresh": true
+      },
+      {
+        "tx_enabled": true,
+        "pose_fresh": true,
+        "alignment_verified": true,
+        "marker": 24,
+        "reason": "VALID_POSE",
+        "sent_a": 1154,
+        "sent_b": 1164,
+        "sent_delta": 10,
+        "tx_fresh": true
+      }
+    ],
+    "prearm_samples": [
+      {
+        "prearm_check_healthy": true,
+        "vision_position_healthy": true,
+        "vision_position_present": true,
+        "visodom_texts": [],
+        "sys_status": {
+          "age_s": 0.9880383609997807,
+          "at": 11074.585002888,
+          "enabled": 270631055,
+          "health": 322011535,
+          "present": 322034831
+        }
+      },
+      {
+        "prearm_check_healthy": true,
+        "vision_position_healthy": true,
+        "vision_position_present": true,
+        "visodom_texts": [],
+        "sys_status": {
+          "age_s": 0.014041744998394279,
+          "at": 11076.583592651,
+          "enabled": 270631055,
+          "health": 322011535,
+          "present": 322034831
+        }
+      },
+      {
+        "prearm_check_healthy": true,
+        "vision_position_healthy": true,
+        "vision_position_present": true,
+        "visodom_texts": [],
+        "sys_status": {
+          "age_s": 0.03139122399988992,
+          "at": 11077.582594543,
+          "enabled": 270631055,
+          "health": 322011535,
+          "present": 322034831
+        }
+      },
+      {
+        "prearm_check_healthy": true,
+        "vision_position_healthy": true,
+        "vision_position_present": true,
+        "visodom_texts": [],
+        "sys_status": {
+          "age_s": 0.04693755799962673,
+          "at": 11078.584703373,
+          "enabled": 270631055,
+          "health": 322011535,
+          "present": 322034831
+        }
+      },
+      {
+        "prearm_check_healthy": true,
+        "vision_position_healthy": true,
+        "vision_position_present": true,
+        "visodom_texts": [],
+        "sys_status": {
+          "age_s": 0.062564244000896,
+          "at": 11079.589397086,
+          "enabled": 270631055,
+          "health": 322011535,
+          "present": 322034831
+        }
+      },
+      {
+        "prearm_check_healthy": true,
+        "vision_position_healthy": true,
+        "vision_position_present": true,
+        "visodom_texts": [],
+        "sys_status": {
+          "age_s": 0.08786096299991186,
+          "at": 11080.589893661,
+          "enabled": 270631055,
+          "health": 322011535,
+          "present": 322034831
+        }
+      }
+    ],
+    "healthy_streak_end": 6,
+    "visodom_ok": true,
+    "tx_stable": true
+  },
+  "probe_mt": {
+    "journal_interesting_tail": [
+      {
+        "t": 1797336391.1650906,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.1810877,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.1888332,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.1973932,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.1995027,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2020206,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2220309,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2238755,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2290735,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2384644,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.245186,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.246796,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2560766,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2590868,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2622523,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2642255,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.2809467,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.282857,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.298278,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3048253,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.311942,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.320489,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3230429,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3250651,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.32682,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3419366,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.345435,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3470993,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3642647,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3680747,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3758316,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.386604,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3921442,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797336391.3999786,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797337917.1290154,
+        "kind": "MOTOR_TEST_TX",
+        "ok": true,
+        "tx_only": true,
+        "reason": null,
+        "motor": "C",
+        "throttle_pct": 5.0,
+        "duration_s": 1.0,
+        "instance": 3,
+        "throttle_type": 0,
+        "sent_at": 1797337917.128989,
+        "service": {
+          "service_mode": true,
+          "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+          "entered_at": 1797337909.6245499,
+          "motor_test_active": true,
+          "motor_test_motor": "C",
+          "motor_test_throttle_pct": 5.0,
+          "motor_test_remaining_s": 0.9969582557678223,
+          "suppress_cutoff_tx": true,
+          "last_stop_reason": null,
+          "release_keep_active": true,
+          "release_request_id": "b89c4ef5-f86b-47c1-a8d4-2364b10f03cf",
+          "release_keep_ok": 9,
+          "release_keep_fail": 0,
+          "limits": {
+            "throttle_pct_max": 15.0,
+            "duration_s_max": 5.0,
+            "duty_abort": 0.02
+          },
+          "bench_enabled": true
+        }
+      },
+      {
+        "t": 1797337917.129354,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797337917.1503675,
+        "kind": "STATUSTEXT",
+        "severity": 6,
+        "text": "Throttle armed"
+      },
+      {
+        "t": 1797337917.171227,
+        "kind": "ARM_STATE",
+        "armed": true,
+        "custom_mode": 4
+      },
+      {
+        "t": 1797337917.1879222,
+        "kind": "STATUSTEXT",
+        "severity": 6,
+        "text": "Throttle disarmed"
+      },
+      {
+        "t": 1797337918.1697478,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      }
+    ],
+    "telemetry": {
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "brake_pwm": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.49235302899978706,
+        "rc_received_unix_s": 1797337919.1687415,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.49236915900110034,
+        "servo_received_unix_s": 1797337919.1687078,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "left": {
+        "age_s": 0.022,
+        "battery_current_a": 0.0,
+        "duty": -0.0005178451538085938,
+        "fault_code": 0,
+        "function": "ThrottleLeft",
+        "motor_current_a": 0.0,
+        "operator_index": 1,
+        "pixhawk_slot": 1,
+        "pwm_is_duty": false,
+        "rpm": 0.0,
+        "servo": 2,
+        "side": "left",
+        "state": "FRESH",
+        "vesc_id": 2,
+        "voltage_v": 63.25
+      },
+      "right": {
+        "age_s": 0.036,
+        "battery_current_a": 0.0,
+        "duty": 9.143352508544922e-05,
+        "fault_code": 0,
+        "function": "ThrottleRight",
+        "motor_current_a": 0.0,
+        "operator_index": 2,
+        "pixhawk_slot": 2,
+        "pwm_is_duty": false,
+        "rpm": 0.0,
+        "servo": 3,
+        "side": "right",
+        "state": "FRESH",
+        "vesc_id": 1,
+        "voltage_v": 63.53125
+      },
+      "service": {
+        "bench_enabled": true,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": 1797337909.6245499,
+        "last_stop_reason": "MT_TIMEOUT",
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.02,
+          "throttle_pct_max": 15.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "release_keep_active": true,
+        "release_keep_fail": 23,
+        "release_keep_ok": 9,
+        "release_request_id": "b89c4ef5-f86b-47c1-a8d4-2364b10f03cf",
+        "service_mode": true,
+        "suppress_cutoff_tx": false
+      },
+      "sole_serial_owner": true
+    },
+    "mt_status": {
+      "enabled": true,
+      "last": {
+        "duration_s": 1.0,
+        "finished_at": 1797337917.128993,
+        "id": "601dc1d68b3f4d71a6ebaaa5755ecf6c",
+        "instance": 3,
+        "kind": "MOTOR_TEST",
+        "motor": "C",
+        "ok": true,
+        "queued_at": 1797337917.1259544,
+        "reason": null,
+        "sent_at": 1797337917.128989,
+        "throttle_pct": 5.0,
+        "throttle_type": 0,
+        "tx_only": true,
+        "use_pwm": false
+      },
+      "pending": null,
+      "service": {
+        "bench_enabled": true,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": 1797337909.6245499,
+        "last_stop_reason": "MT_TIMEOUT",
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.02,
+          "throttle_pct_max": 15.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "release_keep_active": true,
+        "release_keep_fail": 23,
+        "release_keep_ok": 9,
+        "release_request_id": "b89c4ef5-f86b-47c1-a8d4-2364b10f03cf",
+        "service_mode": true,
+        "suppress_cutoff_tx": false
+      }
+    },
+    "prearm_after": {
+      "prearm_check_healthy": true,
+      "vision_position_healthy": true,
+      "vision_position_present": true,
+      "visodom_texts": [],
+      "sys_status": {
+        "age_s": 0.503357114001119,
+        "at": 11083.585569087,
+        "enabled": 287408271,
+        "health": 322011535,
+        "present": 322034831
+      }
+    },
+    "journal_lines_before": 64502,
+    "wheels": {
+      "left": {
+        "age_s": 0.022,
+        "battery_current_a": 0.0,
+        "duty": -0.0005178451538085938,
+        "fault_code": 0,
+        "function": "ThrottleLeft",
+        "motor_current_a": 0.0,
+        "operator_index": 1,
+        "pixhawk_slot": 1,
+        "pwm_is_duty": false,
+        "rpm": 0.0,
+        "servo": 2,
+        "side": "left",
+        "state": "FRESH",
+        "vesc_id": 2,
+        "voltage_v": 63.25
+      },
+      "right": {
+        "age_s": 0.036,
+        "battery_current_a": 0.0,
+        "duty": 9.143352508544922e-05,
+        "fault_code": 0,
+        "function": "ThrottleRight",
+        "motor_current_a": 0.0,
+        "operator_index": 2,
+        "pixhawk_slot": 2,
+        "pwm_is_duty": false,
+        "rpm": 0.0,
+        "servo": 3,
+        "side": "right",
+        "state": "FRESH",
+        "vesc_id": 1,
+        "voltage_v": 63.53125
+      }
+    }
+  },
+  "release": {
+    "actor_id": 43,
+    "id": "b89c4ef5-f86b-47c1-a8d4-2364b10f03cf",
+    "ok": true,
+    "service": {
+      "bench_enabled": true,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": 1797337909.6245499,
+      "last_stop_reason": null,
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.02,
+        "throttle_pct_max": 15.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": true,
+      "release_keep_fail": 0,
+      "release_keep_ok": 0,
+      "release_request_id": "b89c4ef5-f86b-47c1-a8d4-2364b10f03cf",
+      "service_mode": true,
+      "suppress_cutoff_tx": false
+    },
+    "state": "REQUESTED"
+  },
+  "mt_request": {
+    "mt_until": 1797337918.125963,
+    "ok": true,
+    "pending": {
+      "duration_s": 1.0,
+      "id": "601dc1d68b3f4d71a6ebaaa5755ecf6c",
+      "instance": 3,
+      "kind": "MOTOR_TEST",
+      "motor": "C",
+      "queued_at": 1797337917.1259544,
+      "throttle_pct": 5.0,
+      "throttle_type": 0,
+      "use_pwm": false
+    },
+    "request_id": "601dc1d68b3f4d71a6ebaaa5755ecf6c",
+    "service_mode": true,
+    "use_pwm": false
+  },
+  "exit": {
+    "apply": {
+      "error": "Rejected"
+    },
+    "bench_enabled": false,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": null,
+    "last_stop_reason": "SERVICE_EXIT",
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "release_keep_active": false,
+    "release_keep_fail": 23,
+    "release_keep_ok": 9,
+    "release_request_id": null,
+    "service_mode": false,
+    "state": "EXITED",
+    "suppress_cutoff_tx": false
+  },
+  "after_exit": {
+    "service": {
+      "bench_enabled": false,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": null,
+      "last_stop_reason": "SERVICE_EXIT",
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.02,
+        "throttle_pct_max": 15.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": false,
+      "release_keep_fail": 23,
+      "release_keep_ok": 9,
+      "release_request_id": null,
+      "service_mode": false,
+      "suppress_cutoff_tx": false
+    },
+    "stop": {
+      "blocking_reasons": [
+        "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+        "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+        "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+        "BRAKE_HOLD_ONLY"
+      ],
+      "brake_fault": "BENCH_PRECONDITION_LOST",
+      "brake_release": "BENCH_WAIT_APPLY",
+      "contacts": {
+        "FRONT": "RELEASED",
+        "LEFT": "NOT_INSTALLED",
+        "REAR": "NOT_INSTALLED",
+        "RIGHT": "NOT_INSTALLED"
+      },
+      "drive_control_activated": false,
+      "installed_inputs": {
+        "FRONT": {
+          "bcm_gpio": 17
+        }
+      },
+      "motion_permitted": false,
+      "movement_allowed": false,
+      "native_elrs_interlock": "UNVERIFIED",
+      "physical_drive_interlocked": false,
+      "reasons": [],
+      "reset_available": false,
+      "stop_latch": true,
+      "test_only": false,
+      "traction_readiness": {
+        "ready": false,
+        "reason": "BRAKE_HOLD_ONLY"
+      },
+      "web_brake": {
+        "apply_available": true,
+        "apply_blocker": null,
+        "control_session": "525c76af19db41f0b252c3b570edab5e:1",
+        "diagnostic_cycle": false,
+        "go_remaining_s": null,
+        "heartbeat_safety_serial": 1,
+        "mode": "WEB_MANUAL",
+        "permit": "BENCH_WAIT_APPLY",
+        "ready_blocker": "BRAKE_RC_PROFILE_UNVERIFIED",
+        "record_remaining_s": null,
+        "release_blocker": "BENCH_PRECONDITION_LOST",
+        "release_remaining_s": null,
+        "setup_remaining_s": null,
+        "test_id": null,
+        "test_phase": null,
+        "test_reason": null
+      }
+    },
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "nav": {
+      "tx_enabled": true,
+      "pose_fresh": true,
+      "alignment_verified": true,
+      "marker": 24,
+      "reason": "VALID_POSE",
+      "sent_a": 1201,
+      "sent_b": 1210,
+      "sent_delta": 9,
+      "tx_fresh": true
+    },
+    "prearm": {
+      "prearm_check_healthy": true,
+      "vision_position_healthy": true,
+      "vision_position_present": true,
+      "visodom_texts": [],
+      "sys_status": {
+        "age_s": 0.04442258299968671,
+        "at": 11085.585246484,
+        "enabled": 287408271,
+        "health": 322011535,
+        "present": 322034831
+      }
+    }
+  }
+}

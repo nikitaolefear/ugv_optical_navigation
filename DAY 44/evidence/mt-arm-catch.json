@@ -1,0 +1,639 @@
+{
+  "armed_seen": false,
+  "samples": [
+    {
+      "t": 0.012360572814941406,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": -0.0003325939178466797,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.651309468999898,
+        "rc_received_unix_s": 1797337964.1715999,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.6513892650000344,
+        "servo_received_unix_s": 1797337964.171452,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11141788",
+        "S3SRC1 0 11142288",
+        "UGVB_HOLD_RX WEB_MANUAL 11142743",
+        "S3SRC1 0 11142788"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.6638883649993659,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337964.171452
+        },
+        "6": {
+          "age_s": 0.6638883649993659,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337964.171452
+        }
+      }
+    },
+    {
+      "t": 0.2953031063079834,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": 0.337158203125,
+      "left_duty": 0.000186920166015625,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.9215913299995009,
+        "rc_received_unix_s": 1797337964.1715999,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.9216711259996373,
+        "servo_received_unix_s": 1797337964.171452,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11142288",
+        "UGVB_HOLD_RX WEB_MANUAL 11142743",
+        "S3SRC1 0 11142788",
+        "UGVB_REL_RX WEB_MANUAL 11143196"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.9490930070005561,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337964.171452
+        },
+        "6": {
+          "age_s": 0.9490930070005561,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337964.171452
+        }
+      }
+    },
+    {
+      "t": 0.5740439891815186,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.00043392181396484375,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.20615795300000173,
+        "rc_received_unix_s": 1797337965.1702192,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.20627445299942337,
+        "servo_received_unix_s": 1797337965.1699712,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11142288",
+        "UGVB_HOLD_RX WEB_MANUAL 11142743",
+        "S3SRC1 0 11142788",
+        "UGVB_REL_RX WEB_MANUAL 11143196"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.22783062499911466,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337965.1699712
+        },
+        "6": {
+          "age_s": 0.22783062499911466,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337965.1699712
+        }
+      }
+    },
+    {
+      "t": 0.8495428562164307,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.00047779083251953125,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.4872331779988599,
+        "rc_received_unix_s": 1797337965.1702192,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.48734967799828155,
+        "servo_received_unix_s": 1797337965.1699712,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "UGVB_HOLD_RX WEB_MANUAL 11142743",
+        "S3SRC1 0 11142788",
+        "UGVB_REL_RX WEB_MANUAL 11143196",
+        "S3SRC1 0 11143289"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.5029065869985061,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337965.1699712
+        },
+        "6": {
+          "age_s": 0.5029065869985061,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337965.1699712
+        }
+      }
+    },
+    {
+      "t": 1.1265852451324463,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.0005350112915039062,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.766984980999041,
+        "rc_received_unix_s": 1797337965.1702192,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.7671014809984626,
+        "servo_received_unix_s": 1797337965.1699712,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11142788",
+        "UGVB_REL_RX WEB_MANUAL 11143196",
+        "S3SRC1 0 11143289",
+        "Throttle armed"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.7883428579989413,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337965.1699712
+        },
+        "6": {
+          "age_s": 0.7883428579989413,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337965.1699712
+        }
+      }
+    },
+    {
+      "t": 1.4062235355377197,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.00039124488830566406,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.04878488800022751,
+        "rc_received_unix_s": 1797337966.1684341,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.04880533300092793,
+        "servo_received_unix_s": 1797337966.1683853,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "UGVB_REL_RX WEB_MANUAL 11143196",
+        "S3SRC1 0 11143289",
+        "Throttle armed",
+        "Throttle disarmed"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.060401788001399837,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        },
+        "6": {
+          "age_s": 0.060401788001399837,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        }
+      }
+    },
+    {
+      "t": 1.6828656196594238,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.0003094673156738281,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.3170882350004831,
+        "rc_received_unix_s": 1797337966.1684341,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.31710868000118353,
+        "servo_received_unix_s": 1797337966.1683853,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "Throttle armed",
+        "Throttle disarmed",
+        "S3SRC1 0 11143790",
+        "S3SRC1 0 11144290"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.34083431100043526,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        },
+        "6": {
+          "age_s": 0.34083431100043526,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        }
+      }
+    },
+    {
+      "t": 1.9497318267822266,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.0004341602325439453,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.5937676930007001,
+        "rc_received_unix_s": 1797337966.1684341,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.5937881380014005,
+        "servo_received_unix_s": 1797337966.1683853,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "Throttle armed",
+        "Throttle disarmed",
+        "S3SRC1 0 11143790",
+        "S3SRC1 0 11144290"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.6053814630013221,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        },
+        "6": {
+          "age_s": 0.6053814630013221,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        }
+      }
+    },
+    {
+      "t": 2.2258141040802,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.00037479400634765625,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.8667707330005214,
+        "rc_received_unix_s": 1797337966.1684341,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.8667911780012219,
+        "servo_received_unix_s": 1797337966.1683853,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11144290",
+        "S3SRC1 0 11144790",
+        "S3SRC1 0 11145291",
+        "S3SRC1 0 11145791"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.8835193440008879,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        },
+        "6": {
+          "age_s": 0.8835193440008879,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337966.1683853
+        }
+      }
+    },
+    {
+      "t": 2.4985005855560303,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.0002598762512207031,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.13677651900070487,
+        "rc_received_unix_s": 1797337967.1714425,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.13680603800094104,
+        "servo_received_unix_s": 1797337967.171388,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11144290",
+        "S3SRC1 0 11144790",
+        "S3SRC1 0 11145291",
+        "S3SRC1 0 11145791"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.14978404599969508,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        },
+        "6": {
+          "age_s": 0.14978404599969508,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        }
+      }
+    },
+    {
+      "t": 2.7697808742523193,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.0004935264587402344,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.4026450389992533,
+        "rc_received_unix_s": 1797337967.1714425,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.4026745579994895,
+        "servo_received_unix_s": 1797337967.171388,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11144790",
+        "S3SRC1 0 11145291",
+        "S3SRC1 0 11145791",
+        "S3SRC1 0 11146291"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.4222034579997853,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        },
+        "6": {
+          "age_s": 0.4222034579997853,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        }
+      }
+    },
+    {
+      "t": 3.045485258102417,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.0005145072937011719,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.6861982589998661,
+        "rc_received_unix_s": 1797337967.1714425,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.6862277780001023,
+        "servo_received_unix_s": 1797337967.171388,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11144790",
+        "S3SRC1 0 11145291",
+        "S3SRC1 0 11145791",
+        "S3SRC1 0 11146291"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.6972663079995982,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        },
+        "6": {
+          "age_s": 0.6972663079995982,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        }
+      }
+    },
+    {
+      "t": 3.321787118911743,
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "left_rpm": -0.0,
+      "left_duty": 0.0005450248718261719,
+      "left_i": 0.0,
+      "right_rpm": 0.0,
+      "brake": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.9516629829995509,
+        "rc_received_unix_s": 1797337967.1714425,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.951692501999787,
+        "servo_received_unix_s": 1797337967.171388,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "texts": [
+        "S3SRC1 0 11145291",
+        "S3SRC1 0 11145791",
+        "S3SRC1 0 11146291",
+        "S3SRC1 0 11146791"
+      ],
+      "servo": {
+        "5": {
+          "age_s": 0.9780475349998596,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        },
+        "6": {
+          "age_s": 0.9780475349998596,
+          "pwm_us": 999,
+          "state": "FRESH",
+          "updated_unix_s": 1797337967.171388
+        }
+      }
+    }
+  ],
+  "journal_delta": [
+    {
+      "t": 1797337964.824308,
+      "kind": "MOTOR_TEST_TX",
+      "ok": true,
+      "tx_only": true,
+      "reason": null,
+      "motor": "C",
+      "throttle_pct": 10.0,
+      "duration_s": 3.0,
+      "instance": 3,
+      "throttle_type": 0,
+      "sent_at": 1797337964.824279,
+      "service": {
+        "service_mode": true,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": 1797337964.2653432,
+        "motor_test_active": true,
+        "motor_test_motor": "C",
+        "motor_test_throttle_pct": 10.0,
+        "motor_test_remaining_s": 2.9955978393554688,
+        "suppress_cutoff_tx": true,
+        "last_stop_reason": null,
+        "release_keep_active": true,
+        "release_request_id": "4130d5ad-abda-4353-b122-2e94f169163c",
+        "release_keep_ok": 6,
+        "release_keep_fail": 0,
+        "limits": {
+          "throttle_pct_max": 15.0,
+          "duration_s_max": 5.0,
+          "duty_abort": 0.02
+        },
+        "bench_enabled": true
+      }
+    }
+  ]
+}

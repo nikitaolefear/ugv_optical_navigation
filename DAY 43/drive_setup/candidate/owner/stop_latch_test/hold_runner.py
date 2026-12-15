@@ -1014,8 +1014,9 @@ def main(*, interlock_io=None, native_interlock=None):
                     sent_at=after.get('sent_at'),
                     service=_svc.status(),
                 )
-                # New MT TX: clear latch so the next ACK 209 is captured fresh.
+                # New MT TX: clear latch so the next ACK 209 / STATUSTEXT is captured fresh.
                 _rx['latched_ack_209'] = None
+                _rx['statustext_seen'].clear()
             # Journal RX only while SERVICE MT window is open (avoid flood).
             st = _svc.status()
             if st.get('mt_deadline') or (after and after.get('kind') == 'MOTOR_TEST'):
