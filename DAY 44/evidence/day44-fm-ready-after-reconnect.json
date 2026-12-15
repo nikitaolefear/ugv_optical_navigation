@@ -1,5 +1,5 @@
 {
-  "motor_reconnect_admitted": false,
+  "motor_reconnect_admitted": true,
   "first_motion": true,
   "package": true,
   "no_traction_lock": true,
@@ -10,9 +10,9 @@
   "disarmed": true,
   "apply_999": true,
   "vesc_idle": true,
-  "vesc_voltage_l": 62.9375,
-  "vesc_voltage_r": 63.1875,
+  "vesc_voltage_l": 62.90625,
+  "vesc_voltage_r": 63.15625,
   "duty_limit": 0.02,
   "auto_resume": false,
-  "pass": false
+  "pass": true
 }
