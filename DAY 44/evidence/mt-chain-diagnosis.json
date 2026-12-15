@@ -1,0 +1,68 @@
+{
+  "base_sha": "32049915395f11a64a7d96fc95d0ce53a1e94e2e",
+  "journal_delta_kind_counts": {
+    "MOTOR_TEST_TX": 6,
+    "ARM_STATE": 3830
+  },
+  "full_journal_jsonl": {
+    "path": "/home/ugvs2/.local/state/ugv-hmi/motor-test-journal.jsonl",
+    "lines": 64502,
+    "MOTOR_TEST_TX": 13,
+    "ARM_STATE": 64489,
+    "COMMAND_ACK": 0,
+    "armed_true": 0,
+    "armed_false": 64489
+  },
+  "motor_test_tx": [
+    {"motor": "C", "throttle_pct": 5.0, "duration_s": 1.0, "instance": 3, "ok": true, "reason": null},
+    {"motor": "C", "throttle_pct": 10.0, "duration_s": 2.0, "instance": 3, "ok": true, "reason": null},
+    {"motor": "C", "throttle_pct": 15.0, "duration_s": 5.0, "instance": 3, "ok": true, "reason": null},
+    {"motor": "D", "throttle_pct": 5.0, "duration_s": 1.0, "instance": 4, "ok": true, "reason": null},
+    {"motor": "D", "throttle_pct": 10.0, "duration_s": 2.0, "instance": 4, "ok": true, "reason": null},
+    {"motor": "D", "throttle_pct": 15.0, "duration_s": 5.0, "instance": 4, "ok": true, "reason": null}
+  ],
+  "command_ack_in_deltas": [],
+  "servo_output_raw_count": 0,
+  "arm_state_counts": {
+    "(False, 4)": 3830
+  },
+  "mapping": {
+    "bench_C_instance": 3,
+    "bench_D_instance": 4,
+    "meaning": "AP_MotorsUGV MOTOR_TEST_THROTTLE_LEFT/RIGHT",
+    "left_servo": 2,
+    "right_servo": 3,
+    "left_function": 73,
+    "right_function": 74,
+    "left_esc_index": 1,
+    "right_esc_index": 2,
+    "left_vesc_id": 2,
+    "right_vesc_id": 1,
+    "CAN_D1_UC_ESC_BM": 15,
+    "CAN_D1_UC_ESC_RV": 15,
+    "CAN_D1_UC_ESC_OF": 0,
+    "mapping_ok": true
+  },
+  "loss_point": {
+    "id": "SOFT_ARMED_GATE",
+    "layer": "Pixhawk AP_DroneCAN::SRV_send_esc",
+    "mechanism": "cmd[k]=0 when !hal.util->get_soft_armed()",
+    "evidence": "HEARTBEAT armed=false for every MT window sample; VESC duty/RPM idle",
+    "dronecan_esc_command_formed": false
+  },
+  "findings": [
+    "COMMAND_ACK відсутній у всіх MT-журналах (0/64502); кеш ACK ймовірно затирається Diagnostics.",
+    "SERVO_OUTPUT_RAW не записаний у MT-журнал.",
+    "ARM_STATE протягом усіх MT: завжди DISARMED (armed=false), custom_mode=4 HOLD.",
+    "MOTOR_TEST_TX ok=true — лише запис у serial FD Owner, не доказ виконання на VESC.",
+    "Mapping C/D instance 3/4 ↔ ThrottleLeft/Right ↔ SERVO2/3 ↔ ESC index 1/2 — коректний.",
+    "Втрата тяги: soft_armed ніколи не став true → DroneCAN RawCommand лишається нульовим.",
+    "UGVTRACTN1 / set_steering_and_throttle також потребують soft_armed для ненульового RawCommand."
+  ],
+  "minimal_fix": {
+    "instrumentation": "Latch COMMAND_ACK 209 + STATUSTEXT Motor Test/Arm; ARM/SERVO on-change",
+    "execution_gate": "ACK ACCEPTED AND armed=true before claiming MT execution",
+    "supported_alt": "DO_MOTOR_TEST throttle_type=PWM (param2=1) to skip RC calib check; still requires MOTORTEST arm",
+    "forbidden": ["VESC config change", "ARMING_CHECK bypass", "arbitrary CAN TX", "physical MT without admission"]
+  }
+}

@@ -14,14 +14,20 @@ class BenchMotorTest:
     """Queue one gated MAVLink action onto the Owner bench_tick FD."""
 
     ALLOWED_MOTORS = {
-        "C": 3,  # ThrottleLeft / SERVO2 / VESC ID=2
-        "D": 4,  # ThrottleRight / SERVO3 / VESC ID=1
+        "C": 3,  # ThrottleLeft / SERVO2 / VESC ID=2 / ESC index 1
+        "D": 4,  # ThrottleRight / SERVO3 / VESC ID=1 / ESC index 2
     }
     # Operator DAY43 limits: command ceiling 15% / 5s. Measured VESC |duty|
     # abort remains ±0.02 (±2%) and must not be bypassed by the higher throttle %.
     MAX_THROTTLE_PCT = 15.0
     MAX_DURATION_S = 5.0
     MAX_ABS_DUTY = 0.02
+    # Rover motor_test_check skips RC calib when throttle_type == PWM (1).
+    # Neutral 1500 + pct/100*500 → ≤1575 at 15%. Does not bypass Safety/prearm/armed gate.
+    PWM_NEUTRAL = 1500
+    PWM_SPAN = 500
+    THROTTLE_TYPE_PERCENT = 0
+    THROTTLE_TYPE_PWM = 1
 
     def __init__(self):
         self.lock = threading.RLock()
@@ -35,7 +41,14 @@ class BenchMotorTest:
             if not self.enabled:
                 self._pending = None
 
-    def request_motor_test(self, motor: str, throttle_pct: float = 5.0, duration_s: float = 1.0):
+    def request_motor_test(
+        self,
+        motor: str,
+        throttle_pct: float = 5.0,
+        duration_s: float = 1.0,
+        *,
+        use_pwm: bool = False,
+    ):
         motor = str(motor).upper().strip()
         if motor not in self.ALLOWED_MOTORS:
             return dict(ok=False, reason="MOTOR_NOT_ALLOWED")
@@ -47,6 +60,7 @@ class BenchMotorTest:
             return dict(ok=False, reason="DURATION_INVALID")
         if not (0 < float(duration_s) <= self.MAX_DURATION_S):
             return dict(ok=False, reason="DURATION_LIMIT")
+        throttle_type = self.THROTTLE_TYPE_PWM if use_pwm else self.THROTTLE_TYPE_PERCENT
         with self.lock:
             if not self.enabled:
                 return dict(ok=False, reason="BENCH_SERVICE_DISABLED")
@@ -60,6 +74,8 @@ class BenchMotorTest:
                 instance=self.ALLOWED_MOTORS[motor],
                 throttle_pct=float(throttle_pct),
                 duration_s=float(duration_s),
+                throttle_type=int(throttle_type),
+                use_pwm=bool(use_pwm),
                 queued_at=time.time(),
             )
             return dict(ok=True, request_id=req_id, pending=dict(self._pending))
@@ -131,14 +147,25 @@ class BenchMotorTest:
             import os
 
             if pending["kind"] == "MOTOR_TEST":
+                throttle_type = int(pending.get("throttle_type", self.THROTTLE_TYPE_PERCENT))
+                if throttle_type == self.THROTTLE_TYPE_PWM:
+                    # Supported alt: skip RC calib check; still requires MOTORTEST arm for DroneCAN.
+                    throttle_value = float(
+                        int(
+                            self.PWM_NEUTRAL
+                            + (float(pending["throttle_pct"]) / 100.0) * self.PWM_SPAN
+                        )
+                    )
+                else:
+                    throttle_value = float(pending["throttle_pct"])
                 msg = mav.MAVLink_command_long_message(
                     1,
                     1,
                     mav.MAV_CMD_DO_MOTOR_TEST,
                     0,
                     float(pending["instance"]),
-                    0.0,  # throttle type percent
-                    float(pending["throttle_pct"]),
+                    float(throttle_type),
+                    throttle_value,
                     float(pending["duration_s"]),
                     0.0,
                     0.0,
@@ -176,7 +203,17 @@ class BenchMotorTest:
             if os.write(fd, packet) != len(packet):
                 raise OSError("partial Owner frame")
             encoder.seq = (encoder.seq + 1) % 256
-            self._finish(pending, ok=True, reason=None, sent_at=time.time())
+            # ok=True means Owner FD TX only — not COMMAND_ACK / soft_armed / VESC motion.
+            self._finish(
+                pending,
+                ok=True,
+                reason=None,
+                sent_at=time.time(),
+                tx_only=True,
+                throttle_type=int(pending.get("throttle_type", self.THROTTLE_TYPE_PERCENT))
+                if pending.get("kind") == "MOTOR_TEST"
+                else None,
+            )
         except Exception as exc:  # noqa: BLE001 - surface to last status
             self._finish(pending, ok=False, reason=type(exc).__name__)
 
@@ -198,6 +235,8 @@ class BenchMotorTest:
             return "GUARD_STOP_LATCH_REQUIRED"
         return None
 
-    def _finish(self, pending, *, ok, reason, sent_at=None):
+    def _finish(self, pending, *, ok, reason, sent_at=None, **extra):
         with self.lock:
-            self.last = dict(pending, ok=ok, reason=reason, finished_at=time.time(), sent_at=sent_at)
+            row = dict(pending, ok=ok, reason=reason, finished_at=time.time(), sent_at=sent_at)
+            row.update(extra)
+            self.last = row

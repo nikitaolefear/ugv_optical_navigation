@@ -170,7 +170,7 @@ class ServiceMode:
                 self.release_keep_at = time.time()
             return {"keep": False, "error": type(exc).__name__}
 
-    def request_motor_test(self, motor, throttle_pct=5.0, duration_s=1.0) -> dict:
+    def request_motor_test(self, motor, throttle_pct=5.0, duration_s=1.0, *, use_pwm=False) -> dict:
         with self.lock:
             if not self.active:
                 return dict(ok=False, reason="SERVICE_MODE_INACTIVE")
@@ -181,7 +181,9 @@ class ServiceMode:
             duration_s = float(duration_s)
             if not (0 < duration_s <= MT_MAX_S):
                 return dict(ok=False, reason="DURATION_LIMIT")
-            reply = self.bench_mt.request_motor_test(motor, throttle_pct, duration_s)
+            reply = self.bench_mt.request_motor_test(
+                motor, throttle_pct, duration_s, use_pwm=bool(use_pwm)
+            )
             if not reply.get("ok"):
                 return reply
             now = time.time()
@@ -191,7 +193,7 @@ class ServiceMode:
             self.mt_request_id = reply.get("request_id")
             self.suppress_cutoff = True
             self.last_stop_reason = None
-            return dict(reply, service_mode=True, mt_until=self.mt_until)
+            return dict(reply, service_mode=True, mt_until=self.mt_until, use_pwm=bool(use_pwm))
 
     def suppress_cutoff_tx(self) -> bool:
         with self.lock:

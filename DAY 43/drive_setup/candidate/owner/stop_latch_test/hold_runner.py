@@ -964,7 +964,14 @@ def main(*, interlock_io=None, native_interlock=None):
             if _prev is not None:
                 _prev(contact, observed_at)
         _bench_prev_tick = reader.bench_tick
-        def service_bench_tick(fd, _prev=_bench_prev_tick, _mt=bench_mt, _svc=service_mode):
+        _mt_rx_state = {
+            'last_arm': None,
+            'last_servo': None,
+            'latched_ack_209': None,
+            'statustext_seen': set(),
+        }
+        def service_bench_tick(fd, _prev=_bench_prev_tick, _mt=bench_mt, _svc=service_mode,
+                               _rx=_mt_rx_state):
             # Emit timed UGVSRVMT01 before the main tick (which may skip UGVSTOPC1).
             _svc.tick(fd, encoder)
             # Owner auto-KEEP while SERVICE MODE holds a RELEASE lease (survives helper death).
@@ -997,14 +1004,18 @@ def main(*, interlock_io=None, native_interlock=None):
                 mt_journal.record(
                     'MOTOR_TEST_TX',
                     ok=after.get('ok'),
+                    tx_only=True,
                     reason=after.get('reason'),
                     motor=after.get('motor'),
                     throttle_pct=after.get('throttle_pct'),
                     duration_s=after.get('duration_s'),
                     instance=after.get('instance'),
+                    throttle_type=after.get('throttle_type'),
                     sent_at=after.get('sent_at'),
                     service=_svc.status(),
                 )
+                # New MT TX: clear latch so the next ACK 209 is captured fresh.
+                _rx['latched_ack_209'] = None
             # Journal RX only while SERVICE MT window is open (avoid flood).
             st = _svc.status()
             if st.get('mt_deadline') or (after and after.get('kind') == 'MOTOR_TEST'):
@@ -1012,34 +1023,59 @@ def main(*, interlock_io=None, native_interlock=None):
                     ack = reader.messages.get('COMMAND_ACK')
                     if ack is not None:
                         msg = ack[1]
-                        if getattr(msg, 'command', None) in (209, 400, 401):
-                            mt_journal.record(
-                                'COMMAND_ACK',
-                                command=int(msg.command),
-                                result=int(getattr(msg, 'result', -1)),
-                            )
+                        cmd = int(getattr(msg, 'command', -1) or -1)
+                        result = int(getattr(msg, 'result', -1))
+                        # Latch DO_MOTOR_TEST (209) even if later Diagnostics ACKs overwrite cache.
+                        if cmd == 209 and _rx['latched_ack_209'] != (cmd, result):
+                            _rx['latched_ack_209'] = (cmd, result)
+                            mt_journal.record('COMMAND_ACK', command=cmd, result=result, latched=True)
+                        elif cmd in (400, 401):
+                            mt_journal.record('COMMAND_ACK', command=cmd, result=result)
                     hb = reader.messages.get('HEARTBEAT')
                     if hb is not None:
                         base = int(hb[1].base_mode)
-                        mt_journal.record(
-                            'ARM_STATE',
-                            armed=bool(base & 128),
-                            custom_mode=int(hb[1].custom_mode),
-                        )
+                        arm_row = (bool(base & 128), int(hb[1].custom_mode))
+                        if arm_row != _rx['last_arm']:
+                            _rx['last_arm'] = arm_row
+                            mt_journal.record(
+                                'ARM_STATE',
+                                armed=arm_row[0],
+                                custom_mode=arm_row[1],
+                            )
                     servo = reader.messages.get('SERVO_OUTPUT_RAW')
                     if servo is not None:
                         s = servo[1]
-                        mt_journal.record(
-                            'SERVO_OUTPUT_RAW',
-                            servo2=int(getattr(s, 'servo2_raw', 0) or 0),
-                            servo3=int(getattr(s, 'servo3_raw', 0) or 0),
+                        servo_row = (
+                            int(getattr(s, 'servo2_raw', 0) or 0),
+                            int(getattr(s, 'servo3_raw', 0) or 0),
                         )
-                    # VESC RTData (duty/rpm) via owner diagnostics snapshot when present.
+                        if servo_row != _rx['last_servo']:
+                            _rx['last_servo'] = servo_row
+                            mt_journal.record(
+                                'SERVO_OUTPUT_RAW',
+                                servo2=servo_row[0],
+                                servo3=servo_row[1],
+                            )
                     if diagnostics is not None:
                         snap = diagnostics.snapshot() or {}
                         vr = snap.get('vesc_rtdata') or snap.get('vesc') or {}
                         if vr:
                             mt_journal.record('VESC_RTDATA', left=vr.get('left'), right=vr.get('right'))
+                        for row in snap.get('statustext') or []:
+                            text = str((row or {}).get('text') or '')
+                            key = text.strip()
+                            if not key or key in _rx['statustext_seen']:
+                                continue
+                            low = key.lower()
+                            if any(tok in low for tok in (
+                                    'motor test', 'throttle armed', 'throttle disarmed',
+                                    'arming', 'prearm', 'safety')):
+                                _rx['statustext_seen'].add(key)
+                                mt_journal.record(
+                                    'STATUSTEXT',
+                                    severity=row.get('severity'),
+                                    text=key[:120],
+                                )
                 except Exception:
                     pass
         reader.bench_tick = service_bench_tick
@@ -1177,6 +1213,7 @@ def main(*, interlock_io=None, native_interlock=None):
             body.get('motor'),
             float(body.get('throttle_pct', 5)),
             float(body.get('duration_s', 1)),
+            use_pwm=bool(body.get('use_pwm')),
         ))
 
     @page_app.post('/api/bench/param-set')
