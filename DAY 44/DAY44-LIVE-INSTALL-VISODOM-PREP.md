@@ -84,4 +84,4 @@ STOP, inhibit, ARMING_CHECK і failsafe не послаблюються.
 
 ## GitHub SHA
 
-pending-pin
+`92ecd150a0334047c8893192424c131b1e43d7d0`
