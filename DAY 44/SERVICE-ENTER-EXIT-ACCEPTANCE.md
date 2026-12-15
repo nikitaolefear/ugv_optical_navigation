@@ -59,4 +59,4 @@ SERVICE MODE enter/exit: **PASS**
 
 Повернення до захищеного HOLD-only: **ПІДТВЕРДЖЕНО**
 
-GitHub SHA: pending-pin
+GitHub SHA: 98f6ad5ee7eea241c92165642723dc4e2d165956
