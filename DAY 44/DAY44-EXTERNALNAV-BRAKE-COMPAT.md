@@ -70,4 +70,5 @@ python -m unittest "DAY 44.test_externalnav_brake_compat" -v
 - Branch: `feature/ugv-day44-externalnav-brake-compat`
 - Base: `76a12eb64145a4a88e864a11823c060c2fdc10e5`
 - Prior tip: `f00e86aac4f20ab350dd7abdd1acaf007c11e1c6`
-- Content / tip: *(після commit/push)*
+- Content / tip: 
+- Content: `85c9a19dac4c64b3a10fe605364d674ebaf01e74`
