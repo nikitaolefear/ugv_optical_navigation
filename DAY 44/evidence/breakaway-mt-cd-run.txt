@@ -1,0 +1,57 @@
+RELEASE {'servo5_raw_us': 2000, 'servo6_raw_us': 2000, 'brake_command': 'RELEASE'}
++ MT C 5.0% / 3.0s
+  rpm=85.8125 duty=0.062408447265625 Im=9.609375 Ib=0.272216796875 fault=[0] spin=True stall=False duty_abort=False stopped=True acks=0
+C_SPIN_OK → D
++ MT D 5.0% / 3.0s
+  rpm=116.8125 duty=0.072021484375 Im=9.828125 Ib=0.1771240234375 fault=[0] spin=True stall=False duty_abort=False stopped=True acks=0
+{
+  "summary": "BREAKAWAY_MT_PASS",
+  "spin_C": 5.0,
+  "spin_D": 5.0,
+  "apply_pwm": {
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "brake_command": "APPLY"
+  },
+  "results": [
+    {
+      "motor": "C",
+      "throttle_pct": 5.0,
+      "peaks": {
+        "rpm_abs_max": 85.8125,
+        "duty_abs_max": 0.062408447265625,
+        "motor_current_abs_max": 9.609375,
+        "battery_current_abs_max": 0.272216796875,
+        "fault_codes": [
+          0
+        ],
+        "armed_samples": 0,
+        "n": 22
+      },
+      "spin": true,
+      "stall": false,
+      "duty_abort": false,
+      "stopped": true
+    },
+    {
+      "motor": "D",
+      "throttle_pct": 5.0,
+      "peaks": {
+        "rpm_abs_max": 116.8125,
+        "duty_abs_max": 0.072021484375,
+        "motor_current_abs_max": 9.828125,
+        "battery_current_abs_max": 0.1771240234375,
+        "fault_codes": [
+          0
+        ],
+        "armed_samples": 2,
+        "n": 23
+      },
+      "spin": true,
+      "stall": false,
+      "duty_abort": false,
+      "stopped": true
+    }
+  ],
+  "out": "/home/ugvs2/.local/state/ugv-hmi/breakaway-mt-cd.json"
+}

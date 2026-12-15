@@ -1,0 +1,10 @@
+{
+  "free_spin": "PASS",
+  "source": "operator_physical_confirmation",
+  "wheels": ["C", "D"],
+  "condition": "brakes_released_manual_rotation",
+  "mechanical_blocking_ruled_out": true,
+  "repeat_mechanical_check": false,
+  "timestamp_local": "2026-12-15T15:35:00+02:00",
+  "next": "breakaway_motor_test_uavcan"
+}
