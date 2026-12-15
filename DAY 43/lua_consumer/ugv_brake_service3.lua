@@ -17,6 +17,7 @@ local STOP_WIRE = "UGVSTOPC1"
 local STOP_CUTOFF = 1
 local TRACTION_WIRE = "UGVTRACTN1"
 local PERMIT_WIRE = "UGVTRPRM01"
+local START_WIRE = "UGVTRST001"
 local MT_WIRE = "UGVSRVMT01"
 local MT_MAX_MS = 5000
 local PERMIT_MAX_MS = 5000
@@ -29,7 +30,7 @@ local cutoff_last_at
 local cutoff_latched = true
 local last_milli, last_at
 local mt_deadline
-local permit_deadline
+local permit_deadline, permit_session, last_start_session
 local owner_seen_at
 -- Absolute WEB-direct RELEASE window (ms). Lease stays 350; CH8 service has no web_started.
 local web_window = 15000
@@ -96,7 +97,7 @@ local function gate_packet(message, wire_name)
 end
 
 local function init_gate()
-    -- ArduPilot scripting rejects oversized RX queues (init(32) в†’ script error).
+    -- ArduPilot scripting rejects oversized RX queues (init(32) Р Р†РІР‚В РІР‚в„ў script error).
     mavlink:init(4, 1)
     mavlink:register_rx_msgid(252)
 end
@@ -158,7 +159,7 @@ local function clear_mt_permit()
 end
 
 local function clear_traction_permit()
-    permit_deadline = nil
+    permit_deadline, permit_session = nil, nil
 end
 
 local function request_cutoff()
@@ -187,10 +188,10 @@ local function gate_permit_packet(message)
     end
     if sys ~= 255 or comp ~= 190 or id ~= 252 then return nil end
     local sent_ms, value, name = string.unpack("<I4i4c10", message, payload)
-    if name ~= PERMIT_WIRE then return nil end
+    if name ~= PERMIT_WIRE and name ~= START_WIRE then return nil end
     if type(value) ~= "number" or value ~= math.floor(value) then return nil end
     if value < 1 or value > PERMIT_MAX_MS then return nil end
-    return value, sent_ms
+    return value, sent_ms, name == START_WIRE
 end
 
 local function observe_cutoff(bytes, channel, received, now, link)
@@ -231,9 +232,11 @@ local function observe_permit(bytes, channel, received, now, link)
     if channel ~= link then return nil end
     local age = received and (now - received):toint()
     if age and age >= 0 and age < lease then
-        local value = gate_permit_packet(bytes)
-        if value then owner_seen_at = received end
-        return value
+        local value, session, starting = gate_permit_packet(bytes)
+        if value then
+            owner_seen_at = received
+            return {window = value, session = session, starting = starting}
+        end
     end
     return nil
 end
@@ -256,16 +259,21 @@ local function tick_cutoff(stop_seen, permit_ms)
         request_cutoff()
         return
     end
+    local active = traction_permit_active(now)
     if permit_ms then
-        local win = permit_ms
-        win = math.min(win, lease)
-        permit_deadline = now + win
-        cutoff_latched = false
+        if permit_ms.starting and (not last_start_session or permit_ms.session > last_start_session) then
+            last_start_session = permit_ms.session
+            permit_session = permit_ms.session
+            last_milli, last_at = nil, nil
+            cutoff_latched = false
+        elseif not active or permit_ms.session ~= permit_session then
+            if not active then request_cutoff() end
+            return
+        end
+        permit_deadline = now + math.min(permit_ms.window, lease)
         return
     end
-    if traction_permit_active(now) then
-        return
-    end
+    if active then return end
     local age = owner_seen_at and (now - owner_seen_at):toint()
     if not (owner_seen_at and age and age >= 0 and age < lease * 3) then
         -- Link loss / silent Owner: fail closed.
@@ -424,7 +432,7 @@ local function web_manual_update(link)
             local mt_value = observe_mt(bytes, channel, received, now, link)
             if mt_value then mt_ms = mt_value end
             local p_value = observe_permit(bytes, channel, received, now, link)
-            if p_value then permit_ms = p_value end
+            if p_value and (not permit_ms or p_value.starting) then permit_ms = p_value end
             if channel == link then
                 local state = gate_packet(bytes, "UGVWEBMAN1")
                 -- KEEP may sit behind STOP/cutoff NAMED_VALUE_INT in the depth-4
@@ -438,7 +446,7 @@ local function web_manual_update(link)
             end
         end
 
-        tick_cutoff(stop_seen, permit_ms)
+        tick_cutoff(stop_seen, nil)
 
         -- Active traction permit: allow GUIDED+ARMED while holding RELEASE.
         -- Active STOP already latched above and must not be ignored.
@@ -448,14 +456,6 @@ local function web_manual_update(link)
             request_cutoff()
             hold_throttle()
             apply_outputs(true)
-            return update, period
-        end
-
-        if traction_permit_active(now) and not cutoff_latched then
-            -- Keep mechanical RELEASE; apply Owner milliduty in GUIDED.
-            left, right = lr, rr
-            apply_outputs(false, left, right)
-            apply_traction_output(left, right)
             return update, period
         end
 
@@ -606,7 +606,7 @@ local function functional_update(link, report_hold, fallback, profile)
             end
             observe_traction(bytes, channel, received, now, link)
             local p_value = observe_permit(bytes, channel, received, now, link)
-            if p_value then permit_ms = p_value end
+            if p_value and (not permit_ms or p_value.starting) then permit_ms = p_value end
             local age = received and (now - received):toint()
             if channel == link and age and age >= 0 and age < lease then
                 local state, sent_ms = gate_packet(bytes, wire_name)
@@ -634,9 +634,7 @@ local function functional_update(link, report_hold, fallback, profile)
         tick_cutoff(stop_seen, permit_ms)
         -- Active STOP always latched. Traction permit may hold RELEASE in GUIDED.
         local released = (not cutoff_latched) and authorized and manual_release
-        if traction_permit_active(now) and not cutoff_latched then
-            left, right = lr, rr
-        elseif cutoff_latched or (service and not released) then
+        if cutoff_latched or (service and not released) then
             left, right = la, ra
         else
             left = ramp(left, released and lr or la)

@@ -125,7 +125,11 @@ class OwnerStopCutoff:
             return self.last
 
         self.latched = False
-        packet = pack_permit(remain_ms, now_s=now_s, encoder=self.encoder)
+        starting = self.permit_session.last_sent_at is None
+        packet = pack_permit(
+            remain_ms, now_s=(self.permit_session.session_id & 0xFFFFFFFF) / 1000,
+            encoder=self.encoder, start=starting,
+        )
         written = 0
         if self.live_tx:
             result = write_owner_fd(fd, packet, write=self.write)
@@ -146,7 +150,7 @@ class OwnerStopCutoff:
         }
         self.last = {
             **open_decision,
-            'wire_name': b'UGVTRPRM01',
+            'wire_name': b'UGVTRST001' if starting else b'UGVTRPRM01',
             'cutoff_value': 0,
             'traction_authority': True,
             'permit_active': True,

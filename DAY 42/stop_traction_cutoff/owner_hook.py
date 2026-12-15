@@ -39,6 +39,12 @@ LIVE_TX_MARKER = Path('/run/ugv-day42-stop-cutoff/live-tx-admitted')
 DEFAULT_LIVE_TX = False
 
 
+try:
+    from .traction_permit import absolute_cut_reasons
+except ImportError:
+    from traction_permit import absolute_cut_reasons
+
+
 def live_tx_allowed(*, install_admitted=False, live_tx_admitted=False,
                     install_marker=INSTALL_MARKER, live_tx_marker=LIVE_TX_MARKER,
                     persist_dir=PERSIST_DIR) -> bool:
@@ -58,6 +64,7 @@ def conservative_ctx(production=None, reader=None, inhibit_file=None) -> dict:
     stop_latch = True
     disarmed = None
     hold = None
+    mode = None
     inhibit = True
     if production is not None:
         try:
@@ -76,7 +83,8 @@ def conservative_ctx(production=None, reader=None, inhibit_file=None) -> dict:
                 age = reader.clock() - stamp
                 if 0 <= age <= 1.5:
                     disarmed = not bool(message.base_mode & 128)
-                    hold = message.custom_mode == HOLD_MODE
+                    mode = message.custom_mode
+                    hold = mode == HOLD_MODE
             except (AttributeError, TypeError, ValueError):
                 pass
     if inhibit_file:
@@ -88,7 +96,7 @@ def conservative_ctx(production=None, reader=None, inhibit_file=None) -> dict:
         'inhibit': inhibit,
         'disarmed': disarmed,
         'hold': hold,
-        'mode': HOLD_MODE if hold else None,
+        'mode': mode,
         'owner_fresh': True,
         'rc_fresh': False,
         'telemetry_fresh': disarmed is not None,
@@ -146,7 +154,7 @@ class OwnerCutoffHook:
             message.onboard_control_sensors_health,
         )))
 
-    def tick(self, fd) -> dict:
+    def drive_context(self) -> dict:
         ctx = conservative_ctx(self.production, self.reader, self.inhibit_file)
         ctx['now_s'] = 0.0
         if self.reader is not None:
@@ -161,6 +169,19 @@ class OwnerCutoffHook:
             ctx['gpio17_released'] = ctx['gpio17_fresh'] and gpio[0] == 'RELEASED'
         if rc is not None:
             ctx['rc_fresh'] = rc[1] and 0 <= ctx['now_s'] - rc[0] <= 1.5
+        if getattr(self, 'drive_enabled', False) and self.production is not None:
+            status = self.production.status(0, 'owner', 'drive-readiness')
+            readiness = status.get('traction_readiness') or {}
+            ctx['movement_permission'] = (
+                ctx['mode'] == 15 and ctx['disarmed'] is False
+                and status.get('native_elrs_interlock') == 'VERIFIED'
+                and readiness.get('ready') is True
+            )
+            ctx['fault'] = getattr(self.production, 'storage_fault', None) is not False
+        return ctx
+
+    def tick(self, fd) -> dict:
+        ctx = self.drive_context()
         self.last = self.cutoff.tick(fd, ctx)
         self.last['hook_live_tx'] = self.cutoff.live_tx
         # Preserve permit-opened decision from OwnerStopCutoff when active.
@@ -175,6 +196,11 @@ class OwnerCutoffHook:
                      motion_admit: dict | None = None) -> dict:
         if motion_admit is not None:
             raise CutoffRefused('ADMISSION_CANNOT_OVERRIDE_LIVE_SIGNALS')
+        if not getattr(self, 'drive_enabled', False):
+            raise CutoffRefused('DRIVE_PROFILE_REQUIRED')
+        blockers = absolute_cut_reasons(self.drive_context())
+        if blockers:
+            raise CutoffRefused(blockers[0])
         return self.cutoff.start_permit(
             operator_command=operator_command,
         )

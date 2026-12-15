@@ -38,6 +38,7 @@ except ImportError:
     )
 
 WIRE_NAME = b'UGVTRPRM01'
+START_WIRE = b'UGVTRST001'
 PERMIT_MAX_MS = 5000
 PERMIT_DEFAULT_MS = 1000
 LEASE_S = 0.350
@@ -47,7 +48,7 @@ class PermitRefused(ValueError):
     pass
 
 
-def pack_permit(remain_ms: int, *, now_s: float = 0.0, encoder=None) -> bytes:
+def pack_permit(remain_ms: int, *, now_s: float = 0.0, encoder=None, start=False) -> bytes:
     if not isinstance(remain_ms, int) or isinstance(remain_ms, bool):
         raise PermitRefused('PERMIT_NOT_INT')
     if remain_ms < 1 or remain_ms > PERMIT_MAX_MS:
@@ -55,7 +56,7 @@ def pack_permit(remain_ms: int, *, now_s: float = 0.0, encoder=None) -> bytes:
     link = encoder if isinstance(encoder, OwnerEncoder) else OwnerEncoder(encoder)
     link.sync_from_peer()
     sent_ms = int(now_s * 1000) & 0xFFFFFFFF
-    name = WIRE_NAME[:10].ljust(10, b'\x00')
+    name = START_WIRE if start else WIRE_NAME
     payload = struct.pack('<I i 10s', sent_ms, int(remain_ms), name)
     header = bytes((
         MAVLINK2_MAGIC,
@@ -88,7 +89,7 @@ def decode_permit(packet: bytes) -> dict:
         raise PermitRefused('WIRE_CRC')
     sent_ms, value, name = struct.unpack('<I i 10s', payload)
     wire = name.split(b'\x00', 1)[0]
-    if wire != WIRE_NAME:
+    if wire not in (WIRE_NAME, START_WIRE):
         raise PermitRefused('WIRE_NAME')
     if value < 1 or value > PERMIT_MAX_MS:
         raise PermitRefused('PERMIT_WINDOW')
@@ -138,6 +139,7 @@ class TractionPermitSession:
         self.active = False
         self.last_reason = ''
         self.started_at = None
+        self.session_id = 0
         self.last_sent_at = None
         self.operator_restart_required = False
 
@@ -159,6 +161,7 @@ class TractionPermitSession:
             raise PermitRefused('PERMIT_ALREADY_ACTIVE')
         self.active = True
         self.started_at = self.clock()
+        self.session_id = max(self.session_id + 1, int(self.started_at * 1000))
         self.last_sent_at = None
         self.last_reason = 'STARTED'
         self.operator_restart_required = False

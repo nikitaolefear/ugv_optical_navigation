@@ -156,7 +156,12 @@ def parse_args(argv=None):
                         help='Opt in to Owner GCS heartbeat for an isolated B2-LOG bench')
     parser.add_argument('--first-run-auto-bench', action='store_true',
                         help='Permit one physically isolated DISARMED AUTO observation')
+    parser.add_argument('--drive-mode', action='store_true')
     args = parser.parse_args(argv)
+    if args.drive_mode and (not args.first_motion_traction or args.brake_hold_only
+                            or args.isolated_brake_cycle or not args.functional_brake_boot_id
+                            or args.web_arm_boot_id):
+        parser.error('DRIVE requires an explicitly boot-bound first-motion profile')
     # DAY44: VisOdom TX may share WEB MANUAL isolated brakes for SERVICE MODE.
     # Other isolated cycles and mission/nav writes stay TX-off.
     web_manual_visodom_tx = (
@@ -395,6 +400,7 @@ def main(*, interlock_io=None, native_interlock=None):
             enable_stop_cutoff_tx = maybe_enable_live_tx
             enable_stop_cutoff_tx(stop_cutoff)
             production.stop_cutoff = stop_cutoff
+            stop_cutoff.drive_enabled = args.drive_mode
         except Exception:
             stop_cutoff = None
             enable_stop_cutoff_tx = None
@@ -1158,6 +1164,25 @@ def main(*, interlock_io=None, native_interlock=None):
     @page_app.get('/api/service/status')
     def service_status_route():
         return jsonify(service_mode.status())
+
+    drive_start_consumed = False
+
+    @page_app.post('/api/drive/start')
+    def drive_start_route():
+        nonlocal drive_start_consumed
+        if not args.drive_mode or stop_cutoff is None or production is None:
+            return jsonify(ok=False, reason='DRIVE_PROFILE_REQUIRED'), 403
+        marker = '/run/ugv-drive/start.admitted'
+        with reader.lock:
+            if (drive_start_consumed or not root_directory(marker)
+                    or not root_attested(marker, f'DRIVE START {args.functional_brake_boot_id} {os.getpid()}')):
+                return jsonify(ok=False, reason='FRESH_ROOT_START_ADMISSION_REQUIRED'), 403
+            try:
+                permit = stop_cutoff.start_permit(operator_command=True)
+            except ValueError as exc:
+                return jsonify(ok=False, reason=str(exc)), 409
+            drive_start_consumed = True
+        return jsonify(ok=True, permit=permit)
 
     @page_app.post('/api/service/enter')
     def service_enter_route():
