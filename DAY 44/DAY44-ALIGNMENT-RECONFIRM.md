@@ -1,4 +1,4 @@
-# DAY44 — перепідтвердження ExternalNav alignment (ID 24)
+﻿# DAY44 — перепідтвердження ExternalNav alignment (ID 24)
 
 База: `e2c28194c9b162f893b16c5f2fa4a9c529360c48`  
 Режим: observe-only. Карту і калібрування не змінювали. TX / ARM / RELEASE /
@@ -76,4 +76,5 @@ Alignment на поточний boot **VERIFIED**, ID 24 свіжий, TX вим
 
 ## GitHub SHA
 
-pending-pin
+c9e33e895664ee4133be31ea50f77a83556cfd11
+
