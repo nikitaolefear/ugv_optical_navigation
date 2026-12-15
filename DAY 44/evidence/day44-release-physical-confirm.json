@@ -1,8 +1,97 @@
 {
-  "prepare": {
+  "plan": {
     "path": "SERVICE enter → BRAKE_RELEASE → PWM 2000/2000 → operator physical confirm → APPLY",
     "no_motor_test": true,
     "no_ugvtractn1": true,
     "duty_limit_unchanged": 0.02
+  },
+  "steps": [
+    {
+      "enter": {
+        "bench_enabled": true,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": 1797344636.007567,
+        "last_stop_reason": null,
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.08,
+          "throttle_pct_max": 27.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "ok": true,
+        "release_keep_active": false,
+        "release_keep_fail": 0,
+        "release_keep_ok": 0,
+        "release_request_id": null,
+        "service_mode": true,
+        "state": "ENTERED",
+        "suppress_cutoff_tx": false
+      }
+    },
+    {
+      "release_tx": {
+        "actor_id": 43,
+        "id": "5a63108f-6910-4ae5-8ed6-3d57ec4dcd61",
+        "ok": true,
+        "service": {
+          "bench_enabled": true,
+          "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+          "entered_at": 1797344636.007567,
+          "last_stop_reason": null,
+          "limits": {
+            "duration_s_max": 5.0,
+            "duty_abort": 0.08,
+            "throttle_pct_max": 27.0
+          },
+          "motor_test_active": false,
+          "motor_test_motor": null,
+          "motor_test_remaining_s": null,
+          "motor_test_throttle_pct": null,
+          "release_keep_active": true,
+          "release_keep_fail": 0,
+          "release_keep_ok": 0,
+          "release_request_id": "5a63108f-6910-4ae5-8ed6-3d57ec4dcd61",
+          "service_mode": true,
+          "suppress_cutoff_tx": false
+        },
+        "state": "REQUESTED"
+      }
+    },
+    {
+      "pwm_released": {
+        "brake_command": "RELEASE",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.18666882400066243,
+        "rc_received_unix_s": 1797344636.6763413,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 2000,
+        "servo6_raw_us": 2000,
+        "servo_age_s": 0.1866872870014049,
+        "servo_received_unix_s": 1797344636.6762977,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      }
+    }
+  ],
+  "summary": "PHYSICAL_BRAKES_FREE_CONFIRMED_THEN_REAPPLY",
+  "instruction": "Оператор: підтвердити руками вільне обертання вивішених коліс, потім повторити з --physical-brakes-free-confirmed",
+  "physical_brakes_free_confirmed": true,
+  "operator_message": "BRAKES_FREE: both wheels free by hand; then brakes re-applied",
+  "after_check": {
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "brake_command": "APPLY",
+    "stop_latch": true,
+    "service_mode": true,
+    "release_keep_active": true
   }
 }
