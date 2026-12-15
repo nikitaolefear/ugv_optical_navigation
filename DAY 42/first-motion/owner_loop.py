@@ -201,9 +201,8 @@ class ProductionTractionLoop:
         last = getattr(hook, 'last', None) if hook is not None else None
         if isinstance(last, dict):
             decision = last.get('decision') if isinstance(last.get('decision'), dict) else last
-            cutoff_active = decision.get('cutoff') is not False
-        elif extra.get('cutoff_active') is False and hook is not None:
-            cutoff_active = False
+            cutoff_active = (last.get('traction_authority') is not True
+                             or decision.get('cutoff') is not False)
         mode = None
         if hb is not None:
             mode = getattr(hb[1], 'custom_mode', None)

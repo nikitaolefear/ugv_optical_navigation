@@ -46,6 +46,8 @@ class OwnerStopCutoff:
             **decision,
             'wire_name': b'UGVSTOPC1',
             'cutoff_value': CUTOFF,
+            # This packet is always STOP, even when the offline decision has no blockers.
+            'traction_authority': False,
             'packet': packet,
             'written': written,
             'live_tx': self.live_tx,

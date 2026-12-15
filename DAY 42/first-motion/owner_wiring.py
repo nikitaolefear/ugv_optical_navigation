@@ -137,7 +137,8 @@ def attach_owner_traction(owner_tick, *, owner, reader, encoder, brake=None, nav
         cutoff_active = True
         if isinstance(last, dict):
             decision = last.get('decision') if isinstance(last.get('decision'), dict) else last
-            cutoff_active = decision.get('cutoff') is not False
+            cutoff_active = (last.get('traction_authority') is not True
+                             or decision.get('cutoff') is not False)
         snap_admissions = dict(admissions)
         snap_admissions['cutoff_active'] = cutoff_active
         snap_admissions.setdefault('owner_fresh', True)

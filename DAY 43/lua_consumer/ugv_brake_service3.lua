@@ -214,13 +214,15 @@ end
 
 local function hold_throttle()
     last_milli, last_at = nil, nil
-    pcall(function()
-        vehicle:set_steering_and_throttle(0, 0)
+    if vehicle:get_mode() ~= GUIDED_MODE then return end
+    local ok, accepted = pcall(function()
+        return vehicle:set_steering_and_throttle(0, 0)
     end)
+    if not ok or accepted ~= true then request_cutoff() end
 end
 
 local function ch3_conflict()
-    if not rc or not rc:has_valid_input() then return false end
+    if not rc or not rc:has_valid_input() then return true end
     local trim, deadzone = param:get("RC3_TRIM"), param:get("RC3_DZ")
     if param:get("RCMAP_THROTTLE") ~= 3 then return true end
     if not trim or not deadzone then return true end
