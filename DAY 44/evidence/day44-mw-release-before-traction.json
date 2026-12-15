@@ -1,0 +1,58 @@
+{
+  "motion_window_admitted": true,
+  "traction_sent": false,
+  "enter": {
+    "ok": true
+  },
+  "release_tx": {
+    "actor_id": 43,
+    "id": "97322014-3a3a-48fc-b45e-f4503a7b2055",
+    "ok": true,
+    "service": {
+      "bench_enabled": true,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": 1797345061.7202623,
+      "last_stop_reason": null,
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.08,
+        "throttle_pct_max": 27.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": true,
+      "release_keep_fail": 0,
+      "release_keep_ok": 0,
+      "release_request_id": "97322014-3a3a-48fc-b45e-f4503a7b2055",
+      "service_mode": true,
+      "suppress_cutoff_tx": false
+    },
+    "state": "REQUESTED"
+  },
+  "release_pwm": {
+    "servo5_raw_us": 2000,
+    "servo6_raw_us": 2000,
+    "brake_command": "RELEASE"
+  },
+  "armed": {
+    "state": "FRESH",
+    "value": "DISARMED"
+  },
+  "left": {
+    "rpm": -0.0,
+    "duty": -0.0005941390991210938,
+    "motor_current_a": 0.0,
+    "fault_code": 0
+  },
+  "right": {
+    "rpm": -0.0,
+    "duty": 0.0002071857452392578,
+    "motor_current_a": 0.0,
+    "fault_code": 0
+  },
+  "release_confirmed": true,
+  "sudo_n_available": false,
+  "note": "RELEASE confirmed before traction. UGVTRACTN1 nonzero needs MOTION WINDOW unit change (leave HOLD-only) — requires sudo; currently unavailable."
+}
