@@ -1,0 +1,22 @@
+{
+  "acceptance": "PASS",
+  "live_sha256": "1ad54b612871e25517fee81312b88a3315f7724b637a7de724daf056cc1e41f7",
+  "admitted_commit": "a6da0b62bb7994684249d52df0562ca688880793",
+  "backup": "/var/lib/ugv-day44-hold-runner.ussv_diq",
+  "hold_only_restored": true,
+  "hold": {
+    "owner": "62833",
+    "holders": ["62833"],
+    "service_mode": false,
+    "armed": {"state": "FRESH", "value": "DISARMED"},
+    "mode": {
+      "state": "FRESH",
+      "value": {"autopilot": 3, "base_mode": 1, "custom_mode": 4, "vehicle_type": 10}
+    },
+    "pwm": [999, 999],
+    "stop": true,
+    "movement": false,
+    "inhibit": true
+  },
+  "dropin_has_web_manual": false
+}
