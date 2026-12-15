@@ -10,6 +10,7 @@ import fcntl
 import hashlib
 import json
 import os
+import tempfile
 import shutil
 import subprocess
 import time
@@ -63,6 +64,37 @@ def _ftp_check(reply, label="ftp"):
         raise RuntimeError(f"{label} failed: {reply}")
 
 
+def wait_fc(connection, kind, matches, seconds=5):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        row = connection.recv_match(type=kind, blocking=True, timeout=0.25)
+        if row is not None and (row.get_srcSystem(), row.get_srcComponent()) == (1, 1) and matches(row):
+            return row
+    raise RuntimeError(f"No qualifying {kind} from Pixhawk")
+
+
+def verify_hold(connection):
+    row = wait_fc(connection, "HEARTBEAT", lambda hb: hb.autopilot == 3 and hb.type == 10)
+    if row.custom_mode != 4 or row.base_mode & 128 or not Path("/run/ugv-disarm-policy/inhibit").is_file():
+        raise RuntimeError("Fresh HOLD/DISARMED and trusted inhibit required")
+
+
+def activate_lua(connection):
+    verify_hold(connection)
+    mav = mavutil.mavlink
+    connection.mav.command_long_send(1, 1, mav.MAV_CMD_SCRIPTING, 0, 3, 0, 0, 0, 0, 0, 0)
+    ack = wait_fc(connection, "COMMAND_ACK", lambda row: row.command == mav.MAV_CMD_SCRIPTING)
+    if ack.result != mav.MAV_RESULT_ACCEPTED:
+        raise RuntimeError(f"Lua restart rejected: {ack.result}")
+    verify_hold(connection)
+    connection.mav.command_long_send(
+        1, 1, mav.MAV_CMD_REQUEST_MESSAGE, 0, mav.MAVLINK_MSG_ID_SERVO_OUTPUT_RAW, 0, 0, 0, 0, 0, 0
+    )
+    pwm = wait_fc(connection, "SERVO_OUTPUT_RAW", lambda row: row.port == 0)
+    if (pwm.servo5_raw, pwm.servo6_raw) != (999, 999):
+        raise RuntimeError("Fresh FC APPLY 999/999 required after Lua restart")
+
+
 def install_lua(path: Path):
     """MAVFTP put MUST call process_ftp_reply or the remote file is never created."""
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
@@ -103,6 +135,7 @@ def install_lua(path: Path):
             "boot": BOOT,
         }
         verify_autoload(ftp)
+        activate_lua(connection)
         (BACKUP_DIR / "install-meta.json").write_text(
             json.dumps(meta, indent=2), encoding="utf-8"
         )
@@ -150,6 +183,30 @@ def deploy_owner_files():
         shutil.copy2(CANDIDATE_LUA.parent / src, PAYLOAD_STOP / dst)
 
 
+def hold_only_dropin(text):
+    old = f"--functional-brake-boot-id {BOOT}"
+    automatic = "--functional-brake-boot-id current-hold-only"
+    if text.count(old) + text.count(automatic) != 1 or "--brake-hold-only" not in text:
+        raise RuntimeError("Unexpected Owner drop-in")
+    lines = text.splitlines(keepends=True)
+    filtered = [line for line in lines if line.strip().split()[:2]
+                != ["--isolated-brake-cycle", "VESC_ISOLATED_WEB_MANUAL"]]
+    protected = "".join(filtered).replace(old, automatic)
+    if "--isolated-brake-cycle" in protected:
+        raise RuntimeError("Unexpected isolated brake profile")
+    return protected
+
+
+def set_hold_only_dropin():
+    contents = hold_only_dropin(DROPIN.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory(dir=DROPIN.parent) as directory:
+        staged = Path(directory) / DROPIN.name
+        shutil.copy2(DROPIN, staged)
+        staged.write_text(contents, encoding="utf-8")
+        os.replace(staged, DROPIN)
+    run(["systemctl", "daemon-reload"])
+
+
 def restore_owner_files():
     shutil.copy2(BACKUP_DIR / "owner.dropin", DROPIN)
     for dst in OWNER_FILES.values():
@@ -180,6 +237,7 @@ def restore_lua():
         str(PORT), baud=115200, source_system=255, source_component=190, autoreconnect=False
     )
     try:
+        verify_hold(connection)
         ftp = mavftp.MAVFTP(connection, 1, 1)
         _ftp_check(ftp.cmd_put([str(saved), ACTIVE]), "rollback_put")
         _ftp_check(ftp.process_ftp_reply("CreateFile", timeout=20), "rollback_create")
@@ -189,6 +247,7 @@ def restore_lua():
         if saved.read_bytes() != check.read_bytes():
             raise RuntimeError("Rollback readback mismatch")
         verify_autoload(ftp)
+        activate_lua(connection)
     finally:
         connection.close()
 
@@ -210,8 +269,10 @@ def protected_state():
             or status.get("motor_test_active") is not False
             or status.get("suppress_cutoff_tx") is not False
             or stop.get("stop_latch") is not True
+            or stop.get("movement_allowed") is not False
             or not Path("/run/ugv-disarm-policy/inhibit").is_file()
             or armed.get("state") != "FRESH" or armed.get("value") != "DISARMED"
+            or pwm.get("servo_state") != "FRESH"
             or (pwm.get("servo5_raw_us"), pwm.get("servo6_raw_us")) != (999, 999)):
         raise RuntimeError("Protected Owner state unconfirmed")
 
@@ -241,15 +302,18 @@ def main():
     if os.geteuid() != 0:
         raise SystemExit("need root")
     parser = argparse.ArgumentParser()
+    parser.add_argument("--confirm-independent-traction-block", action="store_true",
+                        help="Attest separately confirmed independent hardware traction block")
     parser.add_argument("--restore", type=Path, help="Restore an explicitly selected same-boot backup")
     args = parser.parse_args()
+    if not args.confirm_independent_traction_block:
+        raise RuntimeError("Independent hardware traction block and operator admission required")
     if args.restore is not None:
         restore_attempt(args.restore)
         return
     if not CANDIDATE_LUA.is_file():
         raise SystemExit(f"missing {CANDIDATE_LUA}")
-    if f"--functional-brake-boot-id {BOOT}" not in DROPIN.read_text(encoding="utf-8"):
-        raise RuntimeError("Boot-bound Owner profile mismatch")
+    hold_only_dropin(DROPIN.read_text(encoding="utf-8"))
     protected_state()
     backup_owner()
     print(f"Recovery evidence: {BACKUP_DIR}", flush=True)
@@ -257,6 +321,7 @@ def main():
     try:
         result = install_lua(CANDIDATE_LUA)
         deploy_owner_files()
+        set_hold_only_dropin()
         run(["systemctl", "start", "ugv-hmi.service"])
         wait_owner()
         protected_state()
@@ -271,7 +336,7 @@ def main():
         protected_state()
         raise
     # The running FC script has not yet been independently attested.
-    print(json.dumps({"lua_file": result, "runtime_acceptance": "PENDING", "backup": str(BACKUP_DIR)}))
+    print(json.dumps({"lua_file": result, "restart_ack": "ACCEPTED", "runtime_attestation": "PENDING", "backup": str(BACKUP_DIR)}))
 
 
 if __name__ == "__main__":
