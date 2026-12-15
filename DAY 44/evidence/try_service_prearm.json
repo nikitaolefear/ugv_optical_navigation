@@ -1,0 +1,229 @@
+{
+  "service_before": {
+    "bench_enabled": false,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": null,
+    "last_stop_reason": null,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 0,
+    "release_request_id": null,
+    "service_mode": false,
+    "suppress_cutoff_tx": false
+  },
+  "stop": {
+    "blocking_reasons": [
+      "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+      "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+      "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+      "BRAKE_HOLD_ONLY"
+    ],
+    "brake_fault": null,
+    "brake_release": "HOLD",
+    "contacts": {
+      "FRONT": "RELEASED",
+      "LEFT": "NOT_INSTALLED",
+      "REAR": "NOT_INSTALLED",
+      "RIGHT": "NOT_INSTALLED"
+    },
+    "drive_control_activated": false,
+    "installed_inputs": {
+      "FRONT": {
+        "bcm_gpio": 17
+      }
+    },
+    "motion_permitted": false,
+    "movement_allowed": false,
+    "native_elrs_interlock": "UNVERIFIED",
+    "physical_drive_interlocked": false,
+    "reasons": [],
+    "reset_available": false,
+    "stop_latch": true,
+    "test_only": false,
+    "traction_readiness": {
+      "ready": false,
+      "reason": "BRAKE_HOLD_ONLY"
+    },
+    "web_brake": {
+      "apply_available": true,
+      "apply_blocker": null,
+      "control_session": "8d681800756644f0ba767ae5c1fd6bed:0",
+      "go_remaining_s": null,
+      "heartbeat_safety_serial": 0,
+      "mode": "INACTIVE",
+      "record_remaining_s": null,
+      "release_blocker": "BRAKE_SERVICE_REQUIRED",
+      "release_remaining_s": null,
+      "setup_remaining_s": null,
+      "test_id": null,
+      "test_phase": null,
+      "test_reason": null
+    }
+  },
+  "diag": {
+    "statustext_tail": [
+      {
+        "age_s": 7.278486162000263,
+        "at": 10798.554874553,
+        "severity": 6,
+        "text": "S3SRC1 0 10812998"
+      },
+      {
+        "age_s": 6.779829998000423,
+        "at": 10799.053530717,
+        "severity": 6,
+        "text": "S3SRC1 0 10813498"
+      },
+      {
+        "age_s": 6.279731873999481,
+        "at": 10799.553628841,
+        "severity": 6,
+        "text": "S3SRC1 0 10813998"
+      },
+      {
+        "age_s": 5.779695212000661,
+        "at": 10800.053665503,
+        "severity": 6,
+        "text": "S3SRC1 0 10814499"
+      },
+      {
+        "age_s": 5.27911481099909,
+        "at": 10800.554245904,
+        "severity": 6,
+        "text": "S3SRC1 0 10814999"
+      },
+      {
+        "age_s": 4.7794663709992165,
+        "at": 10801.053894344,
+        "severity": 6,
+        "text": "S3SRC1 0 10815500"
+      },
+      {
+        "age_s": 4.2766176229997654,
+        "at": 10801.556743092,
+        "severity": 6,
+        "text": "S3SRC1 0 10816000"
+      },
+      {
+        "age_s": 3.7779789399992296,
+        "at": 10802.055381775,
+        "severity": 6,
+        "text": "S3SRC1 0 10816500"
+      },
+      {
+        "age_s": 3.2807257889999164,
+        "at": 10802.552634926,
+        "severity": 6,
+        "text": "S3SRC1 0 10817001"
+      },
+      {
+        "age_s": 2.779453019000357,
+        "at": 10803.053907696,
+        "severity": 6,
+        "text": "S3SRC1 0 10817501"
+      },
+      {
+        "age_s": 2.280620352999904,
+        "at": 10803.552740362,
+        "severity": 6,
+        "text": "S3SRC1 0 10818001"
+      },
+      {
+        "age_s": 1.779459229999702,
+        "at": 10804.053901485,
+        "severity": 6,
+        "text": "S3SRC1 0 10818501"
+      },
+      {
+        "age_s": 1.2765989449999324,
+        "at": 10804.55676177,
+        "severity": 6,
+        "text": "S3SRC1 0 10819002"
+      },
+      {
+        "age_s": 0.7779291120004928,
+        "at": 10805.055431603,
+        "severity": 6,
+        "text": "S3SRC1 0 10819503"
+      },
+      {
+        "age_s": 0.27830170699962764,
+        "at": 10805.555059008,
+        "severity": 6,
+        "text": "S3SRC1 0 10820003"
+      }
+    ],
+    "sys_status": {
+      "age_s": 0.2571679070006212,
+      "at": 10805.576192808,
+      "enabled": 270631055,
+      "health": 53575951,
+      "present": 322034831
+    },
+    "rc": {
+      "age_s": 0.25713022200034175,
+      "rssi": 255,
+      "channels": {
+        "1": 1500,
+        "10": 999,
+        "11": 1500,
+        "12": 1532,
+        "13": 880,
+        "14": 880,
+        "15": 2011,
+        "16": 2011,
+        "2": 1500,
+        "3": 1491,
+        "4": 1500,
+        "5": 999,
+        "6": 999,
+        "7": 999,
+        "8": 999,
+        "9": 999
+      }
+    },
+    "parameters_arming": {},
+    "firmware": {
+      "age_s": 1216.20777051,
+      "at": 9589.625590205,
+      "release_type": 255,
+      "version": "4.7.2"
+    }
+  },
+  "enter": {
+    "error": "HTTPError",
+    "detail": "HTTP Error 403: FORBIDDEN"
+  },
+  "mt": null,
+  "exit": null,
+  "service_after_enter": {
+    "bench_enabled": false,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": null,
+    "last_stop_reason": null,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 0,
+    "release_request_id": null,
+    "service_mode": false,
+    "suppress_cutoff_tx": false
+  }
+}
