@@ -1,0 +1,62 @@
+{
+  "base_commit": "48e844c",
+  "source_run": "physical-mt-duty-abort.json",
+  "motor": "C",
+  "mapping": {
+    "motor": "C",
+    "instance": 3,
+    "side": "left",
+    "servo": 2,
+    "vesc_id": 2,
+    "function": "ThrottleLeft"
+  },
+  "observed": {
+    "throttle_pct": 5.0,
+    "duration_s_commanded": 1.0,
+    "arm_hold_s_statustext": 1.3530592918395996,
+    "throttle_armed_t": 1797338611.5102162,
+    "throttle_disarmed_t": 1797338612.8632755,
+    "rpm_abs_max": 0.0,
+    "duty_abs_max": 0.0269775390625,
+    "current_abs_max": 9.84375,
+    "current_field": "motor_current_a",
+    "current_field_not": "battery_current_a",
+    "fault_code": 0,
+    "release_pwm": { "servo5_raw_us": 2000, "servo6_raw_us": 2000, "brake_command": "RELEASE" },
+    "mechanical_brake_state": "UNCONFIRMED",
+    "premature_arm_end": false,
+    "duty_abort_triggered_runner": true,
+    "owner_max_abs_duty_constant": 0.02,
+    "owner_live_duty_cut_in_bench_tick": false
+  },
+  "timing": {
+    "fc_traction_window_s": 1.3530592918395996,
+    "runner_sample_period_s": 0.2,
+    "runner_duty_abort_rule": "first sample with abs(duty)>0.02 ends sample_during",
+    "runner_abort_latency_bound_s": "≤ ~0.2 after first over-threshold sample; often first poll",
+    "note": "Runner DUTY_ABORT stops observation/procedure; FC STATUSTEXT shows Motor Test still ran ~1.35s. No per-sample series saved because blocked() exited before OUT write."
+  },
+  "findings": {
+    "no_rotation_cause": "STALL_OR_MECHANICAL_RESISTANCE",
+    "no_rotation_cause_detail": "VESC C accepted duty (~0.027) and drew motor current (~9.84 A) while RPM stayed 0.0 across the full FC ARM window (~1.35 s). Signature of locked/non-free drivetrain, not absent command.",
+    "rpm_zero_due_to_premature_abort": false,
+    "rpm_zero_due_to_mechanical_resistance": true,
+    "premature_arm_ruled_out": "Prior Lua kill was ~60 ms; this run ARM≈1.35 s ≈ commanded duration.",
+    "current_type": "motor_current_a",
+    "duty_abort_vs_fc": "Observer/procedure abort on measured |duty|>0.02; FC throttle armed window continued ~1.35 s (Owner bench_tick does not live-cut on MAX_ABS_DUTY)."
+  },
+  "next_stand_test": {
+    "id": "DAY44-NEXT-C-FREE-THEN-5PCT",
+    "throttle_escalation_allowed": false,
+    "max_command_if_retest": "5%/1s only after free-spin PASS",
+    "vesc_config_change": false,
+    "bypass_protections": false,
+    "steps": [
+      "Підтвердити DISARMED + APPLY 999/999 + SERVICE inactive + MT inactive (тяга знеструмлена).",
+      "Лише тоді вручну перевірити свободу колеса C (і за потреби D).",
+      "Якщо колесо не вільне — усунути механіку (гальмівний диск/супорт/ступиця); MT не повторювати.",
+      "Якщо колесо вільне — фізично підтвердити RELEASE після PWM 2000/2000, потім один крок C 5%/1с з журналом duty/I_motor/I_batt/RPM; duty abort ±0.02 лишається.",
+      "10–15% і Motor D — заборонені, доки на C 5% немає підтвердженого оберту (RPM) без stall-картини."
+    ]
+  }
+}
