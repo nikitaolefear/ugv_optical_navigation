@@ -1,4 +1,4 @@
-# DAY44 — ExternalNav TX + готовність до фізичного Motor Test
+﻿# DAY44 — ExternalNav TX + готовність до фізичного Motor Test
 
 Alignment база: `25cdbf1ab76d5ca1e067ee73a02f16b6b6d31cd4` (live VERIFIED).  
 Фази двигунів: **залишаються фізично від’єднаними** в цьому вікні.  
@@ -72,4 +72,5 @@ enter → RELEASE → MT C/D окремо (5%/1с → 10%/2с → 15%/5с) → A
 
 ## GitHub SHA
 
-pending-pin
+4d3483eacaefbd484aff3794237899891924af04
+
