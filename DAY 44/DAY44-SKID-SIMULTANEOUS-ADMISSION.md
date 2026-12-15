@@ -1,6 +1,6 @@
 # DAY44 — запит допуску: одночасне skid-керування C/D
 
-Базовий коміт: `38b7322`  
+Базовий коміт: `ac0664a` (first-motion enable — див. `DAY44-FIRST-MOTION-INSTALL.md`)  
 Рішення FC: `DAY44-FC-MOTOR-TEST-SIMULTANEOUS.md` — dual Motor Test **неможливий**; патч Owner dual MT **не ставити**.
 
 ## Мета після допуску

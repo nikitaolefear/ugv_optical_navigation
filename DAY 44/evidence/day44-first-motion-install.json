@@ -1,0 +1,65 @@
+{
+  "state": "INSTALLED",
+  "base_commit_ref": "ac0664a",
+  "dual_mt_patch": false,
+  "duty_limit": 0.02,
+  "admissions": {
+    "physical_isolation_confirmed": true,
+    "operator_admit": true,
+    "install_admit": true,
+    "actor": "day44-task-ac0664a"
+  },
+  "plan": {
+    "package_root": "/var/lib/ugv-day42-first-motion",
+    "missing_modules": [],
+    "traction_lock": false,
+    "dual_mt_patch_install": false,
+    "duty_limit": 0.02,
+    "vesc_change": false,
+    "lua_duty_change": false,
+    "keeps": [
+      "STOP latch",
+      "inhibit",
+      "brake-hold-only APPLY lock",
+      "ExternalNav TX",
+      "VESC_ISOLATED_WEB_MANUAL",
+      "SERVICE MODE enter/exit",
+      "auto_resume=false"
+    ],
+    "unit_already_enabled": false,
+    "base_has_web_manual": true,
+    "protected": {
+      "stop_latch": true,
+      "service_off": true,
+      "mt_inactive": true,
+      "inhibit": true
+    },
+    "install_action": "write drop-in + daemon-reload + restart ugv-hmi",
+    "post_install_expect_milliduty": 0
+  },
+  "verify": {
+    "ugv_hmi": "active",
+    "exec_has_first_motion": true,
+    "exec_has_externalnav": true,
+    "exec_has_hold_only": true,
+    "protected": {
+      "stop_latch": true,
+      "service_off": true,
+      "mt_inactive": true,
+      "inhibit": true
+    },
+    "stop_reset": {
+      "stop_latch": true,
+      "reset_available": false,
+      "blocking_reasons": [
+        "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+        "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+        "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+        "BRAKE_HOLD_ONLY"
+      ]
+    },
+    "pass": true
+  },
+  "auto_resume": false,
+  "motion": "BLOCKED_HOLD_ONLY"
+}

@@ -1,0 +1,38 @@
+{
+  "ugv_hmi_show": [
+    "183715",
+    "{ path=/opt/ugv-disarm/venv-owner/bin/python ; argv[]=/opt/ugv-disarm/venv-owner/bin/python -u -m stop_latch_test.hold_runner --journal /home/ugvs2/.local/state/ugv-hmi/hold-bench.jsonl --web-disarm-socket /run/ugv-pixhawk-control/backend.sock --web-disarm-db /var/lib/ugv-pixhawk/disarm.sqlite3 --web-disarm-client-uid ${UGV_GATEWAY_UID} --web-disarm-client-gid ${UGV_OWNER_RPC_GID} --inhibit-file /run/ugv-disarm-policy/inhibit --externalnav-tx --observe-brake-pwm --brake-hold-only --isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL --functional-brake-boot-id 70186241-b128-4f9c-8ef1-1a6e9358c987 --first-motion-traction ; ignore_errors=no ; start_time=[Tue 2026-12-15 14:08:21 UTC] ; stop_time=[n/a] ; pid=183715 ; code=(null) ; status=0/0 }"
+  ],
+  "stop_latch": true,
+  "service_mode": false,
+  "motor_test_active": false,
+  "armed": {
+    "state": "FRESH",
+    "value": "DISARMED"
+  },
+  "brake_pwm": {
+    "brake_command": "APPLY",
+    "interval_request": "DISABLED",
+    "mechanical_brake_state": "UNCONFIRMED",
+    "rc8_us": 999,
+    "rc_age_s": 0.1931905480014393,
+    "rc_received_unix_s": 1797343718.655064,
+    "rc_state": "FRESH",
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "servo_age_s": 0.1932164739992004,
+    "servo_received_unix_s": 1797343718.6550071,
+    "servo_state": "FRESH",
+    "source": "PIXHAWK_REPORTED_PWM"
+  },
+  "inhibit": true,
+  "first_motion_flag": true,
+  "externalnav_tx": true,
+  "hold_only": true,
+  "dual_mt_patch": false,
+  "auto_resume": false,
+  "duty_limit": 0.02,
+  "motion": "BLOCKED",
+  "apply_999": true,
+  "pass": true
+}

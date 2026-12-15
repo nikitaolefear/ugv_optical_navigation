@@ -1,0 +1,83 @@
+{
+  "root": "/var/lib/ugv-day42-first-motion",
+  "traction_lock": false,
+  "files": {
+    "owner_wiring.py": {
+      "present": true,
+      "sha256": "77eb74cfd1f6feb2a90f3352f350d43f3f6e393ddbef4907ff01bc4e142fa2c3",
+      "size": 6372
+    },
+    "owner_loop.py": {
+      "present": true,
+      "sha256": "b54b8f65a4e6a4ed140fd54b93fae8ccf0987aa4e3f17068a9dc9ae8dab8c68b",
+      "size": 15207
+    },
+    "owner_traction_transport.py": {
+      "present": true,
+      "sha256": "26ed63e9170294b1708413f06f85c6fc82a20f88d319be53f50393bb51d9a491",
+      "size": 12629
+    },
+    "profile_alignment.py": {
+      "present": true,
+      "sha256": "9ba830850d1f3abf70bd49c689eff51215c28a03764ae78680a439b076cd11c1",
+      "size": 3340
+    },
+    "brake_traction.py": {
+      "present": true,
+      "sha256": "041d4cfd638d46b70b91553fb247aa6363fd8adec5aa5e6dc071f2301ce3b492",
+      "size": 4708
+    },
+    "controlled_mission_state.py": {
+      "present": true,
+      "sha256": "3671fb2a54f3bc2d672bad74e175af478332730878d0a761777a65cf26c4e437",
+      "size": 5297
+    },
+    "linear_traction_mission.py": {
+      "present": true,
+      "sha256": "3584c1a687b75415b3054bc6e6f3ff9b505fd903c4d93a2cc51019e53aaed40d",
+      "size": 9276
+    },
+    "linear_controller.py": {
+      "present": true,
+      "sha256": "de0e46dd6a11c6362c62f502fd88b55bb81be3ee877f5ab75fec57b2c2492679",
+      "size": 9804
+    },
+    "mission_package.json": {
+      "present": true,
+      "sha256": "785bae5f017fbe62d012a54969d04ba8a4106e01c837867aa5b56153442beb76",
+      "size": 943
+    },
+    "ugv_auto_traction.lua": {
+      "present": true,
+      "sha256": "486009e52934ba8b13cfc3784d151f116ee1926f3b1cc9afa6a1db7e53504f36",
+      "size": 6708
+    }
+  },
+  "all_needed_present": true,
+  "unit": {
+    "first_motion_traction": false,
+    "brake_hold_only": true,
+    "externalnav_tx": true,
+    "web_manual_isolated": true
+  },
+  "invariants": {
+    "duty_limit_0_02": true,
+    "wire_ugvtractn1": true,
+    "auto_resume_false": true,
+    "stop_cutoff_halts": true,
+    "no_reset_api": true
+  },
+  "install_remaining": {
+    "enable_unit_flag": true,
+    "owner_restart_required": true,
+    "dual_mt_patch": false,
+    "lua_duty_change": false,
+    "vesc_change": false
+  },
+  "post_install_expect": {
+    "milliduty": 0,
+    "hold_only_blocks_traction": true,
+    "web_manual_traction": 0,
+    "auto_resume": false
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "package_root": "/var/lib/ugv-day42-first-motion",
+  "missing_modules": [],
+  "traction_lock": false,
+  "dual_mt_patch_install": false,
+  "duty_limit": 0.02,
+  "vesc_change": false,
+  "lua_duty_change": false,
+  "keeps": [
+    "STOP latch",
+    "inhibit",
+    "brake-hold-only APPLY lock",
+    "ExternalNav TX",
+    "VESC_ISOLATED_WEB_MANUAL",
+    "SERVICE MODE enter/exit",
+    "auto_resume=false"
+  ],
+  "unit_already_enabled": false,
+  "base_has_web_manual": true,
+  "protected": {
+    "stop_latch": true,
+    "service_off": true,
+    "mt_inactive": true,
+    "inhibit": true
+  },
+  "install_action": "write drop-in + daemon-reload + restart ugv-hmi",
+  "post_install_expect_milliduty": 0
+}

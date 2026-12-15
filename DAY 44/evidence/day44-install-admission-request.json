@@ -1,31 +1,25 @@
 {
-  "title": "INSTALL_ADMISSION_SKID_SIMULTANEOUS",
-  "base_commit": "38b7322",
-  "requested_at": "2026-12-15",
-  "fc_verdict": "Rover-4.7.2 second DO_MOTOR_TEST replaces first",
+  "title": "INSTALL_ADMISSION_FIRST_MOTION",
+  "base_commit": "ac0664a",
+  "status": "EXECUTED",
   "install_dual_mt_owner_patch": false,
   "install_first_motion_traction": true,
-  "why_minimal": [
-    "Live hold_runner already knows --first-motion-traction",
-    "Traction package files missing from live payload / UGV_FIRST_MOTION_ROOT",
-    "Unit flag currently off; Owner restart required only after physical checklist",
-    "Enables UGVTRACTN1 milliduty TX for simultaneous skid at DUTY_LIMIT 0.02"
-  ],
+  "result_commit_pending": true,
+  "live_journal": "day44-first-motion-install.json",
+  "protected_acceptance": "day44-fm-protected-acceptance.json",
   "unchanged": {
     "lua_autonomous_duty_limit": 0.02,
     "vesc_conf": true,
-    "service_duty_abort": 0.08,
-    "no_protection_bypass": true
+    "auto_resume": false,
+    "stop": true,
+    "inhibit": true,
+    "brake_hold_only": true,
+    "externalnav_tx": true
   },
-  "physical_pre_owner_restart": {
-    "wheels_hung_or_locked_out": null,
-    "stop_in_hand": null,
-    "inhibit_present": null,
-    "disarmed_apply_999_service_off_stop_latch": null,
-    "zone_clear": null,
-    "operator": null,
-    "date": null
-  },
-  "status": "AWAITING_OPERATOR_ADMISSION",
-  "do_not_restart_owner_until": "physical_pre_owner_restart all confirmed"
+  "motion_after_install": "BLOCKED_HOLD_ONLY",
+  "next": [
+    "motor reconnect / hung skid admit",
+    "dynamic STOP admit",
+    "short straight outing admit"
+  ]
 }
