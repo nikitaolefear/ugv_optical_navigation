@@ -4,25 +4,24 @@
 Does nothing without:
   --i-have-live-admission --motors-reconnected --platform-secured
 
-Does not change VESC config, Lua, ExternalNav, or ARM. Restores APPLY/exit
-and leaves SERVICE inactive. ExternalNav TX is not used.
+Does not change VESC config, Lua, or ARM. Restores APPLY/exit and leaves
+SERVICE inactive. ExternalNav TX may remain if already admitted under WEB MANUAL.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import subprocess
-import sys
 import time
 import urllib.request
 from pathlib import Path
 
-UNIT = "ugv-hmi.service"
 DROPIN = Path("/etc/systemd/system/ugv-hmi.service.d/zzzzz-day43-service-mode.conf")
 BOOT = Path("/proc/sys/kernel/random/boot_id")
 INHIBIT = Path("/run/ugv-disarm-policy/inhibit")
 STEPS = ((5.0, 1.0), (10.0, 2.0), (15.0, 5.0))
 MOTORS = ("C", "D")
+JOURNAL = Path("/home/ugvs2/.local/state/ugv-hmi/motor-test-journal.jsonl")
+HOLD_JOURNAL = Path("/home/ugvs2/.local/state/ugv-hmi/hold-bench.jsonl")
 
 
 def http(path, *, port=8084, post=False, body=None):
@@ -43,6 +42,17 @@ def blocked(msg: str) -> None:
     raise SystemExit(f"MT_BLOCKED: {msg}")
 
 
+def snapshot_wheels() -> dict:
+    tel = http("/api/service/telemetry")
+    return {
+        "armed": tel.get("armed"),
+        "brake_pwm": tel.get("brake_pwm"),
+        "left": tel.get("left"),
+        "right": tel.get("right"),
+        "service": tel.get("service"),
+    }
+
+
 def precheck() -> dict:
     if not INHIBIT.is_file():
         blocked("inhibit missing")
@@ -58,9 +68,13 @@ def precheck() -> dict:
     dropin = DROPIN.read_text(encoding="utf-8")
     if "VESC_ISOLATED_WEB_MANUAL" not in dropin:
         blocked("Owner is not on WEB MANUAL isolated profile")
-    if "--externalnav-tx" in dropin:
-        blocked("ExternalNav TX must stay off for this MT window")
-    return {"boot": BOOT.read_text().strip(), "status": status, "stop": stop}
+    return {
+        "boot": BOOT.read_text().strip(),
+        "status": status,
+        "stop": stop,
+        "dropin_has_tx": "--externalnav-tx" in dropin,
+        "wheels": snapshot_wheels(),
+    }
 
 
 def wait_pwm(apply: bool, seconds=15):
@@ -77,7 +91,36 @@ def wait_pwm(apply: bool, seconds=15):
     blocked(f"PWM not {want}: {last}")
 
 
+def journal_tail(path: Path, n: int = 80) -> list:
+    if not path.is_file():
+        return []
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines[-n:]:
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            out.append({"raw": line})
+    return out
+
+
+def sample_during(duration: float, period: float = 0.35) -> list:
+    samples = []
+    deadline = time.monotonic() + duration
+    while True:
+        samples.append({"t": time.time(), **snapshot_wheels()})
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(period)
+    return samples
+
+
 def run_mt(motor: str, throttle: float, duration: float) -> dict:
+    before = snapshot_wheels()
+    j0 = JOURNAL.stat().st_size if JOURNAL.is_file() else 0
     reply = http(
         "/api/bench/motor-test",
         post=True,
@@ -85,9 +128,42 @@ def run_mt(motor: str, throttle: float, duration: float) -> dict:
     )
     if reply.get("ok") is not True:
         blocked(f"MT rejected {motor} {throttle}%/{duration}s: {reply}")
-    time.sleep(duration + 0.8)
-    queue = http("/api/bench/motor-test/status")
-    return {"request": reply, "after": queue, "motor": motor, "throttle_pct": throttle, "duration_s": duration}
+    samples = sample_during(duration + 0.6)
+    after_status = http("/api/bench/motor-test/status")
+    after = snapshot_wheels()
+    time.sleep(0.7)
+    settled = snapshot_wheels()
+    journal_new = []
+    if JOURNAL.is_file():
+        raw = JOURNAL.read_bytes()
+        if len(raw) > j0:
+            for line in raw[j0:].decode("utf-8", errors="replace").splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    journal_new.append(json.loads(line))
+                except json.JSONDecodeError:
+                    journal_new.append({"raw": line})
+    return {
+        "motor": motor,
+        "throttle_pct": throttle,
+        "duration_s": duration,
+        "request": reply,
+        "before": before,
+        "samples": samples,
+        "after_status": after_status,
+        "after": after,
+        "settled": settled,
+        "journal_delta": journal_new,
+    }
+
+
+def write_log(path_primary: Path, payload: dict) -> None:
+    text = json.dumps(payload, indent=2, default=str) + "\n"
+    try:
+        path_primary.write_text(text, encoding="utf-8")
+    except OSError:
+        Path("/tmp/" + path_primary.name).write_text(text, encoding="utf-8")
 
 
 def main(argv=None) -> int:
@@ -95,6 +171,7 @@ def main(argv=None) -> int:
     parser.add_argument("--i-have-live-admission", action="store_true", required=True)
     parser.add_argument("--motors-reconnected", action="store_true", required=True)
     parser.add_argument("--platform-secured", action="store_true", required=True)
+    parser.add_argument("--release-only", action="store_true", help="enter+RELEASE then stop")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if not (args.i_have_live_admission and args.motors_reconnected and args.platform_secured):
@@ -106,26 +183,38 @@ def main(argv=None) -> int:
         print(json.dumps({"state": "DRY_RUN_READY", **plan}, indent=2))
         return 0
 
-    log = {"pre": pre, "results": []}
+    log = {"pre": pre, "results": [], "journal_before_tail": journal_tail(JOURNAL, 20)}
     try:
         entered = http("/api/service/enter", post=True)
         if entered.get("ok") is not True:
             blocked(f"enter failed: {entered}")
+        log["enter"] = entered
         released = http("/api/bench/brakes/release", post=True, body={})
         log["release"] = released
-        wait_pwm(False)
+        pwm = wait_pwm(False)
+        log["release_pwm"] = pwm
+        log["release_wheels"] = snapshot_wheels()
+        if args.release_only:
+            log["state"] = "RELEASE_ONLY_HOLDING"
+            print(json.dumps(log, indent=2, default=str))
+            write_log(Path("/var/lib/ugv-day44-extnav-svc/release-only-log.json"), log)
+            return 0
         for motor in MOTORS:
             for throttle, duration in STEPS:
                 print(f"+ MT {motor} {throttle}% / {duration}s", flush=True)
                 log["results"].append(run_mt(motor, throttle, duration))
-        http("/api/bench/brakes/apply", post=True, body={})
-        wait_pwm(True)
+        applied = http("/api/bench/brakes/apply", post=True, body={})
+        log["apply"] = applied
+        log["apply_pwm"] = wait_pwm(True)
         exited = http("/api/service/exit", post=True)
         log["exit"] = exited
         final = http("/api/service/status")
         if final.get("service_mode") is not False:
             blocked("service still active after exit")
         log["final"] = final
+        log["final_wheels"] = snapshot_wheels()
+        log["journal_after_tail"] = journal_tail(JOURNAL, 120)
+        log["hold_journal_tail"] = journal_tail(HOLD_JOURNAL, 40)
         log["state"] = "MT_SEQUENCE_COMPLETE"
     except Exception:
         try:
@@ -134,13 +223,7 @@ def main(argv=None) -> int:
             pass
         raise
     print(json.dumps(log, indent=2, default=str))
-    out = Path("/var/lib/ugv-day44-extnav-svc/graduated-mt-log.json")
-    try:
-        out.write_text(json.dumps(log, indent=2, default=str) + "\n", encoding="utf-8")
-    except OSError:
-        Path("/tmp/graduated-mt-log.json").write_text(
-            json.dumps(log, indent=2, default=str) + "\n", encoding="utf-8"
-        )
+    write_log(Path("/var/lib/ugv-day44-extnav-svc/graduated-mt-log.json"), log)
     return 0
 
 

@@ -1,0 +1,310 @@
+{
+  "events": [
+    {
+      "t": 1797336313.2323978,
+      "name": "pre_status",
+      "status": {
+        "bench_enabled": false,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": null,
+        "last_stop_reason": "EMERGENCY_STOP",
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.02,
+          "throttle_pct_max": 15.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "release_keep_active": false,
+        "release_keep_fail": 0,
+        "release_keep_ok": 99,
+        "release_request_id": null,
+        "service_mode": false,
+        "suppress_cutoff_tx": false
+      },
+      "pwm": {
+        "cmd": "APPLY",
+        "s5": 999,
+        "s6": 999,
+        "rc8": 999,
+        "mech": "UNCONFIRMED"
+      }
+    },
+    {
+      "t": 1797336313.2357903,
+      "name": "enter",
+      "reply": {
+        "bench_enabled": true,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": 1797336313.234203,
+        "last_stop_reason": null,
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.02,
+          "throttle_pct_max": 15.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "ok": true,
+        "release_keep_active": false,
+        "release_keep_fail": 0,
+        "release_keep_ok": 99,
+        "release_request_id": null,
+        "service_mode": true,
+        "state": "ENTERED",
+        "suppress_cutoff_tx": false
+      }
+    },
+    {
+      "t": 1797336313.2463226,
+      "name": "wait_ready",
+      "permit": "BENCH_READY",
+      "mode": "WEB_MANUAL",
+      "blocker": null,
+      "pwm": {
+        "cmd": "APPLY",
+        "s5": 999,
+        "s6": 999,
+        "rc8": 999,
+        "mech": "UNCONFIRMED"
+      }
+    },
+    {
+      "t": 1797336313.2927046,
+      "name": "release",
+      "reply": {
+        "actor_id": 43,
+        "id": "6641a09e-4903-4db6-9587-c9a2c9ef61e7",
+        "ok": true,
+        "service": {
+          "bench_enabled": true,
+          "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+          "entered_at": 1797336313.234203,
+          "last_stop_reason": null,
+          "limits": {
+            "duration_s_max": 5.0,
+            "duty_abort": 0.02,
+            "throttle_pct_max": 15.0
+          },
+          "motor_test_active": false,
+          "motor_test_motor": null,
+          "motor_test_remaining_s": null,
+          "motor_test_throttle_pct": null,
+          "release_keep_active": true,
+          "release_keep_fail": 0,
+          "release_keep_ok": 0,
+          "release_request_id": "6641a09e-4903-4db6-9587-c9a2c9ef61e7",
+          "service_mode": true,
+          "suppress_cutoff_tx": false
+        },
+        "state": "REQUESTED"
+      }
+    },
+    {
+      "t": 1797336313.6104743,
+      "name": "PWM_RELEASED",
+      "pwm": {
+        "cmd": "RELEASE",
+        "s5": 2000,
+        "s6": 2000,
+        "rc8": 999,
+        "mech": "UNCONFIRMED"
+      },
+      "rel_texts": [
+        {
+          "age_s": 0.2579839390000416,
+          "text": "UGVB_REL_RX WEB_MANUAL 9492242"
+        }
+      ],
+      "status": {
+        "bench_enabled": true,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": 1797336313.234203,
+        "last_stop_reason": null,
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.02,
+          "throttle_pct_max": 15.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "release_keep_active": true,
+        "release_keep_fail": 0,
+        "release_keep_ok": 4,
+        "release_request_id": "6641a09e-4903-4db6-9587-c9a2c9ef61e7",
+        "service_mode": true,
+        "suppress_cutoff_tx": false
+      }
+    }
+  ],
+  "saw_rel_rx": true,
+  "saw_pwm_2000": true,
+  "final_pwm": {
+    "cmd": "RELEASE",
+    "s5": 2000,
+    "s6": 2000,
+    "rc8": 999,
+    "mech": "UNCONFIRMED"
+  },
+  "final_status": {
+    "bench_enabled": true,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": 1797336313.234203,
+    "last_stop_reason": null,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "release_keep_active": true,
+    "release_keep_fail": 0,
+    "release_keep_ok": 4,
+    "release_request_id": "6641a09e-4903-4db6-9587-c9a2c9ef61e7",
+    "service_mode": true,
+    "suppress_cutoff_tx": false
+  },
+  "final_stop": {
+    "blocking_reasons": [
+      "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+      "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+      "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+      "BRAKE_HOLD_ONLY"
+    ],
+    "brake_fault": null,
+    "brake_release": "BENCH_RELEASE",
+    "contacts": {
+      "FRONT": "RELEASED",
+      "LEFT": "NOT_INSTALLED",
+      "REAR": "NOT_INSTALLED",
+      "RIGHT": "NOT_INSTALLED"
+    },
+    "drive_control_activated": false,
+    "installed_inputs": {
+      "FRONT": {
+        "bcm_gpio": 17
+      }
+    },
+    "motion_permitted": false,
+    "movement_allowed": false,
+    "native_elrs_interlock": "UNVERIFIED",
+    "physical_drive_interlocked": false,
+    "reasons": [],
+    "reset_available": false,
+    "stop_latch": true,
+    "test_only": false,
+    "traction_readiness": {
+      "ready": false,
+      "reason": "BRAKE_HOLD_ONLY"
+    },
+    "web_brake": {
+      "apply_available": true,
+      "apply_blocker": null,
+      "control_session": "49dae2bf29514d97b096edfec54e7d41:0",
+      "diagnostic_cycle": false,
+      "go_remaining_s": null,
+      "heartbeat_safety_serial": 0,
+      "mode": "WEB_MANUAL",
+      "permit": "BENCH_RELEASE",
+      "ready_blocker": null,
+      "record_remaining_s": null,
+      "release_blocker": "BRAKE_RELEASE_ALREADY_REQUESTED",
+      "release_remaining_s": null,
+      "setup_remaining_s": null,
+      "test_id": null,
+      "test_phase": null,
+      "test_reason": null
+    }
+  },
+  "final_texts": [
+    {
+      "age_s": 35.08974768000007,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9457428"
+    },
+    {
+      "age_s": 32.91280249100055,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9459603"
+    },
+    {
+      "age_s": 31.81651599399993,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9460714"
+    },
+    {
+      "age_s": 30.05511293299969,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9462482"
+    },
+    {
+      "age_s": 28.57604439700117,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9463943"
+    },
+    {
+      "age_s": 27.47507276200122,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9465054"
+    },
+    {
+      "age_s": 25.894506177999574,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9466627"
+    },
+    {
+      "age_s": 24.893336410999837,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9467641"
+    },
+    {
+      "age_s": 23.57515089000117,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9468953"
+    },
+    {
+      "age_s": 22.515100882999832,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9470015"
+    },
+    {
+      "age_s": 11.954447051000898,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9480573"
+    },
+    {
+      "age_s": 10.895517508000921,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9481633"
+    },
+    {
+      "age_s": 9.035203863000788,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9483503"
+    },
+    {
+      "age_s": 7.654770815001029,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9484869"
+    },
+    {
+      "age_s": 6.655018568000742,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9485874"
+    },
+    {
+      "age_s": 5.594772325001031,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9486937"
+    },
+    {
+      "age_s": 3.5123506750005618,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9489008"
+    },
+    {
+      "age_s": 2.5149778880004305,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9490020"
+    },
+    {
+      "age_s": 0.534866639000029,
+      "text": "UGVB_HOLD_RX WEB_MANUAL 9491990"
+    },
+    {
+      "age_s": 0.2935672980001982,
+      "text": "UGVB_REL_RX WEB_MANUAL 9492242"
+    }
+  ]
+}

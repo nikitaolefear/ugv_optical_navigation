@@ -71,11 +71,17 @@ def main(argv=None) -> int:
         return 0
 
     # restore
-    if b"current-hold-only" in original and b"VESC_ISOLATED_WEB_MANUAL" not in original:
+    if (
+        b"current-hold-only" in original
+        and b"VESC_ISOLATED_WEB_MANUAL" not in original
+        and b"--externalnav-tx" not in original
+    ):
         print("ALREADY_HOLD_ONLY")
         return 0
     # Prefer sibling backup if operator kept one; otherwise rewrite from known HOLD template pieces.
-    if hold not in original and b"VESC_ISOLATED_WEB_MANUAL" in original:
+    if hold not in original and (
+        b"VESC_ISOLATED_WEB_MANUAL" in original or b"--externalnav-tx" in original
+    ):
         restored = original.replace(
             b"  --isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL \\\n"
             b"  --functional-brake-boot-id " + boot.encode(),
@@ -93,6 +99,8 @@ def main(argv=None) -> int:
                 else:
                     out.append(line)
             restored = "".join(out).encode()
+        # HOLD-only auto mode requires observe-only, not TX.
+        restored = restored.replace(b"--externalnav-tx", b"--externalnav-observe-only")
         write_dropin(restored, meta)
         restart()
         print("HOLD_ONLY_RESTORED")

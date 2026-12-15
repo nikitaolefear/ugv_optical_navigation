@@ -1,0 +1,69 @@
+{
+  "wanted_sha256": "bcd21b2f87bb6ca416a8c175fe5cc38f9822279db2260158244a66c2a6c8491a",
+  "src": "/tmp/ugv_brake_mt_release.lua",
+  "backup": "/var/lib/ugv-day44-mt-lua/pixhawk-before-mt-release-bcd21b2f87bb.lua",
+  "before_sha256": "dc0d0df4e06067e160b45698a5c4c5ebed5e38c8f564910cdf0040f818fe9b05",
+  "installed_sha256": "bcd21b2f87bb6ca416a8c175fe5cc38f9822279db2260158244a66c2a6c8491a",
+  "owner_wait_err": "<urlopen error [Errno 111] Connection refused>",
+  "owner_ready": true,
+  "enter": {
+    "bench_enabled": true,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": 1797336276.8370395,
+    "last_stop_reason": null,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 0,
+    "release_request_id": null,
+    "service_mode": true,
+    "state": "ENTERED",
+    "suppress_cutoff_tx": false
+  },
+  "scripting_restart": {
+    "ok": true,
+    "pending": {
+      "id": "5dbd06a9198348a5a79d02c892efc427",
+      "kind": "SCRIPTING_RESTART",
+      "queued_at": 1797336276.8382132
+    },
+    "request_id": "5dbd06a9198348a5a79d02c892efc427"
+  },
+  "exit": {
+    "apply": {
+      "actor_id": 43,
+      "id": "28b1e5a4-a443-4b5e-8c93-4fd78b82cec8",
+      "state": "REQUESTED"
+    },
+    "bench_enabled": false,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": null,
+    "last_stop_reason": "SERVICE_EXIT",
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 0,
+    "release_request_id": null,
+    "service_mode": false,
+    "state": "EXITED",
+    "suppress_cutoff_tx": false
+  }
+}

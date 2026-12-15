@@ -1,0 +1,80 @@
+{
+  "visodom_healthy": true,
+  "rc_healthy": true,
+  "service_mt_profile_ready": true,
+  "dropin_has_web_manual": true,
+  "dropin_has_tx": true,
+  "nav": {
+    "tx_enabled": true,
+    "sent_before": 182,
+    "sent_after": 191,
+    "sent_delta": 9,
+    "alignment_verified": true,
+    "marker": 24,
+    "reason": "VALID_POSE",
+    "pose_fresh": true,
+    "tx_fresh": true
+  },
+  "alignment": {
+    "alignment_verified": true,
+    "reason": "VERIFIED"
+  },
+  "service": {
+    "service_mode": false,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "bench_enabled": false
+  },
+  "stop": {
+    "stop_latch": true,
+    "movement_allowed": false,
+    "inhibit": true
+  },
+  "armed": {
+    "state": "FRESH",
+    "value": "DISARMED"
+  },
+  "flight_mode": {
+    "state": "FRESH",
+    "value": {
+      "autopilot": 3,
+      "base_mode": 1,
+      "custom_mode": 4,
+      "vehicle_type": 10
+    }
+  },
+  "rc_detail": {
+    "rc_block": {
+      "age_s": 0.3275712659997225,
+      "at": 8555.056147366,
+      "channels": {
+        "1": 1500,
+        "10": 999,
+        "11": 1500,
+        "12": 1532,
+        "13": 880,
+        "14": 880,
+        "15": 2011,
+        "16": 2011,
+        "2": 1500,
+        "3": 1502,
+        "4": 1500,
+        "5": 999,
+        "6": 999,
+        "7": 999,
+        "8": 999,
+        "9": 999
+      },
+      "received_unix_s": 1797335390.6393135,
+      "rssi": 255,
+      "time_boot_ms": 8569566
+    },
+    "age_s": 0.3275712659997225,
+    "rssi": 255,
+    "ch3": 1502
+  },
+  "motor_test_pending": null
+}
