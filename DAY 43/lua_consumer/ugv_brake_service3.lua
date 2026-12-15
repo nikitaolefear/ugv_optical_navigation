@@ -96,7 +96,7 @@ local function gate_packet(message, wire_name)
 end
 
 local function init_gate()
-    -- ArduPilot scripting rejects oversized RX queues (init(32) → script error).
+    -- ArduPilot scripting rejects oversized RX queues (init(32) в†’ script error).
     mavlink:init(4, 1)
     mavlink:register_rx_msgid(252)
 end
@@ -258,8 +258,7 @@ local function tick_cutoff(stop_seen, permit_ms)
     end
     if permit_ms then
         local win = permit_ms
-        if win > PERMIT_MAX_MS then win = PERMIT_MAX_MS end
-        if win < 1 then win = 1 end
+        win = math.min(win, lease)
         permit_deadline = now + win
         cutoff_latched = false
         return

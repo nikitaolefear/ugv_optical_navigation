@@ -7,6 +7,7 @@ Does not open a serial port, ARM, RELEASE, or raise VESC limits.
 """
 from __future__ import annotations
 
+import math
 import struct
 
 try:
@@ -113,11 +114,17 @@ def absolute_cut_reasons(ctx: dict | None) -> list[str]:
         reasons.append('EMERGENCY_STOP')
     if ctx.get('owner_fresh') is not True:
         reasons.append('OWNER_STALE')
-    if ctx.get('fault') is True:
+    if ctx.get('fault') is not False:
         reasons.append('FAULT')
     if ctx.get('auto_resume') is True:
         reasons.append('AUTO_RESUME_FORBIDDEN')
-    if ctx.get('gpio17_released') is False and ctx.get('gpio17_fresh') is True:
+    if ctx.get('rc_fresh') is not True:
+        reasons.append('RC_LOST')
+    if ctx.get('heartbeat_fresh') is not True or ctx.get('telemetry_fresh') is not True:
+        reasons.append('FC_TELEMETRY_LOST')
+    if ctx.get('movement_permission') is not True:
+        reasons.append('MOVEMENT_PERMISSION')
+    if ctx.get('gpio17_released') is not True or ctx.get('gpio17_fresh') is not True:
         reasons.append('GPIO17_STOP')
     return reasons
 
@@ -135,7 +142,7 @@ class TractionPermitSession:
 
     def status(self) -> dict:
         import time
-        now = time.time()
+        now = time.monotonic()
         remain_s = max(0.0, self.until - now) if self.active else 0.0
         return {
             'active': bool(self.active and remain_s > 0),
@@ -155,9 +162,12 @@ class TractionPermitSession:
             raise PermitRefused('OPERATOR_RESTART_REQUIRED')
         if not operator_command:
             raise PermitRefused('OPERATOR_COMMAND_REQUIRED')
-        if not isinstance(duration_s, (int, float)) or duration_s <= 0 or duration_s > 30:
+        if (type(duration_s) not in (int, float) or not math.isfinite(duration_s)
+                or not 0 < duration_s <= 30):
             raise PermitRefused('DURATION')
-        now = time.time()
+        if self.remaining_ms() > 0:
+            raise PermitRefused('PERMIT_ALREADY_ACTIVE')
+        now = time.monotonic()
         self.active = True
         self.started_at = now
         self.until = now + float(duration_s)
@@ -179,7 +189,7 @@ class TractionPermitSession:
         import time
         if not self.active:
             return 0
-        now = time.time() if now is None else float(now)
+        now = time.monotonic() if now is None else float(now)
         remain_s = self.until - now
         if remain_s <= 0:
             self.stop('PERMIT_TIMEOUT')

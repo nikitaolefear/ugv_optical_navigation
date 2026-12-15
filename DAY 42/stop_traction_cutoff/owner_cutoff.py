@@ -131,6 +131,9 @@ class OwnerStopCutoff:
             result = write_owner_fd(fd, packet, write=self.write)
             written = int(result or 0)
         self.published_bytes = written
+        if written != len(packet):
+            self.stop_permit('PERMIT_NOT_TRANSMITTED')
+            return self.tick(fd, ctx)
         open_decision = {
             **decision,
             'cutoff': False,
