@@ -1,0 +1,27 @@
+{
+  "path": "UGVTRACTN1 / set_steering_and_throttle(0, duty<=0.02) skid",
+  "not_used": "overlapping DO_MOTOR_TEST C then D (FC replaces)",
+  "install_dual_mt_patch": false,
+  "duty_limit": 0.02,
+  "max_milliduty": 200,
+  "live": {
+    "first_motion_unit": false,
+    "dual_mt_patch": false,
+    "inhibit": true,
+    "service_mode": false,
+    "stop_latch": true,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.08,
+      "throttle_pct_max": 27.0
+    }
+  },
+  "gates_before_motion": [
+    "INSTALL_ADMISSION_SKID_SIMULTANEOUS",
+    "first-motion-traction enabled after physical checklist",
+    "UGVB_SERVICE=0 / MANUAL / RELEASE / ARMED per profile",
+    "--wheels-hung --operator-admit --physical-release-confirmed",
+    "optional --estop-admit for dynamic STOP phase"
+  ],
+  "rpm_mismatch": "measure only; no blind trim"
+}

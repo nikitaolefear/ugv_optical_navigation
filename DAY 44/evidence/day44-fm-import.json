@@ -1,0 +1,8 @@
+{
+  "snips": [
+    "_pwm or not args.externalnav_observe_only\n                or any((args.isolated_brake_cycle, args.web_arm_boot_id, args.externalnav_tx,\n                        args.enable_bench_hold, planar_tx, args.first_motion_traction,\n                        args.dynamic_mission_profile, args.externalnav_bench_profile,\n                        args.navigation_hold_watchdog, args.ch6_mode_change,\n                        args.local_ekf_bench_action, args.stage3",
+    "production.storage_fault and not bench.disarm_pending())\n                if sent_at is not None:\n                    heartbeat_sent_at = sent_at\n        reader.bench_tick = owner_tick\n        if args.first_motion_traction:\n            import sys\n            root = os.environ.get('UGV_FIRST_MOTION_ROOT', '/var/lib/ugv-day42-first-motion')\n            lock = os.path.join(root, 'TRACTION.lock')\n            if os.path.isfile(lock):\n                ra"
+  ],
+  "related_py": [],
+  "sys_path_hint": "WorkingDirectory=/var/lib/ugv-day30-4e59f5a/payload/owner"
+}

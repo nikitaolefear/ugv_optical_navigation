@@ -1,0 +1,32 @@
+{
+  "rover_tag": "Rover-4.7.2",
+  "source_url": "https://raw.githubusercontent.com/ArduPilot/ardupilot/Rover-4.7.2/Rover/motor_test.cpp",
+  "motors_ugv_url": "https://raw.githubusercontent.com/ArduPilot/ardupilot/Rover-4.7.2/libraries/AR_Motors/AP_MotorsUGV.cpp",
+  "simultaneous_do_motor_test": false,
+  "second_command_behavior": "replaces_first",
+  "mechanism": {
+    "single_static_instance": "motor_test_instance",
+    "start_overwrites": [
+      "motor_test_start_ms",
+      "motor_test_timeout_ms",
+      "motor_test_instance",
+      "motor_test_throttle_type",
+      "motor_test_throttle_value"
+    ],
+    "output_drives_only_active_instance": true,
+    "instance_3": "ThrottleLeft only",
+    "instance_4": "ThrottleRight only",
+    "instance_1_throttle_drives_both_skid": false
+  },
+  "owner_dual_mt_patch": {
+    "file": "DAY 44/evidence/patch_service_dual_mt.py",
+    "install": false,
+    "reason": "Would send a second DO_MOTOR_TEST that cancels the first on FC; false overlap"
+  },
+  "simultaneous_path_for_straight": {
+    "name": "UGVTRACTN1_skid",
+    "api": "vehicle:set_steering_and_throttle(0, duty)",
+    "duty_limit": 0.02,
+    "duty_limit_change_allowed": false
+  }
+}

@@ -1,0 +1,1113 @@
+{
+  "apis": {
+    "8084/api/bench/stop-reset-status": {
+      "http": 200,
+      "body": {
+        "blocking_reasons": [
+          "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+          "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+          "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+          "BRAKE_HOLD_ONLY"
+        ],
+        "note": "WEB_MANUAL_KEEPS_STOP_LATCH; Lua STOP clears via RESET_RELEASE / UGVSTOPC1",
+        "ok": true,
+        "reset_available": false,
+        "service_mode": {
+          "bench_enabled": false,
+          "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+          "entered_at": null,
+          "last_stop_reason": "SERVICE_EXIT",
+          "limits": {
+            "duration_s_max": 5.0,
+            "duty_abort": 0.08,
+            "throttle_pct_max": 27.0
+          },
+          "motor_test_active": false,
+          "motor_test_motor": null,
+          "motor_test_remaining_s": null,
+          "motor_test_throttle_pct": null,
+          "release_keep_active": false,
+          "release_keep_fail": 0,
+          "release_keep_ok": 12,
+          "release_request_id": null,
+          "service_mode": false,
+          "suppress_cutoff_tx": false
+        },
+        "stop_latch": true,
+        "stop_reset_registered": false
+      }
+    },
+    "8084/api/service/status": {
+      "http": 200,
+      "body": {
+        "bench_enabled": false,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": null,
+        "last_stop_reason": "SERVICE_EXIT",
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.08,
+          "throttle_pct_max": 27.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "release_keep_active": false,
+        "release_keep_fail": 0,
+        "release_keep_ok": 12,
+        "release_request_id": null,
+        "service_mode": false,
+        "suppress_cutoff_tx": false
+      }
+    },
+    "8082/api/telemetry": {
+      "http": 200,
+      "body": {
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "connection": "CONNECTED",
+        "ekf": {
+          "EKF_STATUS_REPORT": {
+            "state": "FRESH",
+            "value": {
+              "flags": 167
+            }
+          },
+          "ESTIMATOR_STATUS": {
+            "state": "UNKNOWN",
+            "value": null
+          }
+        },
+        "esc_diagnostics": {
+          "cache_limit": 64,
+          "evicted_group_source_entries": 0,
+          "groups": [
+            {
+              "age_s": 0.611,
+              "component": 1,
+              "controllers": [
+                {
+                  "esc_index": 0,
+                  "esc_number": 1,
+                  "positive_voltage": false,
+                  "raw_unit": "cV",
+                  "raw_voltage": 0,
+                  "voltage_v": 0.0
+                },
+                {
+                  "esc_index": 1,
+                  "esc_number": 2,
+                  "positive_voltage": true,
+                  "raw_unit": "cV",
+                  "raw_voltage": 6296,
+                  "voltage_v": 62.96
+                },
+                {
+                  "esc_index": 2,
+                  "esc_number": 3,
+                  "positive_voltage": true,
+                  "raw_unit": "cV",
+                  "raw_voltage": 6321,
+                  "voltage_v": 63.21
+                },
+                {
+                  "esc_index": 3,
+                  "esc_number": 4,
+                  "positive_voltage": false,
+                  "raw_unit": "cV",
+                  "raw_voltage": 0,
+                  "voltage_v": 0.0
+                }
+              ],
+              "legacy_drop_reason": "TYPE_NOT_IN_TYPES",
+              "matches_current_autopilot": true,
+              "message_type": "ESC_TELEMETRY_1_TO_4",
+              "received_unix_s": 1797343372.483306,
+              "source_filter_at_receive": "MATCH",
+              "state": "FRESH",
+              "system": 1
+            }
+          ],
+          "parser_supported_types": [
+            "ESC_TELEMETRY_1_TO_4",
+            "ESC_TELEMETRY_5_TO_8",
+            "ESC_TELEMETRY_9_TO_12",
+            "ESC_TELEMETRY_13_TO_16",
+            "ESC_TELEMETRY_17_TO_20",
+            "ESC_TELEMETRY_21_TO_24",
+            "ESC_TELEMETRY_25_TO_28",
+            "ESC_TELEMETRY_29_TO_32"
+          ],
+          "received_counts": {
+            "ESC_STATUS": 0,
+            "ESC_TELEMETRY_13_TO_16": 0,
+            "ESC_TELEMETRY_17_TO_20": 0,
+            "ESC_TELEMETRY_1_TO_4": 230,
+            "ESC_TELEMETRY_21_TO_24": 0,
+            "ESC_TELEMETRY_25_TO_28": 0,
+            "ESC_TELEMETRY_29_TO_32": 0,
+            "ESC_TELEMETRY_5_TO_8": 0,
+            "ESC_TELEMETRY_9_TO_12": 0
+          },
+          "scope": "all_parsed_esc_messages_before_legacy_filters",
+          "used_for_hmi_voltage": false
+        },
+        "flight_mode": {
+          "state": "FRESH",
+          "value": {
+            "autopilot": 3,
+            "base_mode": 1,
+            "custom_mode": 4,
+            "vehicle_type": 10
+          }
+        },
+        "messages": {
+          "ATTITUDE": {
+            "age_s": 0.61,
+            "state": "FRESH"
+          },
+          "BATTERY_STATUS": {
+            "age_s": null,
+            "state": "UNKNOWN"
+          },
+          "EKF_STATUS_REPORT": {
+            "age_s": 0.61,
+            "state": "FRESH"
+          },
+          "ESTIMATOR_STATUS": {
+            "age_s": null,
+            "state": "UNKNOWN"
+          },
+          "HEARTBEAT": {
+            "age_s": 0.69,
+            "state": "FRESH"
+          },
+          "SYS_STATUS": {
+            "age_s": 0.61,
+            "state": "FRESH"
+          }
+        },
+        "read_only": false,
+        "servo_outputs": {
+          "5": {
+            "age_s": 0.6108532380021643,
+            "pwm_us": 999,
+            "state": "FRESH",
+            "updated_unix_s": 1797343372.4832017
+          },
+          "6": {
+            "age_s": 0.6108532380021643,
+            "pwm_us": 999,
+            "state": "FRESH",
+            "updated_unix_s": 1797343372.4832017
+          }
+        },
+        "vesc_rtdata": {
+          "can_forward_required": true,
+          "dtype": 20601,
+          "esc_index_decode": "libcanard",
+          "frame_count": 5452151,
+          "left": {
+            "age_s": 0.008,
+            "battery_current_a": 0.0,
+            "duty": 0.0003418922424316406,
+            "fault_code": 0,
+            "function": "ThrottleLeft",
+            "motor_current_a": 0.0,
+            "operator_index": 1,
+            "pixhawk_slot": 1,
+            "pwm_is_duty": false,
+            "rpm": 0.0,
+            "servo": 2,
+            "side": "left",
+            "state": "FRESH",
+            "vesc_id": 2,
+            "voltage_v": 62.96875
+          },
+          "mapping": "vesc_id_and_live_pixhawk_slots",
+          "right": {
+            "age_s": 0.018,
+            "battery_current_a": 0.0,
+            "duty": 0.0001932382583618164,
+            "fault_code": 0,
+            "function": "ThrottleRight",
+            "motor_current_a": 0.0,
+            "operator_index": 2,
+            "pixhawk_slot": 2,
+            "pwm_is_duty": false,
+            "rpm": -0.0,
+            "servo": 3,
+            "side": "right",
+            "state": "FRESH",
+            "vesc_id": 1,
+            "voltage_v": 63.21875
+          },
+          "rtdata_count": 388526,
+          "second_serial_owner": false,
+          "sole_serial_owner": true,
+          "source": "vesc.RTData"
+        },
+        "voltage_diagnostics": {
+          "BATTERY_STATUS": {
+            "age_s": null,
+            "id": null,
+            "raw_validation_reason": "NOT_RECEIVED",
+            "reason": "NOT_RECEIVED",
+            "received": false,
+            "received_unix_s": null,
+            "voltages_ext_mv": null,
+            "voltages_mv": null
+          },
+          "SYS_STATUS": {
+            "age_s": 0.611,
+            "raw_validation_reason": "NON_POSITIVE_VOLTAGE",
+            "reason": "NON_POSITIVE_VOLTAGE",
+            "received": true,
+            "received_unix_s": 1797343372.4831848,
+            "voltage_battery_mv": 0
+          },
+          "autopilot_source": [
+            1,
+            1
+          ],
+          "reader_state": "READING",
+          "scope": "accepted_autopilot_messages",
+          "selected_source": null,
+          "state_source": "SYS_STATUS",
+          "timeout_s": 3.0
+        },
+        "voltage_v": {
+          "state": "UNKNOWN",
+          "value": null
+        },
+        "yaw_deg": {
+          "state": "FRESH",
+          "value": 5.56
+        }
+      }
+    },
+    "8084/api/owner-diagnostics": {
+      "http": 200,
+      "body": {
+        "absence_of_echo_does_not_prove_no_override": true,
+        "attitude": {
+          "age_s": 0.6144292380013212,
+          "convention": "AERONAUTICAL_FRD_INTRINSIC_ZYX",
+          "fresh": true,
+          "freshness_s": 3.0,
+          "pitch_deg": -2.743715804454683,
+          "pitch_rad": -0.04788687452673912,
+          "reason": null,
+          "received_monotonic_s": 16536.900045413,
+          "roll_deg": -3.818708819195823,
+          "roll_rad": -0.06664904206991196,
+          "source": [
+            1,
+            1
+          ],
+          "state": "FRESH",
+          "time_boot_ms": 16551185,
+          "valid": true,
+          "validity_scope": "SOURCE_FINITE_EULER_AND_RECEIPT_FRESHNESS_ONLY",
+          "yaw_deg": 5.555730512401731,
+          "yaw_deg_360": 5.555730512401731,
+          "yaw_rad": 0.09696578979492188
+        },
+        "brake_pwm": {
+          "brake_command": "APPLY",
+          "interval_request": "DISABLED",
+          "mechanical_brake_state": "UNCONFIRMED",
+          "rc8_us": 999,
+          "rc_age_s": 0.6143717200029641,
+          "rc_received_unix_s": 1797343372.4832494,
+          "rc_state": "FRESH",
+          "servo5_raw_us": 999,
+          "servo6_raw_us": 999,
+          "servo_age_s": 0.6143920900030935,
+          "servo_received_unix_s": 1797343372.4832017,
+          "servo_state": "FRESH",
+          "source": "PIXHAWK_REPORTED_PWM"
+        },
+        "diagnostic_requests_attempted": [
+          "UGVB_SERVICE",
+          "UGVB_CH_APPLY",
+          "UGVB_CH_RELEASE",
+          "UGVB_APPLY_ONLY",
+          "RC3_TRIM",
+          "RC3_DZ",
+          "RC_OPTIONS",
+          "RC8_OPTION",
+          "RCMAP_THROTTLE",
+          "MODE_CH",
+          "RC5_OPTION",
+          "RC6_OPTION",
+          "RCMAP_ROLL",
+          "RCMAP_PITCH",
+          "RCMAP_YAW",
+          "INITIAL_MODE",
+          "FS_ACTION",
+          "AUTOPILOT_VERSION"
+        ],
+        "echoed_override_messages": [],
+        "firmware": {
+          "age_s": 211.60461391000172,
+          "at": 16325.909860741,
+          "release_type": 255,
+          "version": "4.7.2"
+        },
+        "parameters": {
+          "FS_ACTION": {
+            "age_s": 212.54528574800133,
+            "at": 16324.969188903,
+            "value": 2.0
+          },
+          "INITIAL_MODE": {
+            "age_s": 213.54156250900087,
+            "at": 16323.972912142,
+            "value": 4.0
+          },
+          "MODE_CH": {
+            "age_s": 219.62378917300157,
+            "at": 16317.890685478,
+            "value": 6.0
+          },
+          "RC3_DZ": {
+            "age_s": 223.64506999200057,
+            "at": 16313.869404659,
+            "value": 30.0
+          },
+          "RC3_TRIM": {
+            "age_s": 224.6449222480005,
+            "at": 16312.869552403,
+            "value": 1500.0
+          },
+          "RC5_OPTION": {
+            "age_s": 218.54478788800225,
+            "at": 16318.969686763,
+            "value": 153.0
+          },
+          "RC6_OPTION": {
+            "age_s": 217.53481072400064,
+            "at": 16319.979663927,
+            "value": 0.0
+          },
+          "RC8_OPTION": {
+            "age_s": 221.64237157800198,
+            "at": 16315.872103073,
+            "value": 0.0
+          },
+          "RCMAP_PITCH": {
+            "age_s": 215.54089701900193,
+            "at": 16321.973577632,
+            "value": 2.0
+          },
+          "RCMAP_ROLL": {
+            "age_s": 216.54549976600174,
+            "at": 16320.968974885,
+            "value": 1.0
+          },
+          "RCMAP_THROTTLE": {
+            "age_s": 220.64565598300214,
+            "at": 16316.868818668,
+            "value": 3.0
+          },
+          "RCMAP_YAW": {
+            "age_s": 214.54532159000155,
+            "at": 16322.969153061,
+            "value": 4.0
+          },
+          "RC_OPTIONS": {
+            "age_s": 222.64216472200133,
+            "at": 16314.872309929,
+            "value": 34.0
+          },
+          "UGVB_APPLY_ONLY": {
+            "age_s": 225.64491826300218,
+            "at": 16311.869556388,
+            "value": 0.0
+          },
+          "UGVB_CH_APPLY": {
+            "age_s": 227.64576258800116,
+            "at": 16309.868712063,
+            "value": 999.0
+          },
+          "UGVB_CH_RELEASE": {
+            "age_s": 226.64460800100096,
+            "at": 16310.86986665,
+            "value": 2000.0
+          },
+          "UGVB_SERVICE": {
+            "age_s": 228.64490790100172,
+            "at": 16308.86956675,
+            "value": 3.0
+          }
+        },
+        "query_fault": false,
+        "rc": {
+          "age_s": 0.6143717200029641,
+          "at": 16536.900102931,
+          "channels": {
+            "1": 1500,
+            "10": 999,
+            "11": 1500,
+            "12": 1532,
+            "13": 880,
+            "14": 880,
+            "15": 2011,
+            "16": 2011,
+            "2": 1500,
+            "3": 1500,
+            "4": 1500,
+            "5": 999,
+            "6": 999,
+            "7": 999,
+            "8": 999,
+            "9": 999
+          },
+          "received_unix_s": 1797343372.4832494,
+          "rssi": 255,
+          "time_boot_ms": 16551186
+        },
+        "statustext": [
+          {
+            "age_s": 35.981127962000755,
+            "at": 16501.533346689,
+            "severity": 6,
+            "text": "S3SRC1 0 16515817"
+          },
+          {
+            "age_s": 35.47204152100312,
+            "at": 16502.04243313,
+            "severity": 6,
+            "text": "S3SRC1 0 16516316"
+          },
+          {
+            "age_s": 34.97881669700291,
+            "at": 16502.535657954,
+            "severity": 6,
+            "text": "S3SRC1 0 16516817"
+          },
+          {
+            "age_s": 34.795904837003036,
+            "at": 16502.718569814,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16516984"
+          },
+          {
+            "age_s": 34.479498589000286,
+            "at": 16503.034976062,
+            "severity": 6,
+            "text": "S3SRC1 0 16517318"
+          },
+          {
+            "age_s": 33.981218678000005,
+            "at": 16503.533255973,
+            "severity": 6,
+            "text": "S3SRC1 0 16517819"
+          },
+          {
+            "age_s": 33.47749047900288,
+            "at": 16504.036984172,
+            "severity": 6,
+            "text": "S3SRC1 0 16518319"
+          },
+          {
+            "age_s": 33.340230314999644,
+            "at": 16504.174244336,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16518447"
+          },
+          {
+            "age_s": 32.98102199999994,
+            "at": 16504.533452651,
+            "severity": 6,
+            "text": "S3SRC1 0 16518819"
+          },
+          {
+            "age_s": 32.48046550300205,
+            "at": 16505.034009148,
+            "severity": 6,
+            "text": "S3SRC1 0 16519319"
+          },
+          {
+            "age_s": 31.977171743001236,
+            "at": 16505.537302908,
+            "severity": 6,
+            "text": "S3SRC1 0 16519819"
+          },
+          {
+            "age_s": 31.87931586400009,
+            "at": 16505.635158787,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16519911"
+          },
+          {
+            "age_s": 31.47973094900226,
+            "at": 16506.034743702,
+            "severity": 6,
+            "text": "S3SRC1 0 16520321"
+          },
+          {
+            "age_s": 30.979748723002558,
+            "at": 16506.534725928,
+            "severity": 6,
+            "text": "S3SRC1 0 16520821"
+          },
+          {
+            "age_s": 30.858142379001947,
+            "at": 16506.656332272,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16520929"
+          },
+          {
+            "age_s": 30.48096756200175,
+            "at": 16507.033507089,
+            "severity": 6,
+            "text": "S3SRC1 0 16521321"
+          },
+          {
+            "age_s": 29.97657513500235,
+            "at": 16507.537899516,
+            "severity": 6,
+            "text": "S3SRC1 0 16521822"
+          },
+          {
+            "age_s": 29.858904824999627,
+            "at": 16507.655569826,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16521942"
+          },
+          {
+            "age_s": 29.480024978001893,
+            "at": 16508.034449673,
+            "severity": 6,
+            "text": "S3SRC1 0 16522322"
+          },
+          {
+            "age_s": 28.980820890003088,
+            "at": 16508.533653761,
+            "severity": 6,
+            "text": "S3SRC1 0 16522822"
+          },
+          {
+            "age_s": 28.477576600002067,
+            "at": 16509.036898051,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16523309"
+          },
+          {
+            "age_s": 28.477568359001452,
+            "at": 16509.036906292,
+            "severity": 6,
+            "text": "S3SRC1 0 16523322"
+          },
+          {
+            "age_s": 27.979403985002136,
+            "at": 16509.535070666,
+            "severity": 6,
+            "text": "S3SRC1 0 16523822"
+          },
+          {
+            "age_s": 27.47993578200112,
+            "at": 16510.034538869,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16524320"
+          },
+          {
+            "age_s": 27.479928337001184,
+            "at": 16510.034546314,
+            "severity": 6,
+            "text": "S3SRC1 0 16524322"
+          },
+          {
+            "age_s": 26.98052035600267,
+            "at": 16510.533954295,
+            "severity": 6,
+            "text": "S3SRC1 0 16524823"
+          },
+          {
+            "age_s": 26.47917865999989,
+            "at": 16511.035295991,
+            "severity": 6,
+            "text": "S3SRC1 0 16525323"
+          },
+          {
+            "age_s": 25.97754820600312,
+            "at": 16511.536926445,
+            "severity": 6,
+            "text": "S3SRC1 0 16525823"
+          },
+          {
+            "age_s": 25.699053737000213,
+            "at": 16511.815420914,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16526090"
+          },
+          {
+            "age_s": 25.47748446300102,
+            "at": 16512.036990188,
+            "severity": 6,
+            "text": "S3SRC1 0 16526324"
+          },
+          {
+            "age_s": 24.95793237900216,
+            "at": 16512.556542272,
+            "severity": 6,
+            "text": "S3SRC1 0 16526826"
+          },
+          {
+            "age_s": 24.699674560000858,
+            "at": 16512.814800091,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16527103"
+          },
+          {
+            "age_s": 24.456721343001846,
+            "at": 16513.057753308,
+            "severity": 6,
+            "text": "S3SRC1 0 16527327"
+          },
+          {
+            "age_s": 23.959699377002835,
+            "at": 16513.554775274,
+            "severity": 6,
+            "text": "S3SRC1 0 16527828"
+          },
+          {
+            "age_s": 23.61351106300208,
+            "at": 16513.900963588,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16528169"
+          },
+          {
+            "age_s": 23.45960790600293,
+            "at": 16514.054866745,
+            "severity": 6,
+            "text": "S3SRC1 0 16528328"
+          },
+          {
+            "age_s": 22.959132492000208,
+            "at": 16514.555342159,
+            "severity": 6,
+            "text": "S3SRC1 0 16528829"
+          },
+          {
+            "age_s": 22.60918732600112,
+            "at": 16514.905287325,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16529178"
+          },
+          {
+            "age_s": 22.45959677400242,
+            "at": 16515.054877877,
+            "severity": 6,
+            "text": "S3SRC1 0 16529330"
+          },
+          {
+            "age_s": 21.95944663300179,
+            "at": 16515.555028018,
+            "severity": 6,
+            "text": "S3SRC1 0 16529830"
+          },
+          {
+            "age_s": 21.459228953001002,
+            "at": 16516.055245698,
+            "severity": 6,
+            "text": "S3SRC1 0 16530331"
+          },
+          {
+            "age_s": 20.95339530199999,
+            "at": 16516.561079349,
+            "severity": 6,
+            "text": "S3SRC1 0 16530830"
+          },
+          {
+            "age_s": 20.939008305002062,
+            "at": 16516.575466346,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16530844"
+          },
+          {
+            "age_s": 20.458234740999615,
+            "at": 16517.05623991,
+            "severity": 6,
+            "text": "S3SRC1 0 16531331"
+          },
+          {
+            "age_s": 19.959480733999953,
+            "at": 16517.554993917,
+            "severity": 6,
+            "text": "S3SRC1 0 16531832"
+          },
+          {
+            "age_s": 19.94031133700264,
+            "at": 16517.574163314,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16531858"
+          },
+          {
+            "age_s": 19.45539831000133,
+            "at": 16518.059076341,
+            "severity": 6,
+            "text": "S3SRC1 0 16532332"
+          },
+          {
+            "age_s": 18.956949873001577,
+            "at": 16518.557524778,
+            "severity": 6,
+            "text": "S3SRC1 0 16532833"
+          },
+          {
+            "age_s": 18.81869242399989,
+            "at": 16518.695782227,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16532974"
+          },
+          {
+            "age_s": 18.459066671999608,
+            "at": 16519.055407979,
+            "severity": 6,
+            "text": "S3SRC1 0 16533333"
+          },
+          {
+            "age_s": 17.959197017000406,
+            "at": 16519.555277634,
+            "severity": 6,
+            "text": "S3SRC1 0 16533833"
+          },
+          {
+            "age_s": 17.758782361001067,
+            "at": 16519.75569229,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16534034"
+          },
+          {
+            "age_s": 17.456308931999956,
+            "at": 16520.058165719,
+            "severity": 6,
+            "text": "S3SRC1 0 16534333"
+          },
+          {
+            "age_s": 16.959332889000507,
+            "at": 16520.555141762,
+            "severity": 6,
+            "text": "S3SRC1 0 16534833"
+          },
+          {
+            "age_s": 16.73727260600208,
+            "at": 16520.777202045,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16535048"
+          },
+          {
+            "age_s": 16.46002054100245,
+            "at": 16521.05445411,
+            "severity": 6,
+            "text": "S3SRC1 0 16535333"
+          },
+          {
+            "age_s": 15.954035339000256,
+            "at": 16521.560439312,
+            "severity": 6,
+            "text": "S3SRC1 0 16535833"
+          },
+          {
+            "age_s": 15.679994219000946,
+            "at": 16521.834480432,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16536113"
+          },
+          {
+            "age_s": 15.4537447900002,
+            "at": 16522.060729861,
+            "severity": 6,
+            "text": "S3SRC1 0 16536333"
+          },
+          {
+            "age_s": 14.959248709001258,
+            "at": 16522.555225942,
+            "severity": 6,
+            "text": "S3SRC1 0 16536834"
+          },
+          {
+            "age_s": 14.65872759800186,
+            "at": 16522.855747053,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16537124"
+          },
+          {
+            "age_s": 14.4579988100013,
+            "at": 16523.056475841,
+            "severity": 6,
+            "text": "S3SRC1 0 16537334"
+          },
+          {
+            "age_s": 13.956531875002838,
+            "at": 16523.557942776,
+            "severity": 6,
+            "text": "S3SRC1 0 16537834"
+          },
+          {
+            "age_s": 13.457238277002034,
+            "at": 16524.057236374,
+            "severity": 6,
+            "text": "S3SRC1 0 16538334"
+          },
+          {
+            "age_s": 13.193741339000553,
+            "at": 16524.320733312,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16538589"
+          },
+          {
+            "age_s": 12.958128233000025,
+            "at": 16524.556346418,
+            "severity": 6,
+            "text": "S3SRC1 0 16538834"
+          },
+          {
+            "age_s": 12.445864479002921,
+            "at": 16525.068610172,
+            "severity": 6,
+            "text": "S3SRC1 0 16539335"
+          },
+          {
+            "age_s": 11.95850290800081,
+            "at": 16525.555971743,
+            "severity": 6,
+            "text": "S3SRC1 0 16539835"
+          },
+          {
+            "age_s": 11.458844158001739,
+            "at": 16526.055630493,
+            "severity": 6,
+            "text": "S3SRC1 0 16540335"
+          },
+          {
+            "age_s": 11.219398627003102,
+            "at": 16526.295076024,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16540563"
+          },
+          {
+            "age_s": 10.958749910001643,
+            "at": 16526.555724741,
+            "severity": 6,
+            "text": "S3SRC1 0 16540836"
+          },
+          {
+            "age_s": 10.457225353002286,
+            "at": 16527.057249298,
+            "severity": 6,
+            "text": "S3SRC1 0 16541336"
+          },
+          {
+            "age_s": 10.019402551002713,
+            "at": 16527.4950721,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16541775"
+          },
+          {
+            "age_s": 9.958160596001107,
+            "at": 16527.556314055,
+            "severity": 6,
+            "text": "S3SRC1 0 16541836"
+          },
+          {
+            "age_s": 9.457495179001853,
+            "at": 16528.056979472,
+            "severity": 6,
+            "text": "S3SRC1 0 16542336"
+          },
+          {
+            "age_s": 8.95604884000204,
+            "at": 16528.558425811,
+            "severity": 6,
+            "text": "S3SRC1 0 16542837"
+          },
+          {
+            "age_s": 8.65789741000117,
+            "at": 16528.856577241,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16543140"
+          },
+          {
+            "age_s": 8.459794712001894,
+            "at": 16529.054679939,
+            "severity": 6,
+            "text": "S3SRC1 0 16543338"
+          },
+          {
+            "age_s": 7.957693151001877,
+            "at": 16529.5567815,
+            "severity": 6,
+            "text": "S3SRC1 0 16543838"
+          },
+          {
+            "age_s": 7.6398365260029095,
+            "at": 16529.874638125,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16544155"
+          },
+          {
+            "age_s": 7.458783423000568,
+            "at": 16530.055691228,
+            "severity": 6,
+            "text": "S3SRC1 0 16544339"
+          },
+          {
+            "age_s": 6.957825797002442,
+            "at": 16530.556648854,
+            "severity": 6,
+            "text": "S3SRC1 0 16544839"
+          },
+          {
+            "age_s": 6.579831246002868,
+            "at": 16530.934643405,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16545213"
+          },
+          {
+            "age_s": 6.453170319000492,
+            "at": 16531.061304332,
+            "severity": 6,
+            "text": "S3SRC1 0 16545340"
+          },
+          {
+            "age_s": 5.953935459001514,
+            "at": 16531.560539192,
+            "severity": 6,
+            "text": "S3SRC1 0 16545840"
+          },
+          {
+            "age_s": 5.577895802001876,
+            "at": 16531.936578849,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16546220"
+          },
+          {
+            "age_s": 5.452934754001035,
+            "at": 16532.061539897,
+            "severity": 6,
+            "text": "S3SRC1 0 16546341"
+          },
+          {
+            "age_s": 4.955236365000019,
+            "at": 16532.559238286,
+            "severity": 6,
+            "text": "S3SRC1 0 16546841"
+          },
+          {
+            "age_s": 4.458237451999594,
+            "at": 16533.056237199,
+            "severity": 6,
+            "text": "S3SRC1 0 16547341"
+          },
+          {
+            "age_s": 3.9994032450013037,
+            "at": 16533.515071406,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16547788"
+          },
+          {
+            "age_s": 3.959420361999946,
+            "at": 16533.555054289,
+            "severity": 6,
+            "text": "S3SRC1 0 16547841"
+          },
+          {
+            "age_s": 3.4525004970018927,
+            "at": 16534.061974154,
+            "severity": 6,
+            "text": "S3SRC1 0 16548341"
+          },
+          {
+            "age_s": 2.9983336710029107,
+            "at": 16534.51614098,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16548797"
+          },
+          {
+            "age_s": 2.9594741520013486,
+            "at": 16534.555000499,
+            "severity": 6,
+            "text": "S3SRC1 0 16548842"
+          },
+          {
+            "age_s": 2.459641007000755,
+            "at": 16535.054833644,
+            "severity": 6,
+            "text": "S3SRC1 0 16549342"
+          },
+          {
+            "age_s": 1.9583196090025012,
+            "at": 16535.556155042,
+            "severity": 6,
+            "text": "S3SRC1 0 16549842"
+          },
+          {
+            "age_s": 1.455844882002566,
+            "at": 16536.058629769,
+            "severity": 6,
+            "text": "S3SRC1 0 16550342"
+          },
+          {
+            "age_s": 1.2395435120015463,
+            "at": 16536.274931139,
+            "severity": 6,
+            "text": "UGVB_HOLD_RX WEB_MANUAL 16550563"
+          },
+          {
+            "age_s": 0.9584874060019501,
+            "at": 16536.555987245,
+            "severity": 6,
+            "text": "S3SRC1 0 16550842"
+          },
+          {
+            "age_s": 0.45957758300210116,
+            "at": 16537.054897068,
+            "severity": 6,
+            "text": "S3SRC1 0 16551342"
+          }
+        ],
+        "sys_status": {
+          "age_s": 0.6144148120001773,
+          "at": 16536.900059839,
+          "enabled": 270631055,
+          "health": 322011535,
+          "present": 322034831
+        }
+      }
+    },
+    "8082/api/production": {
+      "http": null,
+      "body": {
+        "error": "HTTPError",
+        "detail": "HTTP Error 404: NOT FOUND",
+        "url": "http://127.0.0.1:8082/api/production"
+      }
+    },
+    "5000/api/telemetry": {
+      "http": null,
+      "body": {
+        "error": "URLError",
+        "detail": "<urlopen error [Errno 111] Connection refused>",
+        "url": "http://127.0.0.1:5000/api/telemetry"
+      }
+    }
+  },
+  "service_mode_has_dual_patch": false,
+  "service_mode_blocks_second_mt": true,
+  "owner_exec_has_first_motion_traction": false,
+  "owner_isolated_web_manual": true,
+  "decision_ref": {
+    "rover_tag": "Rover-4.7.2",
+    "motor_test_single_instance": true,
+    "second_do_motor_test_replaces_first": true,
+    "install_dual_mt_owner_patch": false,
+    "simultaneous_path": "UGVTRACTN1 / set_steering_and_throttle(0, duty) skid mixer, DUTY_LIMIT=0.02"
+  }
+}

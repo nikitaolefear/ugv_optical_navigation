@@ -1,0 +1,22 @@
+{
+  "hold_runner_has_first_motion_flag": true,
+  "hold_runner_attach_owner_traction": true,
+  "traction_files": [],
+  "api_http": {
+    "8084/api/bench/stop-reset-status": 200,
+    "8084/api/service/status": 200,
+    "8082/api/telemetry": 200,
+    "8084/api/owner-diagnostics": 200,
+    "8082/api/production": null,
+    "5000/api/telemetry": null
+  },
+  "decision": {
+    "rover_tag": "Rover-4.7.2",
+    "motor_test_single_instance": true,
+    "second_do_motor_test_replaces_first": true,
+    "install_dual_mt_owner_patch": false,
+    "simultaneous_path": "UGVTRACTN1 / set_steering_and_throttle(0, duty) skid mixer, DUTY_LIMIT=0.02"
+  },
+  "dual_patch_live": false,
+  "first_motion_in_unit": false
+}

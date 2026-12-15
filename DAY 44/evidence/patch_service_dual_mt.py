@@ -1,7 +1,23 @@
 #!/usr/bin/env python3
-"""Allow second SERVICE MT for the other drive (C<->D) while window active."""
-from pathlib import Path
+"""DO NOT INSTALL on live.
 
+Rover-4.7.2 keeps a single motor_test_instance; a second DO_MOTOR_TEST replaces
+the first. Enabling Owner C<->D overlap would cancel the first drive on FC.
+
+Use UGVTRACTN1 / set_steering_and_throttle(0, duty<=0.02) for simultaneous
+skid motion instead. See DAY44-FC-MOTOR-TEST-SIMULTANEOUS.md.
+"""
+from pathlib import Path
+import sys
+
+print(
+    "REFUSED: patch_service_dual_mt.py must not be installed "
+    "(Rover-4.7.2 second DO_MOTOR_TEST replaces first)",
+    file=sys.stderr,
+)
+raise SystemExit(2)
+
+# --- historical patch body retained below for audit only; unreachable ---
 P = Path("/var/lib/ugv-day30-4e59f5a/payload/owner/stop_latch_test/service_mode.py")
 text = P.read_text(encoding="utf-8")
 if "DUAL_MT_OTHER_MOTOR" in text:
