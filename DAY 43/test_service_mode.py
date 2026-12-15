@@ -154,9 +154,76 @@ class ServiceModeTests(unittest.TestCase):
             ln for ln in mt_block.splitlines()
             if not ln.lstrip().startswith("--")
         ]
-        self.assertNotIn("arming:disarm()", "\n".join(code_lines))
+        code = "\n".join(code_lines)
+        self.assertNotIn("arming:disarm()", code)
+        self.assertNotIn("hold_throttle()", code)
+        self.assertNotIn("request_cutoff()", code)
         # STOP / default cutoff path still disarms outside the permit window.
         self.assertIn("arming:disarm()", text[text.find("local function request_cutoff()"):mt_idx])
+
+    def test_lua_stop_clears_permit_before_mt_and_holds_zero(self):
+        """STOP has priority: clear permit + cutoff + zero throttle; no MT auto-resume."""
+        text = LUA.read_text(encoding="utf-8")
+        stop_idx = text.find("if stop_seen then")
+        mt_idx = text.find("elseif (not apply) and mt_ms then")
+        self.assertGreater(stop_idx, 0)
+        self.assertGreater(mt_idx, stop_idx)
+        stop_block = text[stop_idx:mt_idx]
+        self.assertIn("clear_mt_permit()", stop_block)
+        self.assertIn("request_cutoff()", stop_block)
+        self.assertIn("hold_throttle()", stop_block)
+        # Mechanical RELEASE stays independent of UGVSTOPC1 (comment contract).
+        self.assertIn("must NOT force", text)
+        self.assertIn("WEB MANUAL RELEASE is independent", text)
+
+    def test_lua_web_manual_and_zero_throttle_coexist_with_mt(self):
+        """Motor Test permit must not break WEB MANUAL brakes or default zero throttle."""
+        text = LUA.read_text(encoding="utf-8")
+        self.assertIn("web_manual_update", text)
+        self.assertIn('gate_packet(bytes, "UGVWEBMAN1")', text)
+        # Service=3 never commands traction via the ELRS/Owner milliduty arbiter.
+        self.assertIn("if service ~= 0 then return true end", text)
+        # Outside permit window, fail-closed path zeros throttle.
+        else_idx = text.find("else\n            -- Default fail-closed traction")
+        end_idx = text.find("left = apply and la", else_idx)
+        else_block = text[else_idx:end_idx]
+        self.assertIn("clear_mt_permit()", else_block)
+        self.assertIn("request_cutoff()", else_block)
+        self.assertIn("hold_throttle()", else_block)
+        # MT only while RELEASED (not apply) — no conflict with APPLY brake path.
+        self.assertIn("elseif (not apply) and mt_ms then", text)
+        self.assertIn("elseif (not apply) and mt_permit_active(now) then", text)
+
+    def test_mt_timeout_and_stop_have_no_auto_resume(self):
+        """Timed permit ends once; STOP/timeout do not reopen Motor Test."""
+        self.svc.enter()
+        opened = self.svc.request_motor_test("C", 5, 0.05)
+        self.assertTrue(opened["ok"])
+        time.sleep(0.07)
+        st = self.svc.status()
+        self.assertFalse(st["motor_test_active"])
+        self.assertFalse(st["suppress_cutoff_tx"])
+        self.assertIsNone(self.svc.mt_until)
+        # Idle after timeout: window stays closed (no auto-resume).
+        time.sleep(0.02)
+        st_idle = self.svc.status()
+        self.assertFalse(st_idle["motor_test_active"])
+        self.assertIsNone(self.svc.mt_until)
+        self.assertFalse(self.svc.suppress_cutoff_tx())
+        # Explicit reopen still requires a new request (clear stale bench queue).
+        self.mt._pending = None
+        again = self.svc.request_motor_test("D", 5, 1)
+        self.assertTrue(again["ok"])
+        self.svc.stop_test("STOP_TEST")
+        self.assertIsNone(self.svc.mt_until)
+        self.assertFalse(self.svc.suppress_cutoff_tx())
+        st2 = self.svc.status()
+        self.assertFalse(st2["motor_test_active"])
+        self.assertEqual(st2["last_stop_reason"], "STOP_TEST")
+        # After STOP, still no spontaneous reopen.
+        time.sleep(0.02)
+        self.assertIsNone(self.svc.mt_until)
+        self.assertFalse(self.svc.status()["motor_test_active"])
 
 
 if __name__ == "__main__":
