@@ -1,0 +1,19 @@
+{
+  "clear_patch": true,
+  "latched_ack": true,
+  "dropin_tx": true,
+  "web_manual": true,
+  "service_mode": false,
+  "nav_tx": true,
+  "sent_delta": 10,
+  "pose": "VALID_POSE",
+  "prearm_healthy": true,
+  "vision_healthy": true,
+  "visodom_texts": [],
+  "stop": true,
+  "movement": false,
+  "armed": {
+    "state": "FRESH",
+    "value": "DISARMED"
+  }
+}

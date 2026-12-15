@@ -1,0 +1,4 @@
+RELEASE_PWM {'servo5_raw_us': 2000, 'servo6_raw_us': 2000, 'brake_command': 'RELEASE'} cmd RELEASE
++ MT C 5.0% / 1.0s
+  peaks rpm=0.0 duty=0.0269775390625 I=9.84375 armed_n=0 spin=False premature=False duty_abort=True stopped=False
+MT_BLOCKED: duty abort on C 5.0%

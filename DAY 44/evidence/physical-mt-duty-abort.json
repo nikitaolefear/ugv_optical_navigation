@@ -1,0 +1,168 @@
+{
+  "state": "DUTY_ABORT_STOP",
+  "base_commit": "39a4f21",
+  "lua_installed_sha256": "7df64b673aa2f3f2fb8955b3a17f011ebf6a25ac528f34d8fe54ef5e6f3dbc4a",
+  "lua_fix": "removed early arming:is_armed() fail-closed; scripting restarted confirmed",
+  "pre_verify": {
+    "clear_patch": true,
+    "latched_ack": true,
+    "dropin_tx": true,
+    "web_manual": true,
+    "service_mode": false,
+    "nav_tx": true,
+    "sent_delta": 10,
+    "pose": "VALID_POSE",
+    "prearm_healthy": true,
+    "vision_healthy": true,
+    "visodom_texts": [],
+    "stop": true,
+    "movement": false,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    }
+  },
+  "run_log": [
+    "RELEASE_PWM {'servo5_raw_us': 2000, 'servo6_raw_us': 2000, 'brake_command': 'RELEASE'} cmd RELEASE",
+    "+ MT C 5.0% / 1.0s",
+    "  peaks rpm=0.0 duty=0.0269775390625 I=9.84375 armed_n=0 spin=False premature=False duty_abort=True stopped=False",
+    "MT_BLOCKED: duty abort on C 5.0%"
+  ],
+  "stand": {
+    "inhibit": true,
+    "stop_latch": true,
+    "movement_allowed": false,
+    "web_manual": true,
+    "nav_tx": true,
+    "pose": "VALID_POSE",
+    "prearm_healthy": true,
+    "vision_healthy": true
+  },
+  "release": {
+    "pwm_confirmed": {
+      "servo5_raw_us": 2000,
+      "servo6_raw_us": 2000,
+      "brake_command": "RELEASE"
+    },
+    "mechanical_brake_state_note": "UNCONFIRMED during RELEASE (Pixhawk PWM only)"
+  },
+  "motor_c_5pct": {
+    "throttle_pct": 5.0,
+    "duration_s": 1.0,
+    "peaks": {
+      "rpm_abs_max": 0.0,
+      "duty_abs_max": 0.0269775390625,
+      "current_abs_max": 9.84375,
+      "armed_samples": 0
+    },
+    "spin_confirmed": false,
+    "premature_arm_end": false,
+    "duty_abort_triggered": true,
+    "arm_hold_s_from_statustext": 1.3530592918395996,
+    "interpretation": "ARM held ~commanded window (not ~60ms Lua kill). Duty exceeded ±0.02 with high current and RPM=0 → stall/not free; runner duty abort; GPIO STOP ended SERVICE.",
+    "throttle_armed_t": 1797338611.5102162,
+    "throttle_disarmed_t": 1797338612.8632755
+  },
+  "journal": {
+    "motor_test_tx": [
+      {
+        "t": 1797338611.5005324,
+        "kind": "MOTOR_TEST_TX",
+        "ok": true,
+        "tx_only": true,
+        "reason": null,
+        "motor": "C",
+        "throttle_pct": 5.0,
+        "duration_s": 1.0,
+        "instance": 3,
+        "throttle_type": 0,
+        "sent_at": 1797338611.500478,
+        "service": {
+          "service_mode": true,
+          "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+          "entered_at": 1797338609.5722322,
+          "motor_test_active": true,
+          "motor_test_motor": "C",
+          "motor_test_throttle_pct": 5.0,
+          "motor_test_remaining_s": 0.9887807369232178,
+          "suppress_cutoff_tx": true,
+          "last_stop_reason": null,
+          "release_keep_active": true,
+          "release_request_id": "ee08bc9b-e669-47f9-afd7-41afee6572de",
+          "release_keep_ok": 14,
+          "release_keep_fail": 0,
+          "limits": {
+            "throttle_pct_max": 15.0,
+            "duration_s_max": 5.0,
+            "duty_abort": 0.02
+          },
+          "bench_enabled": true
+        }
+      }
+    ],
+    "statustext": [
+      {
+        "t": 1797338611.5102162,
+        "kind": "STATUSTEXT",
+        "severity": 6,
+        "text": "Throttle armed"
+      },
+      {
+        "t": 1797338612.8632755,
+        "kind": "STATUSTEXT",
+        "severity": 6,
+        "text": "Throttle disarmed"
+      }
+    ],
+    "arm_states": [
+      {
+        "t": 1797338611.5021417,
+        "kind": "ARM_STATE",
+        "armed": false,
+        "custom_mode": 4
+      }
+    ],
+    "command_acks": [],
+    "servos": []
+  },
+  "restored": {
+    "service_mode": false,
+    "last_stop_reason": "GPIO_PRESSED",
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "brake_pwm": {
+      "brake_command": "APPLY",
+      "interval_request": "DISABLED",
+      "mechanical_brake_state": "UNCONFIRMED",
+      "rc8_us": 999,
+      "rc_age_s": 0.16832735800016962,
+      "rc_received_unix_s": 1797338685.3546183,
+      "rc_state": "FRESH",
+      "servo5_raw_us": 999,
+      "servo6_raw_us": 999,
+      "servo_age_s": 0.16838121000000683,
+      "servo_received_unix_s": 1797338685.3544965,
+      "servo_state": "FRESH",
+      "source": "PIXHAWK_REPORTED_PWM"
+    },
+    "left": {
+      "rpm": -0.0,
+      "duty": 0.00040411949157714844,
+      "motor_current_a": 0.0,
+      "fault_code": 0
+    },
+    "right": {
+      "rpm": 0.0,
+      "duty": 0.0001977682113647461,
+      "motor_current_a": 0.0,
+      "fault_code": 0
+    },
+    "stop_latch": true,
+    "movement_allowed": false
+  },
+  "escalation": "NOT_DONE — duty abort at first 5%/1s step; per procedure do not raise command blindly",
+  "vesc_changed": false,
+  "protections_bypassed": false
+}

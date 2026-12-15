@@ -1,0 +1,42 @@
+{
+  "wanted_sha256": "7df64b673aa2f3f2fb8955b3a17f011ebf6a25ac528f34d8fe54ef5e6f3dbc4a",
+  "owner_burst": "service_mode_burst_ok",
+  "hold_reassert": false,
+  "backup": "/var/lib/ugv-day44-mt-lua/before-arm-mt-fix-7df64b673aa2.lua",
+  "before_sha256": "bcd21b2f87bb6ca416a8c175fe5cc38f9822279db2260158244a66c2a6c8491a",
+  "installed_sha256": "7df64b673aa2f3f2fb8955b3a17f011ebf6a25ac528f34d8fe54ef5e6f3dbc4a",
+  "owner_wait_err": "<urlopen error [Errno 111] Connection refused>",
+  "owner_ready": true,
+  "enter": {
+    "bench_enabled": true,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": 1797338426.6533105,
+    "last_stop_reason": null,
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 0,
+    "release_request_id": null,
+    "service_mode": true,
+    "state": "ENTERED",
+    "suppress_cutoff_tx": false
+  },
+  "scripting_restart": {
+    "ok": true,
+    "pending": {
+      "id": "c3cee474aca94adeb092f8d4f8df5389",
+      "kind": "SCRIPTING_RESTART",
+      "queued_at": 1797338426.657082
+    },
+    "request_id": "c3cee474aca94adeb092f8d4f8df5389"
+  }
+}

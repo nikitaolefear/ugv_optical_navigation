@@ -317,8 +317,11 @@ local function web_manual_update(link)
         prepared, released = false, false
     end
     local function update()
+        -- Profile / mode fail-closed (unchanged). MOTORTEST temporarily arms the
+        -- vehicle; that must NOT force APPLY+cutoff+disarm while WEB MANUAL RELEASE
+        -- lease or UGVSRVMT01 permit is active — otherwise MT ends in ~60 ms.
         if param:get("UGVB_SERVICE") ~= 3
-           or param:get("UGVB_APPLY_ONLY") ~= 0 or arming:is_armed()
+           or param:get("UGVB_APPLY_ONLY") ~= 0
            or vehicle:get_mode() ~= 4 then
             reset_arbiter()
             apply_outputs(true)
@@ -327,6 +330,16 @@ local function web_manual_update(link)
             return update, period
         end
         local now = millis()
+        if arming:is_armed() then
+            local release_ok = last_permit and fresh(now, last_permit, permit_lease)
+            if not (mt_permit_active(now) or release_ok) then
+                reset_arbiter()
+                apply_outputs(true)
+                tick_cutoff()
+                hold_throttle()
+                return update, period
+            end
+        end
         if not fresh(now, last_permit, permit_lease) then
             last_permit = nil
             reset_arbiter()
