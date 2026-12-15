@@ -114,7 +114,8 @@ def install_lua(path: Path):
         _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "backup_open")
         if not local_bak.is_file() or local_bak.stat().st_size == 0:
             raise RuntimeError("Missing or empty Pixhawk backup")
-        verify_autoload(ftp)
+        autoload = verify_autoload(ftp)
+        (BACKUP_DIR / "autoload.json").write_text(json.dumps(autoload), encoding="ascii")
         (BACKUP_DIR / "swap-pending").touch()
         # Prefer overwrite+verify; avoid rename-away without completed put.
         tmp = BACKUP_DIR / "upload.lua"
@@ -134,7 +135,8 @@ def install_lua(path: Path):
             "local_backup": str(local_bak),
             "boot": BOOT,
         }
-        verify_autoload(ftp)
+        if verify_autoload(ftp) != json.loads((BACKUP_DIR / "autoload.json").read_text(encoding="ascii")):
+            raise RuntimeError("Lua autoload inventory changed")
         activate_lua(connection)
         (BACKUP_DIR / "install-meta.json").write_text(
             json.dumps(meta, indent=2), encoding="utf-8"
@@ -153,11 +155,25 @@ OWNER_FILES = {
 }
 
 
+OBSERVER = "stage3_src_observer.lua"
+OBSERVER_SHA256 = "960f125c87258957cf07c2c13c5c83c4395f478fa0758fbffbd0263b98e49499"
+
+
 def verify_autoload(ftp):
     _ftp_check(ftp.cmd_list(["/APM/scripts"]), "list_scripts")
-    names = sorted(entry.name for entry in ftp.list_result if not entry.is_dir and entry.name.lower().endswith(".lua"))
-    if names != ["ugv_brake.lua"]:
+    names = sorted(entry.name for entry in ftp.list_result
+                   if not entry.is_dir and entry.name.lower().endswith(".lua"))
+    if names not in (["ugv_brake.lua"], [OBSERVER, "ugv_brake.lua"]):
         raise RuntimeError(f"Unexpected Lua autoload inventory: {names}")
+    if OBSERVER in names:
+        with tempfile.TemporaryDirectory() as directory:
+            local = Path(directory) / OBSERVER
+            _ftp_check(ftp.cmd_get([f"/APM/scripts/{OBSERVER}", str(local)]), "observer_get")
+            _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "observer_open")
+            data = local.read_bytes()
+            if len(data) != 341 or hashlib.sha256(data).hexdigest() != OBSERVER_SHA256:
+                raise RuntimeError("Stage 3 observer differs from attested DAY27 bytes")
+    return names
 
 
 def backup_owner():
@@ -246,7 +262,8 @@ def restore_lua():
         _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "rollback_open")
         if saved.read_bytes() != check.read_bytes():
             raise RuntimeError("Rollback readback mismatch")
-        verify_autoload(ftp)
+        if verify_autoload(ftp) != json.loads((BACKUP_DIR / "autoload.json").read_text(encoding="ascii")):
+            raise RuntimeError("Lua autoload inventory changed")
         activate_lua(connection)
     finally:
         connection.close()
