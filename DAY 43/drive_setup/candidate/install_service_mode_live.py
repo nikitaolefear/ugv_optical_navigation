@@ -5,12 +5,13 @@ Does NOT run spinning Motor Test. Verifies API enter/exit/stop priority only.
 """
 from __future__ import annotations
 
+import argparse
+import fcntl
 import hashlib
 import json
 import os
 import shutil
 import subprocess
-import tempfile
 import time
 import urllib.request
 import uuid
@@ -20,11 +21,10 @@ from pymavlink import mavftp, mavutil
 
 PORT = Path("/dev/ttyACM1")
 ACTIVE = "/APM/scripts/ugv_brake.lua"
-CANDIDATE_LUA = Path("/tmp/day43-service-mode/ugv_brake_service3.lua")
-BACKUP_DIR = Path("/var/lib/ugv-day43-service-mode")
+CANDIDATE_LUA = Path("/var/lib/ugv-day43-service-mode/staging/ugv_brake_service3.lua")
+BACKUP_DIR = Path("/var/lib/ugv-day43-service-mode") / ("upgrade-" + uuid.uuid4().hex)
 DROPIN = Path("/etc/systemd/system/ugv-hmi.service.d/zzzzz-day43-service-mode.conf")
 PAYLOAD_STOP = Path("/var/lib/ugv-day30-4e59f5a/payload/owner/stop_latch_test")
-RESULT = Path("/tmp/day43-service-mode-install.json")
 BOOT = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
 
 
@@ -50,7 +50,9 @@ def stop_owner():
             out = subprocess.check_output(["fuser", str(PORT)], stderr=subprocess.DEVNULL, text=True)
             if not out.strip():
                 return
-        except subprocess.CalledProcessError:
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 1:
+                raise
             return
         time.sleep(0.5)
     raise RuntimeError("serial still busy")
@@ -70,15 +72,18 @@ def install_lua(path: Path):
         str(PORT), baud=115200, source_system=255, source_component=190, autoreconnect=False
     )
     try:
-        connection.wait_heartbeat(timeout=10)
+        heartbeat = connection.wait_heartbeat(timeout=10)
+        if (heartbeat is None or (heartbeat.get_srcSystem(), heartbeat.get_srcComponent()) != (1, 1)
+                or heartbeat.custom_mode != 4 or heartbeat.base_mode & 128):
+            raise RuntimeError("Fresh FC HOLD/DISARMED required")
         ftp = mavftp.MAVFTP(connection, 1, 1)
         local_bak = BACKUP_DIR / "pixhawk-before-service-mode.lua"
-        try:
-            local_bak.unlink(missing_ok=True)
-            _ftp_check(ftp.cmd_get([ACTIVE, str(local_bak)]), "backup_get")
-            _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "backup_open")
-        except Exception as exc:
-            print("backup_get_warn", exc, flush=True)
+        _ftp_check(ftp.cmd_get([ACTIVE, str(local_bak)]), "backup_get")
+        _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "backup_open")
+        if not local_bak.is_file() or local_bak.stat().st_size == 0:
+            raise RuntimeError("Missing or empty Pixhawk backup")
+        verify_autoload(ftp)
+        (BACKUP_DIR / "swap-pending").touch()
         # Prefer overwrite+verify; avoid rename-away without completed put.
         tmp = BACKUP_DIR / "upload.lua"
         tmp.write_bytes(data)
@@ -97,6 +102,7 @@ def install_lua(path: Path):
             "local_backup": str(local_bak),
             "boot": BOOT,
         }
+        verify_autoload(ftp)
         (BACKUP_DIR / "install-meta.json").write_text(
             json.dumps(meta, indent=2), encoding="utf-8"
         )
@@ -105,40 +111,52 @@ def install_lua(path: Path):
         connection.close()
 
 
-def write_dropin():
-    text = f"""# DAY43 persistent SERVICE MODE (WEB MANUAL + session enter/exit)
-[Service]
-WorkingDirectory=/var/lib/ugv-day30-4e59f5a/payload/owner
-Environment=PYTHONPATH=/var/lib/ugv-day30-4e59f5a/payload/owner:/var/lib/ugv-day30-4e59f5a/payload/optical:/var/lib/ugv-day30-4e59f5a/payload
-ExecStart=
-ExecStart=/opt/ugv-disarm/venv-owner/bin/python -u -m stop_latch_test.hold_runner \\
-  --journal /home/ugvs2/.local/state/ugv-hmi/hold-bench.jsonl \\
-  --web-disarm-socket /run/ugv-pixhawk-control/backend.sock \\
-  --web-disarm-db /var/lib/ugv-pixhawk/disarm.sqlite3 \\
-  --web-disarm-client-uid ${{UGV_GATEWAY_UID}} \\
-  --web-disarm-client-gid ${{UGV_OWNER_RPC_GID}} \\
-  --inhibit-file /run/ugv-disarm-policy/inhibit \\
-  --externalnav-observe-only \\
-  --observe-brake-pwm \\
-  --brake-hold-only \\
-  --isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL \\
-  --functional-brake-boot-id {BOOT}
-"""
-    DROPIN.parent.mkdir(parents=True, exist_ok=True)
-    DROPIN.write_text(text, encoding="utf-8")
+OWNER_FILES = {
+    "service_mode.py": "service_mode.py",
+    "bench_motor_test.py": "bench_motor_test.py",
+    "motor_test_journal.py": "motor_test_journal.py",
+    "live_hold_runner.py": "hold_runner.py",
+    "live_server.py": "server.py",
+}
+
+
+def verify_autoload(ftp):
+    _ftp_check(ftp.cmd_list(["/APM/scripts"]), "list_scripts")
+    names = sorted(entry.name for entry in ftp.list_result if not entry.is_dir and entry.name.lower().endswith(".lua"))
+    if names != ["ugv_brake.lua"]:
+        raise RuntimeError(f"Unexpected Lua autoload inventory: {names}")
+
+
+def backup_owner():
+    DROPIN.stat()
+    for src in OWNER_FILES:
+        if not (CANDIDATE_LUA.parent / src).is_file():
+            raise RuntimeError(f"Missing Owner candidate: {src}")
+    BACKUP_DIR.mkdir(mode=0o700, exist_ok=False)
+    shutil.copy2(DROPIN, BACKUP_DIR / "owner.dropin")
+    (BACKUP_DIR / "boot-id").write_text(BOOT, encoding="ascii")
+    for dst in OWNER_FILES.values():
+        source = PAYLOAD_STOP / dst
+        if source.exists():
+            shutil.copy2(source, BACKUP_DIR / dst)
+        elif dst == "motor_test_journal.py":
+            (BACKUP_DIR / "journal-was-absent").touch()
+        else:
+            raise RuntimeError(f"Missing installed Owner source: {dst}")
 
 
 def deploy_owner_files():
-    src = Path("/tmp/day43-service-mode")
-    mapping = {
-        "service_mode.py": "service_mode.py",
-        "bench_motor_test.py": "bench_motor_test.py",
-        "motor_test_journal.py": "motor_test_journal.py",
-        "live_hold_runner.py": "hold_runner.py",
-        "live_server.py": "server.py",
-    }
-    for src_name, dst_name in mapping.items():
-        shutil.copy2(src / src_name, PAYLOAD_STOP / dst_name)
+    for src, dst in OWNER_FILES.items():
+        shutil.copy2(CANDIDATE_LUA.parent / src, PAYLOAD_STOP / dst)
+
+
+def restore_owner_files():
+    shutil.copy2(BACKUP_DIR / "owner.dropin", DROPIN)
+    for dst in OWNER_FILES.values():
+        if dst == "motor_test_journal.py" and (BACKUP_DIR / "journal-was-absent").is_file():
+            (PAYLOAD_STOP / dst).unlink(missing_ok=True)
+        else:
+            shutil.copy2(BACKUP_DIR / dst, PAYLOAD_STOP / dst)
 
 
 def wait_owner(timeout=45):
@@ -154,121 +172,111 @@ def wait_owner(timeout=45):
     raise SystemExit("OWNER_NOT_READY")
 
 
-def main():
-    if os.geteuid() != 0:
-        raise SystemExit("need root")
-    if not CANDIDATE_LUA.is_file():
-        raise SystemExit(f"missing {CANDIDATE_LUA}")
-    result = {"boot": BOOT, "motor_test_spin": False, "checks": []}
+def restore_lua():
+    saved = BACKUP_DIR / "pixhawk-before-service-mode.lua"
+    if not saved.is_file() or saved.stat().st_size == 0:
+        raise RuntimeError("Missing rollback Lua")
+    connection = mavutil.mavlink_connection(
+        str(PORT), baud=115200, source_system=255, source_component=190, autoreconnect=False
+    )
+    try:
+        ftp = mavftp.MAVFTP(connection, 1, 1)
+        _ftp_check(ftp.cmd_put([str(saved), ACTIVE]), "rollback_put")
+        _ftp_check(ftp.process_ftp_reply("CreateFile", timeout=20), "rollback_create")
+        check = BACKUP_DIR / "rollback-readback.lua"
+        _ftp_check(ftp.cmd_get([ACTIVE, str(check)]), "rollback_get")
+        _ftp_check(ftp.process_ftp_reply("OpenFileRO", timeout=15), "rollback_open")
+        if saved.read_bytes() != check.read_bytes():
+            raise RuntimeError("Rollback readback mismatch")
+        verify_autoload(ftp)
+    finally:
+        connection.close()
 
+
+def protected_state():
+    status = http("GET", "http://127.0.0.1:8084/api/service/status")
+    tel = http("GET", "http://127.0.0.1:8084/api/service/telemetry")
+    stop = http("GET", "http://127.0.0.1:8084/api/production-stop")
+    mode = http("GET", "http://127.0.0.1:8082/api/telemetry").get("flight_mode") or {}
+    owner = subprocess.check_output(
+        ["systemctl", "show", "ugv-hmi.service", "-p", "MainPID", "--value"], text=True
+    ).strip()
+    holders = subprocess.check_output(["fuser", str(PORT)], stderr=subprocess.DEVNULL, text=True).split()
+    armed = tel.get("armed") or {}
+    pwm = tel.get("brake_pwm") or {}
+    if (owner == "0" or holders != [owner] or mode.get("state") != "FRESH"
+            or (mode.get("value") or {}).get("custom_mode") != 4
+            or status.get("service_mode") is not False
+            or status.get("motor_test_active") is not False
+            or status.get("suppress_cutoff_tx") is not False
+            or stop.get("stop_latch") is not True
+            or not Path("/run/ugv-disarm-policy/inhibit").is_file()
+            or armed.get("state") != "FRESH" or armed.get("value") != "DISARMED"
+            or (pwm.get("servo5_raw_us"), pwm.get("servo6_raw_us")) != (999, 999)):
+        raise RuntimeError("Protected Owner state unconfirmed")
+
+
+def restore_attempt(path):
+    global BACKUP_DIR
+    root = CANDIDATE_LUA.parent.parent
+    path = path.resolve(strict=True)
+    if (path.parent != root or not path.name.startswith("upgrade-")
+            or path.stat().st_uid != 0 or path.stat().st_mode & 0o077
+            or (path / "boot-id").read_text(encoding="ascii") != BOOT
+            or not (path / "swap-pending").is_file()
+            or not Path("/run/ugv-disarm-policy/inhibit").is_file()):
+        raise RuntimeError("Invalid rollback evidence or current boot")
+    BACKUP_DIR = path
     stop_owner()
-    result["lua"] = install_lua(CANDIDATE_LUA)
-    deploy_owner_files()
-    write_dropin()
+    restore_lua()
+    restore_owner_files()
     run(["systemctl", "daemon-reload"])
     run(["systemctl", "start", "ugv-hmi.service"])
     wait_owner()
-    time.sleep(2)
+    protected_state()
+    print("Rollback files and protected Owner state verified")
 
-    # One-time PARAM_SET if needed for SERVICE=3 (install-only; not per enter/exit).
-    try:
-        http("POST", "http://127.0.0.1:8084/api/service/enter", {})
-    except Exception as exc:
-        result["checks"].append({"enter_for_param_warn": str(exc)})
-    for name, value in (("UGVB_SERVICE", 3.0), ("UGVB_APPLY_ONLY", 0.0)):
-        try:
-            http("POST", "http://127.0.0.1:8084/api/bench/param-set", {"name": name, "value": value})
-            time.sleep(0.5)
-        except Exception as exc:
-            result["checks"].append({"param_warn": name, "error": str(exc)})
-    try:
-        http("POST", "http://127.0.0.1:8084/api/bench/scripting-restart", {})
-        time.sleep(3)
-    except Exception as exc:
-        result["checks"].append({"scripting_warn": str(exc)})
 
-    # Force APPLY before any guard checks — no spinning Motor Test in this installer.
+def main():
+    if os.geteuid() != 0:
+        raise SystemExit("need root")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--restore", type=Path, help="Restore an explicitly selected same-boot backup")
+    args = parser.parse_args()
+    if args.restore is not None:
+        restore_attempt(args.restore)
+        return
+    if not CANDIDATE_LUA.is_file():
+        raise SystemExit(f"missing {CANDIDATE_LUA}")
+    if f"--functional-brake-boot-id {BOOT}" not in DROPIN.read_text(encoding="utf-8"):
+        raise RuntimeError("Boot-bound Owner profile mismatch")
+    protected_state()
+    backup_owner()
+    print(f"Recovery evidence: {BACKUP_DIR}", flush=True)
+    stop_owner()
     try:
-        http("POST", "http://127.0.0.1:8084/api/bench/brakes/apply", {"actor_id": 43})
-    except Exception as exc:
-        result["checks"].append({"apply_warn": str(exc)})
-
-    # API checks (guards only — never queue DO_MOTOR_TEST / spin)
-    st0 = http("GET", "http://127.0.0.1:8084/api/service/status")
-    result["checks"].append({"status_bootish": st0})
-    try:
-        http("POST", "http://127.0.0.1:8084/api/service/exit", {})
+        result = install_lua(CANDIDATE_LUA)
+        deploy_owner_files()
+        run(["systemctl", "start", "ugv-hmi.service"])
+        wait_owner()
+        protected_state()
     except Exception:
-        pass
-    st1 = http("GET", "http://127.0.0.1:8084/api/service/status")
-    inactive_mt = http(
-        "POST",
-        "http://127.0.0.1:8084/api/bench/motor-test",
-        {"motor": "C", "throttle_pct": 5, "duration_s": 1},
-    )
-    ent = http("POST", "http://127.0.0.1:8084/api/service/enter", {})
-    st2 = http("GET", "http://127.0.0.1:8084/api/service/status")
-    over_duration = http(
-        "POST",
-        "http://127.0.0.1:8084/api/bench/motor-test",
-        {"motor": "C", "throttle_pct": 5, "duration_s": 6},
-    )
-    over_throttle = http(
-        "POST",
-        "http://127.0.0.1:8084/api/bench/motor-test",
-        {"motor": "C", "throttle_pct": 20, "duration_s": 1},
-    )
-    stop_reply = http("POST", "http://127.0.0.1:8084/api/service/stop", {"reason": "API_CHECK"})
-    emerg = http(
-        "POST",
-        "http://127.0.0.1:8084/api/service/stop",
-        {"emergency": True, "reason": "API_EMERGENCY_CHECK"},
-    )
-    # Re-enter then exit to verify exit path after emergency
-    ent2 = http("POST", "http://127.0.0.1:8084/api/service/enter", {})
-    ex = http("POST", "http://127.0.0.1:8084/api/service/exit", {})
-    st3 = http("GET", "http://127.0.0.1:8084/api/service/status")
-    tel = http("GET", "http://127.0.0.1:8084/api/service/telemetry")
-
-    result["api"] = {
-        "after_exit_boot": st1,
-        "inactive_motor_test": inactive_mt,
-        "enter": ent,
-        "after_enter": st2,
-        "over_duration": over_duration,
-        "over_throttle": over_throttle,
-        "stop": stop_reply,
-        "emergency": emerg,
-        "enter2": ent2,
-        "exit": ex,
-        "after_exit": st3,
-        "telemetry_keys": list(tel.keys()),
-    }
-    ok = (
-        inactive_mt.get("ok") is False
-        and inactive_mt.get("reason") == "SERVICE_MODE_INACTIVE"
-        and ent.get("ok") is True
-        and st2.get("service_mode") is True
-        and over_duration.get("ok") is False
-        and over_duration.get("reason") == "DURATION_LIMIT"
-        and over_throttle.get("ok") is False
-        and over_throttle.get("reason") == "THROTTLE_LIMIT"
-        and emerg.get("ok") is True
-        and emerg.get("service_mode") is False
-        and ent2.get("ok") is True
-        and st3.get("service_mode") is False
-    )
-    result["ok"] = bool(ok)
-    result["ready_for_physical_acceptance"] = False
-    result["needs_operator"] = (
-        "Фізичний Motor Test з обертом — лише після окремого підтвердження "
-        "готовності платформи/коліс/STOP."
-    )
-    RESULT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
-    if not ok:
-        raise SystemExit("SERVICE_MODE_API_CHECK_FAILED")
+        if (BACKUP_DIR / "swap-pending").is_file():
+            stop_owner()
+            restore_lua()
+            restore_owner_files()
+            run(["systemctl", "daemon-reload"])
+        run(["systemctl", "start", "ugv-hmi.service"])
+        wait_owner()
+        protected_state()
+        raise
+    # The running FC script has not yet been independently attested.
+    print(json.dumps({"lua_file": result, "runtime_acceptance": "PENDING", "backup": str(BACKUP_DIR)}))
 
 
 if __name__ == "__main__":
-    main()
+    if os.geteuid() != 0:
+        raise SystemExit("need root")
+    with open("/run/lock/ugv-day44-service-mode.lock", "a", encoding="ascii") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        main()
