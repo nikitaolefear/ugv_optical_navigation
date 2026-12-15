@@ -133,6 +133,19 @@ class OwnerCutoffHook:
         self.cutoff.live_tx = True
         self.persist_dir = persist_dir
 
+    def observe_gpio(self, contact, observed_at) -> None:
+        self.gpio_sample = (contact, observed_at)
+        if contact != 'RELEASED':
+            self.cutoff.latch()
+
+    def observe_sys_status(self, message, observed_at) -> None:
+        bit = 1 << 16
+        self.rc_sample = (observed_at, all(bool(value & bit) for value in (
+            message.onboard_control_sensors_present,
+            message.onboard_control_sensors_enabled,
+            message.onboard_control_sensors_health,
+        )))
+
     def tick(self, fd) -> dict:
         ctx = conservative_ctx(self.production, self.reader, self.inhibit_file)
         ctx['now_s'] = 0.0
@@ -141,6 +154,13 @@ class OwnerCutoffHook:
                 ctx['now_s'] = float(self.reader.clock())
             except Exception:
                 ctx['now_s'] = 0.0
+        gpio = getattr(self, 'gpio_sample', None)
+        rc = getattr(self, 'rc_sample', None)
+        if gpio is not None:
+            ctx['gpio17_fresh'] = 0 <= ctx['now_s'] - gpio[1] <= 1.5
+            ctx['gpio17_released'] = ctx['gpio17_fresh'] and gpio[0] == 'RELEASED'
+        if rc is not None:
+            ctx['rc_fresh'] = rc[1] and 0 <= ctx['now_s'] - rc[0] <= 1.5
         self.last = self.cutoff.tick(fd, ctx)
         self.last['hook_live_tx'] = self.cutoff.live_tx
         # Preserve permit-opened decision from OwnerStopCutoff when active.

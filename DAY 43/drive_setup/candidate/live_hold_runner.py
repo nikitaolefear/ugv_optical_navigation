@@ -362,6 +362,9 @@ def main(*, interlock_io=None, native_interlock=None):
         def observe(message):
             guarded.observe(message)
             diagnostics.observe(message)
+            if (stop_cutoff is not None and message.get_type() == 'SYS_STATUS'
+                    and (message.get_srcSystem(), message.get_srcComponent()) == (1, 1)):
+                stop_cutoff.observe_sys_status(message, reader.clock())
             if operator is not None:
                 operator.observe(message)
             if log_queue is not None:
@@ -961,6 +964,8 @@ def main(*, interlock_io=None, native_interlock=None):
         def gpio_observer(contact, observed_at, _prev=_prev_gpio, _svc=service_mode):
             if contact != 'RELEASED':
                 _svc.emergency_stop(reason=f'GPIO_{contact}')
+            if stop_cutoff is not None:
+                stop_cutoff.observe_gpio(contact, observed_at)
             if _prev is not None:
                 _prev(contact, observed_at)
         _bench_prev_tick = reader.bench_tick
