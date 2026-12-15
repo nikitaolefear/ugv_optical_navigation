@@ -1,0 +1,88 @@
+{
+  "gates": {
+    "first_motion_flag": true,
+    "hold_only": true,
+    "web_manual_isolated": true,
+    "externalnav_tx": true,
+    "inhibit": true,
+    "stop_latch": true,
+    "service_off": true,
+    "mt_inactive": true,
+    "apply_999": true,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "package_ok": true,
+    "traction_lock": false,
+    "dual_mt_patch": false
+  },
+  "idle_vesc": {
+    "left": {
+      "age_s": 0.012,
+      "battery_current_a": 0.0,
+      "duty": 0.0005311965942382812,
+      "fault_code": 0,
+      "function": "ThrottleLeft",
+      "motor_current_a": 0.0,
+      "operator_index": 1,
+      "pixhawk_slot": 1,
+      "pwm_is_duty": false,
+      "rpm": 0.0,
+      "servo": 2,
+      "side": "left",
+      "state": "FRESH",
+      "vesc_id": 2,
+      "voltage_v": 62.9375
+    },
+    "right": {
+      "age_s": 0.019,
+      "battery_current_a": 0.0,
+      "duty": -0.00020825862884521484,
+      "fault_code": 0,
+      "function": "ThrottleRight",
+      "motor_current_a": 0.0,
+      "operator_index": 2,
+      "pixhawk_slot": 2,
+      "pwm_is_duty": false,
+      "rpm": -0.0,
+      "servo": 3,
+      "side": "right",
+      "state": "FRESH",
+      "vesc_id": 1,
+      "voltage_v": 63.1875
+    }
+  },
+  "brake_pwm": {
+    "brake_command": "APPLY",
+    "interval_request": "DISABLED",
+    "mechanical_brake_state": "UNCONFIRMED",
+    "rc8_us": 999,
+    "rc_age_s": 0.4009470210003201,
+    "rc_received_unix_s": 1797343976.6582482,
+    "rc_state": "FRESH",
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "servo_age_s": 0.4010276690023602,
+    "servo_received_unix_s": 1797343976.6580594,
+    "servo_state": "FRESH",
+    "source": "PIXHAWK_REPORTED_PWM"
+  },
+  "duty_limit": 0.02,
+  "auto_resume": false,
+  "ugvtractn1_nonzero_ready": false,
+  "blockers_for_ugvtractn1_nonzero": [
+    "HOLD_ONLY_MILLIDUTY_ZERO",
+    "STOP_LATCH",
+    "WEB_MANUAL_SERVICE3_BLOCKS_LUA_TRACTION",
+    "INHIBIT_PRESENT"
+  ],
+  "next_operator_steps": [
+    "MOTOR_RECONNECT_ADMISSION after power isolation",
+    "confirm FM readiness",
+    "SERVICE RELEASE + physical brake free confirm (wheels hung)",
+    "separate MOTION_WINDOW admission to leave HOLD-only/WEB MANUAL for UGVTRACTN1",
+    "hung skid + normal stop + E-STOP",
+    "outing admission"
+  ]
+}

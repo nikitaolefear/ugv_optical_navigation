@@ -1,0 +1,18 @@
+{
+  "motor_reconnect_admitted": false,
+  "first_motion": true,
+  "package": true,
+  "no_traction_lock": true,
+  "inhibit": true,
+  "stop_latch": true,
+  "service_off": true,
+  "mt_off": true,
+  "disarmed": true,
+  "apply_999": true,
+  "vesc_idle": true,
+  "vesc_voltage_l": 62.9375,
+  "vesc_voltage_r": 63.1875,
+  "duty_limit": 0.02,
+  "auto_resume": false,
+  "pass": false
+}

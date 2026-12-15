@@ -1,0 +1,8 @@
+{
+  "prepare": {
+    "path": "SERVICE enter → BRAKE_RELEASE → PWM 2000/2000 → operator physical confirm → APPLY",
+    "no_motor_test": true,
+    "no_ugvtractn1": true,
+    "duty_limit_unchanged": 0.02
+  }
+}

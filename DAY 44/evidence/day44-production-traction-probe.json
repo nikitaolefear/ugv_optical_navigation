@@ -1,0 +1,50 @@
+{
+  "apis": {
+    "http://127.0.0.1:8084/api/owner-diagnostics": {
+      "http": 200,
+      "body": {
+        "keys": [
+          "absence_of_echo_does_not_prove_no_override",
+          "attitude",
+          "brake_pwm",
+          "diagnostic_requests_attempted",
+          "echoed_override_messages",
+          "firmware",
+          "parameters",
+          "query_fault",
+          "rc",
+          "statustext",
+          "sys_status"
+        ]
+      }
+    },
+    "http://127.0.0.1:8082/api/owner-diagnostics": {
+      "http": null,
+      "body": {
+        "error": "HTTPError"
+      }
+    },
+    "http://127.0.0.1:8084/api/bench/stop-reset-status": {
+      "http": 200,
+      "body": {
+        "stop_latch": true,
+        "blocking_reasons": [
+          "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+          "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+          "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+          "BRAKE_HOLD_ONLY"
+        ],
+        "ok": true
+      }
+    },
+    "http://127.0.0.1:5000/": {
+      "http": null,
+      "body": {
+        "error": "URLError"
+      }
+    }
+  },
+  "attach_snip": "attach_owner_traction\n            owner_tick = attach_owner_traction(\n                owner_tick, owner=production, reader=reader, encoder=encoder,\n                brake=brake, nav=nav, diagnostics=diagnostics, production=production,\n                inhibit_file=args.inhibit_file, hold_only=bool(args.brake_hold_only),\n                admitted=True, stop_cutoff=stop_cutoff)\n            reader.bench_tick = owner_tick\n        # DAY43_BENCH_MOTOR_TEST + SERVICE MODE: gated DO_MOTOR_TEST on sole Owne",
+  "admissions_passed_in_attach": false,
+  "note": "Empty admissions => milliduty stays 0 even if hold_only cleared"
+}
