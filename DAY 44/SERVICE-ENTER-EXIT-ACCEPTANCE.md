@@ -59,4 +59,5 @@ SERVICE MODE enter/exit: **PASS**
 
 Повернення до захищеного HOLD-only: **ПІДТВЕРДЖЕНО**
 
-GitHub SHA: 98f6ad5ee7eea241c92165642723dc4e2d165956
+GitHub tip: 6f6e40e7472528b194c7ca09b229fd3550858e3b
+Acceptance package: 98f6ad5ee7eea241c92165642723dc4e2d165956
