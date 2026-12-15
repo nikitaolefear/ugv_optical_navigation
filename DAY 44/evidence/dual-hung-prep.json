@@ -1,0 +1,18 @@
+{
+  "base_commit": "3057cc7",
+  "path": "SERVICE+RELEASE + overlapping DO_MOTOR_TEST C(inst3) then D(inst4)",
+  "solo_mismatch_ref": "straight-prep-rpm-mismatch.json",
+  "stages": [
+    "1 hung dual rotate both",
+    "2 confirm same direction (signed RPM)",
+    "3 normal stop after duration + emergency STOP capability",
+    "4 short straight outing — separate admission later"
+  ],
+  "service_limits": {
+    "duty_abort": 0.08,
+    "throttle_pct_max": 27.0,
+    "duration_s_max": 5.0
+  },
+  "autonomous_lua_duty_limit": 0.02,
+  "physical_run": false
+}

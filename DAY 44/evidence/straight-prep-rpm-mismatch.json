@@ -1,0 +1,71 @@
+{
+  "motors": [
+    {
+      "motor": "C",
+      "side": "left",
+      "throttle_pct": 5.0,
+      "rpm_abs_max": 85.8125,
+      "duty_abs_max": 0.062408447265625,
+      "motor_current_abs_max": 9.609375,
+      "battery_current_abs_max": 0.272216796875,
+      "rpm_signed_min": -12.1640625,
+      "rpm_signed_max": 85.8125,
+      "duty_signed_at_peak_rpm": 0.062408447265625,
+      "rpm_at_peak_sample": 85.8125
+    },
+    {
+      "motor": "D",
+      "side": "right",
+      "throttle_pct": 5.0,
+      "rpm_abs_max": 116.8125,
+      "duty_abs_max": 0.072021484375,
+      "motor_current_abs_max": 9.828125,
+      "battery_current_abs_max": 0.1771240234375,
+      "rpm_signed_min": -0.0,
+      "rpm_signed_max": 116.8125,
+      "duty_signed_at_peak_rpm": 0.072021484375,
+      "rpm_at_peak_sample": 116.8125
+    }
+  ],
+  "dual_path_note": null,
+  "mismatch": {
+    "rpm_C": 85.8125,
+    "rpm_D": 116.8125,
+    "delta_D_minus_C": 31.0,
+    "ratio_D_over_C": 1.3613,
+    "same_command_pct": true,
+    "implication": "Same throttle %% does not yield matched RPM; dual hung/straight must measure signed RPM and plan trim or accept pull."
+  },
+  "direction_hint_from_solo_tests": {
+    "C_peak_signed_rpm": 85.8125,
+    "D_peak_signed_rpm": 116.8125,
+    "note": "Solo tests; simultaneous direction must be re-confirmed on dual hung run."
+  },
+  "simultaneous_path": {
+    "primary": "SERVICE MODE + RELEASE + two DO_MOTOR_TEST TX (instances 3=C, 4=D) with overlapping duration after Owner pending clears (TX-only queue)",
+    "mapping": {
+      "C": {
+        "instance": 3,
+        "servo": 2,
+        "vesc_id": 2,
+        "function": "ThrottleLeft"
+      },
+      "D": {
+        "instance": 4,
+        "servo": 3,
+        "vesc_id": 1,
+        "function": "ThrottleRight"
+      }
+    },
+    "chain": "DO_MOTOR_TEST → soft_armed → UAVCAN RawCommand → VESC",
+    "not_used_for_first_dual": "Lua UGVTRACTN1 milli traction (WEB MANUAL blocks traction; autonomous DUTY_LIMIT 0.02 unchanged)",
+    "limits_remain_service_only": {
+      "duty_abort": 0.08,
+      "throttle_pct_max": 27,
+      "duration_s_max": 5
+    },
+    "autonomous_unchanged": {
+      "lua_DUTY_LIMIT": 0.02
+    }
+  }
+}
