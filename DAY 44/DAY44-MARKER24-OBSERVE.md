@@ -70,4 +70,4 @@ body/NED готовності.
 
 ## GitHub SHA
 
-pending-pin
+`b608e7f6febd6f082fef006096e393c2542be5f1`
