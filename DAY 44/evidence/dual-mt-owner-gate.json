@@ -1,0 +1,13 @@
+{
+  "finding": "MOTOR_TEST_ALREADY_ACTIVE",
+  "where": "service_mode.request_motor_test",
+  "effect": "Second /api/bench/motor-test rejected while mt_until active; only first drive (C) runs",
+  "fc_cancel_hypothesis": "not_tested_second_never_reached_fc",
+  "fix_required": "DAY 44/evidence/patch_service_dual_mt.py",
+  "patch_blocked_by": "sudo password required to write root-owned service_mode.py",
+  "protections": {
+    "duty_abort_service": 0.08,
+    "lua_autonomous_duty_limit": 0.02,
+    "vesc_unchanged": true
+  }
+}

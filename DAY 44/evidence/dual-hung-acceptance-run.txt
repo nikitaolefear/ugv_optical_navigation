@@ -1,0 +1,55 @@
+RELEASE {'servo5_raw_us': 2000, 'servo6_raw_us': 2000, 'brake_command': 'RELEASE'}
+PHASE_A_NORMAL_DUAL
+{
+  "A": {
+    "overlap": 0,
+    "no_cancel": false,
+    "both_spin": false,
+    "same_sign": false,
+    "ratio": 0.0,
+    "delta": -112.25,
+    "L": {
+      "rpm_signed_min": 0.0,
+      "rpm_signed_max": 112.25,
+      "rpm_abs_max": 112.25,
+      "duty_abs_max": 0.072021484375,
+      "motor_current_abs_max": 2.638671875,
+      "battery_current_abs_max": 0.1546630859375,
+      "fault_codes": [
+        0
+      ]
+    },
+    "R": {
+      "rpm_signed_min": 0.0,
+      "rpm_signed_max": 0.0,
+      "rpm_abs_max": 0.0,
+      "duty_abs_max": 0.00027871131896972656,
+      "motor_current_abs_max": 0.0,
+      "battery_current_abs_max": 0.0,
+      "fault_codes": [
+        0
+      ]
+    },
+    "stopped": true,
+    "stall": false,
+    "duty_abort": false
+  }
+}
+{
+  "summary": "PHASE_A_FAIL",
+  "protected": {
+    "service": false,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "brake": {
+      "brake_command": "APPLY",
+      "servo5_raw_us": 999,
+      "servo6_raw_us": 999
+    },
+    "stop": true,
+    "movement": false
+  },
+  "out": "/home/ugvs2/.local/state/ugv-hmi/dual-hung-acceptance.json"
+}
