@@ -1103,7 +1103,7 @@ def main(*, interlock_io=None, native_interlock=None):
 
     @page_app.post('/api/service/enter')
     def service_enter_route():
-        if auto_hold:
+        if args.isolated_brake_cycle != 'VESC_ISOLATED_WEB_MANUAL':
             return jsonify(ok=False, reason='SEPARATE_WEB_MANUAL_ADMISSION_REQUIRED'), 403
         from flask import request as _req
         body = _req.get_json(silent=True) or {}
