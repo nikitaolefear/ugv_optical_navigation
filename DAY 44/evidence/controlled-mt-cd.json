@@ -1,0 +1,624 @@
+{
+  "base_commit": "8656048",
+  "stand": {
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.08,
+      "throttle_pct_max": 27.0
+    },
+    "inhibit": true,
+    "stop_latch": true,
+    "movement_allowed": false,
+    "free_spin_operator_flag": true,
+    "vesc_before": {
+      "armed": {
+        "state": "FRESH",
+        "value": "DISARMED"
+      },
+      "brake_pwm": {
+        "brake_command": "APPLY",
+        "interval_request": "DISABLED",
+        "mechanical_brake_state": "UNCONFIRMED",
+        "rc8_us": 999,
+        "rc_age_s": 0.953984968999066,
+        "rc_received_unix_s": 1797340401.3999705,
+        "rc_state": "FRESH",
+        "servo5_raw_us": 999,
+        "servo6_raw_us": 999,
+        "servo_age_s": 0.954024524999113,
+        "servo_received_unix_s": 1797340401.3998916,
+        "servo_state": "FRESH",
+        "source": "PIXHAWK_REPORTED_PWM"
+      },
+      "left": {
+        "age_s": 0.009,
+        "battery_current_a": 0.0,
+        "duty": 0.00046944618225097656,
+        "fault_code": 0,
+        "function": "ThrottleLeft",
+        "motor_current_a": 0.0,
+        "operator_index": 1,
+        "pixhawk_slot": 1,
+        "pwm_is_duty": false,
+        "rpm": -0.0,
+        "servo": 2,
+        "side": "left",
+        "state": "FRESH",
+        "vesc_id": 2,
+        "voltage_v": 63.125
+      },
+      "right": {
+        "age_s": 0.014,
+        "battery_current_a": 0.0,
+        "duty": -0.00023102760314941406,
+        "fault_code": 0,
+        "function": "ThrottleRight",
+        "motor_current_a": 0.0,
+        "operator_index": 2,
+        "pixhawk_slot": 2,
+        "pwm_is_duty": false,
+        "rpm": 0.0,
+        "servo": 3,
+        "side": "right",
+        "state": "FRESH",
+        "vesc_id": 1,
+        "voltage_v": 63.375
+      }
+    }
+  },
+  "results": [
+    {
+      "motor": "C",
+      "throttle_pct": 5.0,
+      "duration_s": 5.0,
+      "request": {
+        "mt_until": 1797340448.5542126,
+        "ok": true,
+        "pending": {
+          "duration_s": 5.0,
+          "id": "badb16e43fdb41429fcb1064e3e203d1",
+          "instance": 3,
+          "kind": "MOTOR_TEST",
+          "motor": "C",
+          "queued_at": 1797340443.5542073,
+          "throttle_pct": 5.0,
+          "throttle_type": 0,
+          "use_pwm": false
+        },
+        "request_id": "badb16e43fdb41429fcb1064e3e203d1",
+        "service_mode": true,
+        "use_pwm": false
+      },
+      "before": {
+        "armed": {
+          "state": "FRESH",
+          "value": "DISARMED"
+        },
+        "brake_pwm": {
+          "brake_command": "RELEASE",
+          "interval_request": "DISABLED",
+          "mechanical_brake_state": "UNCONFIRMED",
+          "rc8_us": 999,
+          "rc_age_s": 0.148684736001087,
+          "rc_received_unix_s": 1797340443.3963888,
+          "rc_state": "FRESH",
+          "servo5_raw_us": 2000,
+          "servo6_raw_us": 2000,
+          "servo_age_s": 0.14870106899979874,
+          "servo_received_unix_s": 1797340443.396352,
+          "servo_state": "FRESH",
+          "source": "PIXHAWK_REPORTED_PWM"
+        },
+        "left": {
+          "age_s": 0.013,
+          "battery_current_a": 0.0,
+          "duty": 0.0003228187561035156,
+          "fault_code": 0,
+          "function": "ThrottleLeft",
+          "motor_current_a": 0.0,
+          "operator_index": 1,
+          "pixhawk_slot": 1,
+          "pwm_is_duty": false,
+          "rpm": -0.0,
+          "servo": 2,
+          "side": "left",
+          "state": "FRESH",
+          "vesc_id": 2,
+          "voltage_v": 63.125
+        },
+        "right": {
+          "age_s": 0.017,
+          "battery_current_a": 0.0,
+          "duty": -0.000171661376953125,
+          "fault_code": 0,
+          "function": "ThrottleRight",
+          "motor_current_a": 0.0,
+          "operator_index": 2,
+          "pixhawk_slot": 2,
+          "pwm_is_duty": false,
+          "rpm": 0.0,
+          "servo": 3,
+          "side": "right",
+          "state": "FRESH",
+          "vesc_id": 1,
+          "voltage_v": 63.40625
+        }
+      },
+      "samples": [
+        {
+          "t": 1797340443.5561256,
+          "armed": {
+            "state": "FRESH",
+            "value": "DISARMED"
+          },
+          "brake_pwm": {
+            "brake_command": "RELEASE",
+            "interval_request": "DISABLED",
+            "mechanical_brake_state": "UNCONFIRMED",
+            "rc8_us": 999,
+            "rc_age_s": 0.16413127099986013,
+            "rc_received_unix_s": 1797340443.3963888,
+            "rc_state": "FRESH",
+            "servo5_raw_us": 2000,
+            "servo6_raw_us": 2000,
+            "servo_age_s": 0.16414760399857187,
+            "servo_received_unix_s": 1797340443.396352,
+            "servo_state": "FRESH",
+            "source": "PIXHAWK_REPORTED_PWM"
+          },
+          "left": {
+            "age_s": 0.033,
+            "battery_current_a": 0.0,
+            "duty": 0.0003228187561035156,
+            "fault_code": 0,
+            "function": "ThrottleLeft",
+            "motor_current_a": 0.0,
+            "operator_index": 1,
+            "pixhawk_slot": 1,
+            "pwm_is_duty": false,
+            "rpm": -0.0,
+            "servo": 2,
+            "side": "left",
+            "state": "FRESH",
+            "vesc_id": 2,
+            "voltage_v": 63.125
+          },
+          "right": {
+            "age_s": 0.018,
+            "battery_current_a": 0.0,
+            "duty": 0.00014066696166992188,
+            "fault_code": 0,
+            "function": "ThrottleRight",
+            "motor_current_a": 0.0,
+            "operator_index": 2,
+            "pixhawk_slot": 2,
+            "pwm_is_duty": false,
+            "rpm": 0.0,
+            "servo": 3,
+            "side": "right",
+            "state": "FRESH",
+            "vesc_id": 1,
+            "voltage_v": 63.375
+          }
+        },
+        {
+          "t": 1797340443.7226791,
+          "armed": {
+            "state": "STALE",
+            "value": null
+          },
+          "brake_pwm": {
+            "brake_command": "UNKNOWN",
+            "interval_request": "DISABLED",
+            "mechanical_brake_state": "UNCONFIRMED",
+            "rc8_us": null,
+            "rc_age_s": null,
+            "rc_received_unix_s": null,
+            "rc_state": "NOT_RECEIVED",
+            "servo5_raw_us": null,
+            "servo6_raw_us": null,
+            "servo_age_s": null,
+            "servo_received_unix_s": null,
+            "servo_state": "NOT_RECEIVED",
+            "source": "PIXHAWK_REPORTED_PWM"
+          },
+          "left": {
+            "age_s": 0.048,
+            "battery_current_a": 0.2254638671875,
+            "duty": 0.03131103515625,
+            "fault_code": 0,
+            "function": "ThrottleLeft",
+            "motor_current_a": 9.5234375,
+            "operator_index": 1,
+            "pixhawk_slot": 1,
+            "pwm_is_duty": false,
+            "rpm": -2.025390625,
+            "servo": 2,
+            "side": "left",
+            "state": "STALE",
+            "vesc_id": 2,
+            "voltage_v": 63.125
+          },
+          "right": {
+            "age_s": 0.048,
+            "battery_current_a": 0.0,
+            "duty": 0.00022971630096435547,
+            "fault_code": 0,
+            "function": "ThrottleRight",
+            "motor_current_a": 0.0,
+            "operator_index": 2,
+            "pixhawk_slot": 2,
+            "pwm_is_duty": false,
+            "rpm": 0.0,
+            "servo": 3,
+            "side": "right",
+            "state": "STALE",
+            "vesc_id": 1,
+            "voltage_v": 63.375
+          }
+        },
+        {
+          "t": 1797340443.8791907,
+          "armed": {
+            "state": "STALE",
+            "value": null
+          },
+          "brake_pwm": {
+            "brake_command": "UNKNOWN",
+            "interval_request": "DISABLED",
+            "mechanical_brake_state": "UNCONFIRMED",
+            "rc8_us": null,
+            "rc_age_s": null,
+            "rc_received_unix_s": null,
+            "rc_state": "NOT_RECEIVED",
+            "servo5_raw_us": null,
+            "servo6_raw_us": null,
+            "servo_age_s": null,
+            "servo_received_unix_s": null,
+            "servo_state": "NOT_RECEIVED",
+            "source": "PIXHAWK_REPORTED_PWM"
+          },
+          "left": {
+            "age_s": 0.209,
+            "battery_current_a": 0.2254638671875,
+            "duty": 0.03131103515625,
+            "fault_code": 0,
+            "function": "ThrottleLeft",
+            "motor_current_a": 9.5234375,
+            "operator_index": 1,
+            "pixhawk_slot": 1,
+            "pwm_is_duty": false,
+            "rpm": -2.025390625,
+            "servo": 2,
+            "side": "left",
+            "state": "STALE",
+            "vesc_id": 2,
+            "voltage_v": 63.125
+          },
+          "right": {
+            "age_s": 0.209,
+            "battery_current_a": 0.0,
+            "duty": 0.00022971630096435547,
+            "fault_code": 0,
+            "function": "ThrottleRight",
+            "motor_current_a": 0.0,
+            "operator_index": 2,
+            "pixhawk_slot": 2,
+            "pwm_is_duty": false,
+            "rpm": 0.0,
+            "servo": 3,
+            "side": "right",
+            "state": "STALE",
+            "vesc_id": 1,
+            "voltage_v": 63.375
+          }
+        },
+        {
+          "t": 1797340444.042139,
+          "armed": {
+            "state": "STALE",
+            "value": null
+          },
+          "brake_pwm": {
+            "brake_command": "UNKNOWN",
+            "interval_request": "DISABLED",
+            "mechanical_brake_state": "UNCONFIRMED",
+            "rc8_us": null,
+            "rc_age_s": null,
+            "rc_received_unix_s": null,
+            "rc_state": "NOT_RECEIVED",
+            "servo5_raw_us": null,
+            "servo6_raw_us": null,
+            "servo_age_s": null,
+            "servo_received_unix_s": null,
+            "servo_state": "NOT_RECEIVED",
+            "source": "PIXHAWK_REPORTED_PWM"
+          },
+          "left": {
+            "age_s": 0.37,
+            "battery_current_a": 0.2254638671875,
+            "duty": 0.03131103515625,
+            "fault_code": 0,
+            "function": "ThrottleLeft",
+            "motor_current_a": 9.5234375,
+            "operator_index": 1,
+            "pixhawk_slot": 1,
+            "pwm_is_duty": false,
+            "rpm": -2.025390625,
+            "servo": 2,
+            "side": "left",
+            "state": "STALE",
+            "vesc_id": 2,
+            "voltage_v": 63.125
+          },
+          "right": {
+            "age_s": 0.37,
+            "battery_current_a": 0.0,
+            "duty": 0.00022971630096435547,
+            "fault_code": 0,
+            "function": "ThrottleRight",
+            "motor_current_a": 0.0,
+            "operator_index": 2,
+            "pixhawk_slot": 2,
+            "pwm_is_duty": false,
+            "rpm": 0.0,
+            "servo": 3,
+            "side": "right",
+            "state": "STALE",
+            "vesc_id": 1,
+            "voltage_v": 63.375
+          },
+          "stall_abort": true
+        }
+      ],
+      "settled": {
+        "armed": {
+          "state": "FRESH",
+          "value": "ARMED"
+        },
+        "brake_pwm": {
+          "brake_command": "RELEASE",
+          "interval_request": "DISABLED",
+          "mechanical_brake_state": "UNCONFIRMED",
+          "rc8_us": 999,
+          "rc_age_s": 0.035163151998858666,
+          "rc_received_unix_s": 1797340444.9296293,
+          "rc_state": "FRESH",
+          "servo5_raw_us": 2000,
+          "servo6_raw_us": 2000,
+          "servo_age_s": 0.035179559999960475,
+          "servo_received_unix_s": 1797340444.9295971,
+          "servo_state": "FRESH",
+          "source": "PIXHAWK_REPORTED_PWM"
+        },
+        "left": {
+          "age_s": 0.033,
+          "battery_current_a": 0.1114501953125,
+          "duty": 0.07269287109375,
+          "fault_code": 0,
+          "function": "ThrottleLeft",
+          "motor_current_a": 2.375,
+          "operator_index": 1,
+          "pixhawk_slot": 1,
+          "pwm_is_duty": false,
+          "rpm": 110.75,
+          "servo": 2,
+          "side": "left",
+          "state": "FRESH",
+          "vesc_id": 2,
+          "voltage_v": 63.125
+        },
+        "right": {
+          "age_s": 0.033,
+          "battery_current_a": 0.0,
+          "duty": 0.0,
+          "fault_code": 0,
+          "function": "ThrottleRight",
+          "motor_current_a": 0.0,
+          "operator_index": 2,
+          "pixhawk_slot": 2,
+          "pwm_is_duty": false,
+          "rpm": 0.0,
+          "servo": 3,
+          "side": "right",
+          "state": "FRESH",
+          "vesc_id": 1,
+          "voltage_v": 63.375
+        }
+      },
+      "peaks": {
+        "rpm_abs_max": 2.025390625,
+        "duty_abs_max": 0.03131103515625,
+        "motor_current_abs_max": 9.5234375,
+        "battery_current_abs_max": 0.2254638671875,
+        "fault_codes": [
+          0
+        ],
+        "armed_samples": 0,
+        "n": 4
+      },
+      "command_acks": [],
+      "arm_states": [
+        {
+          "t": 1797340443.568426,
+          "kind": "ARM_STATE",
+          "armed": false,
+          "custom_mode": 4
+        },
+        {
+          "t": 1797340444.932909,
+          "kind": "ARM_STATE",
+          "armed": true,
+          "custom_mode": 4
+        }
+      ],
+      "statustext": [
+        {
+          "t": 1797340443.5753736,
+          "kind": "STATUSTEXT",
+          "severity": 6,
+          "text": "Throttle armed"
+        }
+      ],
+      "stall_abort": true,
+      "duty_abort_triggered": false,
+      "spin_confirmed": false,
+      "stopped": false,
+      "journal_kind_counts": {
+        "ARM_STATE": 2,
+        "MOTOR_TEST_TX": 1,
+        "STATUSTEXT": 1
+      }
+    }
+  ],
+  "free_spin": {
+    "enter": {
+      "bench_enabled": true,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": 1797340402.376498,
+      "last_stop_reason": null,
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.08,
+        "throttle_pct_max": 27.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "ok": true,
+      "release_keep_active": false,
+      "release_keep_fail": 0,
+      "release_keep_ok": 0,
+      "release_request_id": null,
+      "service_mode": true,
+      "state": "ENTERED",
+      "suppress_cutoff_tx": false
+    },
+    "release": {
+      "actor_id": 43,
+      "id": "df5550b4-bd9d-42a6-83bf-94db4a2a401c",
+      "ok": true,
+      "service": {
+        "bench_enabled": true,
+        "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+        "entered_at": 1797340402.376498,
+        "last_stop_reason": null,
+        "limits": {
+          "duration_s_max": 5.0,
+          "duty_abort": 0.08,
+          "throttle_pct_max": 27.0
+        },
+        "motor_test_active": false,
+        "motor_test_motor": null,
+        "motor_test_remaining_s": null,
+        "motor_test_throttle_pct": null,
+        "release_keep_active": true,
+        "release_keep_fail": 0,
+        "release_keep_ok": 0,
+        "release_request_id": "df5550b4-bd9d-42a6-83bf-94db4a2a401c",
+        "service_mode": true,
+        "suppress_cutoff_tx": false
+      },
+      "state": "REQUESTED"
+    },
+    "release_pwm": {
+      "servo5_raw_us": 2000,
+      "servo6_raw_us": 2000,
+      "brake_command": "RELEASE"
+    },
+    "hand_rpm_hits": [],
+    "pass": false,
+    "operator_admission": true,
+    "pass_via_operator_admission": true
+  },
+  "release_pwm": {
+    "servo5_raw_us": 2000,
+    "servo6_raw_us": 2000,
+    "brake_command": "RELEASE"
+  },
+  "state": "STALL_STOP",
+  "stop_motor": "C",
+  "apply": {
+    "actor_id": 43,
+    "id": "0c160da1-dcd1-45fe-8f43-a57af1fd0002",
+    "ok": true,
+    "service": {
+      "bench_enabled": true,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": 1797340444.98579,
+      "last_stop_reason": null,
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.08,
+        "throttle_pct_max": 27.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": false,
+      "release_keep_fail": 0,
+      "release_keep_ok": 400,
+      "release_request_id": null,
+      "service_mode": true,
+      "suppress_cutoff_tx": false
+    },
+    "state": "REQUESTED"
+  },
+  "apply_pwm": {
+    "servo5_raw_us": 999,
+    "servo6_raw_us": 999,
+    "brake_command": "APPLY"
+  },
+  "exit": {
+    "apply": {
+      "actor_id": 44,
+      "id": "3bcddbf0-aa4e-4741-8af5-cdd8920ae1af",
+      "state": "REQUESTED"
+    },
+    "bench_enabled": false,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": null,
+    "last_stop_reason": "SERVICE_EXIT",
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.08,
+      "throttle_pct_max": 27.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 400,
+    "release_request_id": null,
+    "service_mode": false,
+    "state": "EXITED",
+    "suppress_cutoff_tx": false
+  },
+  "restored_after": {
+    "service": false,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "brake": {
+      "brake_command": "APPLY",
+      "interval_request": "DISABLED",
+      "mechanical_brake_state": "UNCONFIRMED",
+      "rc8_us": 999,
+      "rc_age_s": 0.1501781579991075,
+      "rc_received_unix_s": 1797340456.3997808,
+      "rc_state": "FRESH",
+      "servo5_raw_us": 999,
+      "servo6_raw_us": 999,
+      "servo_age_s": 0.15020345499942778,
+      "servo_received_unix_s": 1797340456.399729,
+      "servo_state": "FRESH",
+      "source": "PIXHAWK_REPORTED_PWM"
+    }
+  }
+}
