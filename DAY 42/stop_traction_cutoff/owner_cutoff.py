@@ -45,9 +45,9 @@ class OwnerStopCutoff:
     def reset(self) -> None:
         raise CutoffRefused('STOP_RESET_FORBIDDEN')
 
-    def start_permit(self, *, duration_s: float, operator_command: bool = False) -> dict:
+    def start_permit(self, *, operator_command: bool = False) -> dict:
         return self.permit_session.start(
-            duration_s=duration_s, operator_command=operator_command,
+            operator_command=operator_command,
         )
 
     def stop_permit(self, reason: str = 'STOP') -> dict:
@@ -134,6 +134,7 @@ class OwnerStopCutoff:
         if written != len(packet):
             self.stop_permit('PERMIT_NOT_TRANSMITTED')
             return self.tick(fd, ctx)
+        self.permit_session.note_transmitted()
         open_decision = {
             **decision,
             'cutoff': False,

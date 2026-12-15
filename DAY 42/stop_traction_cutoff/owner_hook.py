@@ -151,12 +151,12 @@ class OwnerCutoffHook:
         self.last['traction_blocked'] = self.last.get('traction_authority') is not True
         return self.last
 
-    def start_permit(self, *, duration_s: float, operator_command: bool = False,
+    def start_permit(self, *, operator_command: bool = False,
                      motion_admit: dict | None = None) -> dict:
         if motion_admit is not None:
             raise CutoffRefused('ADMISSION_CANNOT_OVERRIDE_LIVE_SIGNALS')
         return self.cutoff.start_permit(
-            duration_s=duration_s, operator_command=operator_command,
+            operator_command=operator_command,
         )
 
     def stop_permit(self, reason: str = 'STOP') -> dict:

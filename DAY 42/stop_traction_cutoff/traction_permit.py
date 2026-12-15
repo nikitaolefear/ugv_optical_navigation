@@ -7,8 +7,8 @@ Does not open a serial port, ARM, RELEASE, or raise VESC limits.
 """
 from __future__ import annotations
 
-import math
 import struct
+import time
 
 try:
     from .wire import (
@@ -130,24 +130,20 @@ def absolute_cut_reasons(ctx: dict | None) -> list[str]:
 
 
 class TractionPermitSession:
-    """Boot-scoped short permit. New start only after explicit operator command."""
+    """In-memory operator session; only the machine heartbeat has an expiry."""
 
-    def __init__(self, *, window_ms: int = PERMIT_DEFAULT_MS):
-        self.window_ms = max(1, min(int(window_ms), PERMIT_MAX_MS))
+    def __init__(self, *, window_ms: int = int(LEASE_S * 1000), clock=time.monotonic):
+        self.window_ms = max(1, min(int(window_ms), int(LEASE_S * 1000)))
+        self.clock = clock
         self.active = False
-        self.until = 0.0
         self.last_reason = ''
         self.started_at = None
+        self.last_sent_at = None
         self.operator_restart_required = False
 
     def status(self) -> dict:
-        import time
-        now = time.monotonic()
-        remain_s = max(0.0, self.until - now) if self.active else 0.0
         return {
-            'active': bool(self.active and remain_s > 0),
-            'until': self.until if self.active else None,
-            'remaining_s': remain_s if self.active else 0.0,
+            'active': self.active,
             'window_ms': self.window_ms,
             'last_reason': self.last_reason,
             'operator_restart_required': self.operator_restart_required,
@@ -156,28 +152,21 @@ class TractionPermitSession:
             'auto_resume': False,
         }
 
-    def start(self, *, duration_s: float, operator_command: bool = False) -> dict:
-        import time
-        if self.operator_restart_required and not operator_command:
-            raise PermitRefused('OPERATOR_RESTART_REQUIRED')
-        if not operator_command:
+    def start(self, *, operator_command: bool = False) -> dict:
+        if operator_command is not True:
             raise PermitRefused('OPERATOR_COMMAND_REQUIRED')
-        if (type(duration_s) not in (int, float) or not math.isfinite(duration_s)
-                or not 0 < duration_s <= 30):
-            raise PermitRefused('DURATION')
-        if self.remaining_ms() > 0:
+        if self.active:
             raise PermitRefused('PERMIT_ALREADY_ACTIVE')
-        now = time.monotonic()
         self.active = True
-        self.started_at = now
-        self.until = now + float(duration_s)
+        self.started_at = self.clock()
+        self.last_sent_at = None
         self.last_reason = 'STARTED'
         self.operator_restart_required = False
         return self.status()
 
     def stop(self, reason: str = 'STOP') -> dict:
         self.active = False
-        self.until = 0.0
+        self.last_sent_at = None
         self.last_reason = str(reason)
         self.operator_restart_required = True
         return self.status()
@@ -185,22 +174,21 @@ class TractionPermitSession:
     def emergency_stop(self, reason: str = 'EMERGENCY_STOP') -> dict:
         return self.stop(reason)
 
-    def remaining_ms(self, now: float | None = None) -> int:
-        import time
+    def remaining_ms(self) -> int:
         if not self.active:
             return 0
-        now = time.monotonic() if now is None else float(now)
-        remain_s = self.until - now
-        if remain_s <= 0:
-            self.stop('PERMIT_TIMEOUT')
+        reference = self.started_at if self.last_sent_at is None else self.last_sent_at
+        if not 0 <= self.clock() - reference < self.window_ms / 1000:
+            self.stop('OWNER_PERMIT_WATCHDOG')
             return 0
-        ms = int(remain_s * 1000)
-        return max(1, min(ms, self.window_ms, PERMIT_MAX_MS))
+        return self.window_ms
+
+    def note_transmitted(self) -> None:
+        if self.active:
+            self.last_sent_at = self.clock()
 
     def suppress_cutoff_tx(self, ctx: dict | None = None) -> bool:
-        if absolute_cut_reasons(ctx):
-            return False
-        return self.remaining_ms() > 0
+        return not absolute_cut_reasons(ctx) and self.remaining_ms() > 0
 
 
 def write_permit(fd, remain_ms: int, *, now_s: float = 0.0, encoder=None, write=None) -> int:
