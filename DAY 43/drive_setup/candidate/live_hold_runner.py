@@ -213,11 +213,19 @@ def parse_args(argv=None):
         parser.error('Functional brakes require the DISARM owner and exclude maintenance HOLD')
     if args.functional_brake_boot_id and args.brake_pwm_interval_us is not None:
         parser.error('Functional brakes allow only passive PWM observation')
-    if args.functional_brake_boot_id and (args.web_arm_boot_id or args.externalnav_tx):
-        parser.error('Functional brake bench excludes Web ARM and ExternalNav TX')
+    if args.functional_brake_boot_id and args.web_arm_boot_id:
+        parser.error('Functional brake bench excludes Web ARM')
+    # DAY44: ExternalNav TX may share HOLD-only functional brakes for coordinated
+    # optical nav + mechanical brake. Isolated brake cycles stay TX-off.
+    if (args.functional_brake_boot_id and args.externalnav_tx
+            and (not args.brake_hold_only or args.isolated_brake_cycle)):
+        parser.error(
+            'ExternalNav TX with functional brakes requires HOLD-only without isolated brake cycle')
     if args.brake_hold_only and not (args.functional_brake_boot_id and
-                                     args.observe_brake_pwm and args.externalnav_observe_only):
-        parser.error('Brake HOLD-only requires the functional owner and passive observations')
+                                     args.observe_brake_pwm and
+                                     (args.externalnav_observe_only or args.externalnav_tx)):
+        parser.error(
+            'Brake HOLD-only requires the functional owner and ExternalNav observe-only or TX')
     if planar_tx and (not (args.brake_hold_only and args.navigation_readback)
             or args.externalnav_bench_profile or args.ch6_mode_change
             or args.navigation_hold_watchdog or args.diagnostic_params or args.diagnostic_brake_params):
