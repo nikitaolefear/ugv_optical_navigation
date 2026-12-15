@@ -78,6 +78,12 @@ class LinearMotionController:
     direction: Direction = Direction.HOLD
     stop_latched: bool = False
     _last_s: float | None = None
+    minimum_command: float = 0.0
+
+    def __post_init__(self) -> None:
+        if (not math.isfinite(self.minimum_command)
+                or not 0 <= self.minimum_command <= min(self.cruise_duty, self.duty_limit)):
+            raise ValueError('Minimum command must be between zero and cruise/limit')
 
     def set_waypoints(self, points: Sequence[float], *, cyclic: bool = False) -> None:
         if len(points) < 1:
@@ -145,7 +151,7 @@ class LinearMotionController:
         mag = self.cruise_duty
         if remaining < self.decel_distance_m:
             mag = self.cruise_duty * max(remaining / self.decel_distance_m, 0.05)
-        mag = min(mag, self.duty_limit)
+        mag = min(max(mag, self.minimum_command), self.duty_limit)
         signed = mag if direction is Direction.FORWARD else -mag
         return max(-self.duty_limit, min(self.duty_limit, signed))
 
@@ -164,7 +170,7 @@ class LinearMotionController:
         return round(100.0 * (done + seg) / total, 2)
 
     def tick(self, pose: PoseSample) -> MotionCommand:
-        if not pose.fresh or not math.isfinite(pose.s_m):
+        if not pose.fresh or not all(math.isfinite(v) for v in (pose.s_m, pose.speed_m_s)):
             self.phase = Phase.FAULT
             self.direction = Direction.HOLD
             return self._command(0.0, None, pose, goal=False, note='POSE_STALE')
@@ -217,7 +223,7 @@ class LinearMotionController:
         # Direction change only when fully stopped.
         if (self.direction not in (Direction.HOLD, desired)
                 and abs(pose.speed_m_s) > STOP_SPEED_M_S):
-            self.direction = Direction.HOLD
+            # Retain the last direction until a fresh sample confirms the stop.
             duty = 0.0
             note = 'WAIT_STOP_BEFORE_REVERSAL'
         else:
