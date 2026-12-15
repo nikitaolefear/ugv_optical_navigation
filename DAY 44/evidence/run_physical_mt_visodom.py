@@ -17,9 +17,11 @@ INHIBIT = Path("/run/ugv-disarm-policy/inhibit")
 DROPIN = Path("/etc/systemd/system/ugv-hmi.service.d/zzzzz-day43-service-mode.conf")
 JOURNAL = Path("/home/ugvs2/.local/state/ugv-hmi/motor-test-journal.jsonl")
 OUT = Path("/home/ugvs2/.local/state/ugv-hmi/physical-mt-visodom.json")
-DUTY_ABORT = 0.02
+# SERVICE interim measured abort (Owner service_mode). Ceiling wish 0.27 is NOT active here.
+DUTY_ABORT = 0.08
 RPM_SPIN_MIN = 30.0  # controlled rotation gate for escalation
-STEPS = ((5.0, 1.0), (10.0, 2.0), (15.0, 5.0))
+# Find-min ladder stays at/near 5% until free-spin + spin confirmed; no jump to 27%.
+STEPS = ((5.0, 5.0), (7.0, 5.0), (10.0, 5.0), (15.0, 5.0))
 
 
 def http(path, *, body=None, port=PORT):
@@ -230,11 +232,19 @@ def main() -> int:
     ap.add_argument("--motors-reconnected", action="store_true", required=True)
     ap.add_argument("--platform-secured", action="store_true", required=True)
     ap.add_argument("--stop-in-hand", action="store_true", required=True)
+    ap.add_argument(
+        "--free-spin-confirmed",
+        action="store_true",
+        required=True,
+        help="Wheel free-spin verified by hand with traction de-energized (RELEASE+DISARMED)",
+    )
     ap.add_argument("--release-only", action="store_true")
     args = ap.parse_args()
 
     if not INHIBIT.is_file():
         blocked("inhibit missing")
+    if not args.free_spin_confirmed:
+        blocked("free-spin not confirmed")
     stop = http("/api/production-stop")
     if stop.get("stop_latch") is not True or stop.get("movement_allowed") is not False:
         blocked(f"STOP/movement: {stop}")

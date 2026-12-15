@@ -1,0 +1,123 @@
+{
+  "phases": [],
+  "deenergized_gate": {
+    "armed": "DISARMED",
+    "duty_L": 0.0006437301635742188,
+    "duty_R": 4.762411117553711e-05,
+    "Im_L": 0.0,
+    "Im_R": 0.0,
+    "service": false,
+    "mt": false,
+    "stop_latch": true,
+    "movement": false,
+    "brake": "APPLY"
+  },
+  "deenergized_pass": true,
+  "enter": {
+    "ok": true,
+    "state": "ENTERED"
+  },
+  "release": {
+    "actor_id": 43,
+    "id": "386a57d0-b4f9-4050-8a94-f235290500b2",
+    "ok": true,
+    "service": {
+      "bench_enabled": true,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": 1797339280.8356788,
+      "last_stop_reason": null,
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.02,
+        "throttle_pct_max": 15.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": true,
+      "release_keep_fail": 0,
+      "release_keep_ok": 0,
+      "release_request_id": "386a57d0-b4f9-4050-8a94-f235290500b2",
+      "service_mode": true,
+      "suppress_cutoff_tx": false
+    },
+    "state": "REQUESTED"
+  },
+  "release_pwm": {
+    "servo5_raw_us": 2000,
+    "servo6_raw_us": 2000,
+    "brake_command": "RELEASE"
+  },
+  "hand_rpm_hits": [],
+  "free_spin_pass": false,
+  "apply": {
+    "actor_id": 43,
+    "id": "53086947-2931-43de-9697-2e8603ca6d31",
+    "ok": true,
+    "service": {
+      "bench_enabled": true,
+      "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+      "entered_at": 1797339280.8356788,
+      "last_stop_reason": null,
+      "limits": {
+        "duration_s_max": 5.0,
+        "duty_abort": 0.02,
+        "throttle_pct_max": 15.0
+      },
+      "motor_test_active": false,
+      "motor_test_motor": null,
+      "motor_test_remaining_s": null,
+      "motor_test_throttle_pct": null,
+      "release_keep_active": false,
+      "release_keep_fail": 0,
+      "release_keep_ok": 248,
+      "release_request_id": null,
+      "service_mode": true,
+      "suppress_cutoff_tx": false
+    },
+    "state": "REQUESTED"
+  },
+  "exit": {
+    "apply": {
+      "actor_id": 44,
+      "id": "4bf304fe-37e8-433d-b99f-01b53901663a",
+      "state": "REQUESTED"
+    },
+    "bench_enabled": false,
+    "boot_id": "70186241-b128-4f9c-8ef1-1a6e9358c987",
+    "entered_at": null,
+    "last_stop_reason": "SERVICE_EXIT",
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.02,
+      "throttle_pct_max": 15.0
+    },
+    "motor_test_active": false,
+    "motor_test_motor": null,
+    "motor_test_remaining_s": null,
+    "motor_test_throttle_pct": null,
+    "ok": true,
+    "release_keep_active": false,
+    "release_keep_fail": 0,
+    "release_keep_ok": 248,
+    "release_request_id": null,
+    "service_mode": false,
+    "state": "EXITED",
+    "suppress_cutoff_tx": false
+  },
+  "restored": {
+    "service": false,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "brake": {
+      "brake_command": "RELEASE",
+      "servo5_raw_us": 2000,
+      "servo6_raw_us": 2000
+    },
+    "L_Im": 0.0,
+    "R_Im": 0.0
+  }
+}

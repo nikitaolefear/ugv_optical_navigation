@@ -1,0 +1,65 @@
+{
+  "envelope_live": {
+    "limits": {
+      "duration_s_max": 5.0,
+      "duty_abort": 0.08,
+      "throttle_pct_max": 27.0
+    },
+    "service_mode": false,
+    "armed": {
+      "state": "FRESH",
+      "value": "DISARMED"
+    },
+    "brake": {
+      "brake_command": "APPLY",
+      "servo5_raw_us": 999,
+      "servo6_raw_us": 999
+    },
+    "stop_latch": true,
+    "movement_allowed": false,
+    "sm_has_008": true,
+    "bm_throttle_27": true,
+    "bm_duty_008": true
+  },
+  "vesc_limits": {
+    "left": {
+      "maximum_duty_cycle": 0.95,
+      "minimum_duty_cycle": 0.005,
+      "motor_current_max": 200.0,
+      "motor_current_max_brake": -50.0,
+      "battery_current_max": 55.0,
+      "battery_regen_current": -5.0,
+      "absolute_maximum_current": 270.0,
+      "timeout_msec": 1000,
+      "timeout_brake_current": 0.0,
+      "vesc_id": 2,
+      "can_mode": 4,
+      "can_mode_name": "CAN_MODE_VESC_UAVCAN",
+      "esc_index": 1
+    },
+    "right": {
+      "maximum_duty_cycle": 0.95,
+      "minimum_duty_cycle": 0.005,
+      "motor_current_max": 200.0,
+      "motor_current_max_brake": -50.0,
+      "battery_current_max": 55.0,
+      "battery_regen_current": -5.0,
+      "absolute_maximum_current": 270.0,
+      "timeout_msec": 1000,
+      "timeout_brake_current": 0.0,
+      "vesc_id": 1,
+      "can_mode": 4,
+      "can_mode_name": "CAN_MODE_VESC_UAVCAN",
+      "esc_index": 2
+    }
+  },
+  "free_spin_pass": false,
+  "powered_mt_this_step": false,
+  "lua_duty_limit_unchanged": 0.02,
+  "service_interim_duty_abort": 0.08,
+  "service_ceiling_duty_wish": 0.27,
+  "service_throttle_ceiling_pct": 27.0,
+  "service_duration_s_max": 5.0,
+  "min_spin_command": null,
+  "min_spin_command_blocked_reason": "FREE_SPIN_UNCONFIRMED"
+}

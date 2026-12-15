@@ -1,0 +1,89 @@
+{
+  "status": "OK",
+  "sole_serial_owner": true,
+  "second_serial_owner": false,
+  "path": "owner_fd_ttyACM1",
+  "can_forward_bus": 1,
+  "can_frame_bus": 0,
+  "sender_id": 254,
+  "sent": [
+    {
+      "vesc_id": 2,
+      "comm_id": 14,
+      "can_id": 2147485698,
+      "bus": 0
+    },
+    {
+      "vesc_id": 2,
+      "comm_id": 17,
+      "can_id": 2147485698,
+      "bus": 0
+    },
+    {
+      "vesc_id": 1,
+      "comm_id": 14,
+      "can_id": 2147485697,
+      "bus": 0
+    },
+    {
+      "vesc_id": 1,
+      "comm_id": 17,
+      "can_id": 2147485697,
+      "bus": 0
+    }
+  ],
+  "motor_commands_sent": 0,
+  "write_commands_sent": 0,
+  "left": {
+    "vesc_id_requested": 2,
+    "mcconf_ok": true,
+    "appconf_ok": true,
+    "mcconf_reason": null,
+    "appconf_reason": null,
+    "mcconf_consumed": null,
+    "mcconf_length": null,
+    "appconf_consumed": null,
+    "appconf_length": null,
+    "limits": {
+      "maximum_duty_cycle": 0.95,
+      "minimum_duty_cycle": 0.005,
+      "motor_current_max": 200.0,
+      "motor_current_max_brake": -50.0,
+      "battery_current_max": 55.0,
+      "battery_regen_current": -5.0,
+      "absolute_maximum_current": 270.0,
+      "timeout_msec": 1000,
+      "timeout_brake_current": 0.0,
+      "vesc_id": 2,
+      "can_mode": 4,
+      "can_mode_name": "CAN_MODE_VESC_UAVCAN",
+      "esc_index": 1
+    }
+  },
+  "right": {
+    "vesc_id_requested": 1,
+    "mcconf_ok": true,
+    "appconf_ok": true,
+    "mcconf_reason": null,
+    "appconf_reason": null,
+    "mcconf_consumed": null,
+    "mcconf_length": null,
+    "appconf_consumed": null,
+    "appconf_length": null,
+    "limits": {
+      "maximum_duty_cycle": 0.95,
+      "minimum_duty_cycle": 0.005,
+      "motor_current_max": 200.0,
+      "motor_current_max_brake": -50.0,
+      "battery_current_max": 55.0,
+      "battery_regen_current": -5.0,
+      "absolute_maximum_current": 270.0,
+      "timeout_msec": 1000,
+      "timeout_brake_current": 0.0,
+      "vesc_id": 1,
+      "can_mode": 4,
+      "can_mode_name": "CAN_MODE_VESC_UAVCAN",
+      "esc_index": 2
+    }
+  }
+}
