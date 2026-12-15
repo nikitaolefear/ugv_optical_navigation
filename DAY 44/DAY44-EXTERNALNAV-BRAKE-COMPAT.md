@@ -1,86 +1,73 @@
-# DAY44 — ExternalNav TX ↔ functional brake compatibility
+# DAY44 — ExternalNav TX ↔ functional brake / SERVICE compatibility
 
-Offline only. База: `76a12eb` (`feature/ugv-day43-vesc-commissioning` tip).  
-Гілка: `feature/ugv-day44-externalnav-brake-compat`. CODEX LOCAL / installer-rollback WIP не чіпались.
+Offline only. База: `76a12eb`. Гілка: `feature/ugv-day44-externalnav-brake-compat`.  
+CODEX LOCAL / installer-rollback WIP / SERVICE enter|exit guards (CURSOR №2) **не чіпались**.
 
-## 1. Конкретна причина несумісності
+## 1. Чому WEB MANUAL / isolated блокував TX
 
-Чинний Owner **жорстко відхиляє** одночасний запуск `--externalnav-tx` і функціонального brake-профілю на рівні `parse_args`, ще до runtime.
+`--isolated-brake-cycle` (у т.ч. `VESC_ISOLATED_WEB_MANUAL`) трактував `--externalnav-tx` як «navigation write» і відхиляв профіль:  
+`Isolated brake cycle requires HOLD-only without mission or navigation writes`.
 
-Ланцюг:
+Це навмисний стендовий гейт для brake-only ізоляції без місій. Але штатний SERVICE MODE + Motor Test для RELEASE використовує саме `VESC_ISOLATED_WEB_MANUAL` (`WebManualBrakeLink`): звичайний `BrakeLink` під `--brake-hold-only` повертає `BRAKE_HOLD_ONLY` і не дає RELEASE. Тому VisOdom TX і SERVICE/MT історично не зводились в один argv.
 
-1. Штатний HOLD / SERVICE / WEB MANUAL launcher завжди ставить  
-   `--functional-brake-boot-id` + `--brake-hold-only` + `--externalnav-observe-only`  
-   (`DAY 42/owner_candidate/start_hold_only.py`, `DAY 41/start_web_manual.py`, DAY43 drop-in).
-2. `--brake-hold-only` **вимагав** саме `--externalnav-observe-only` (не TX).
-3. `--externalnav-observe-only` і `--externalnav-tx` — `argparse` mutually exclusive group.
-4. Окремий гейт:  
-   `if functional_brake_boot_id and (web_arm_boot_id or externalnav_tx): parser.error('Functional brake bench excludes Web ARM and ExternalNav TX')`.
-5. `--isolated-brake-cycle` (у т.ч. `VESC_ISOLATED_WEB_MANUAL`) додатково забороняє `externalnav_tx`.
+## 2. Штатний шлях VisOdom healthy під SERVICE MODE + Motor Test
 
-Наслідок для штатної згоди оптики + приводів + гальм:
-
-- механічні гальма / SERVICE MODE потребують functional brake HOLD-only;
-- VisOdom на FC потребує потік ExternalNav (`tx_enabled=true`);
-- у старому профілі TX вимкнений → `VisOdom not healthy` при активних гальмах (див. `DAY 44/RC-VISODOM-READINESS.md` на `feature/ugv-day44-startup`).
-
-Це **не** обхід failsafe і **не** відсутність VisOdom pre-arm у коді — це cmdline mutual exclusion у Owner.
-
-## 2. Докази з коду (до fix)
-
-| Місце | Умова |
-|-------|--------|
-| `DAY 43/drive_setup/candidate/live_hold_runner.py` `parse_args` | `functional_brake_boot_id` ∧ `externalnav_tx` → error |
-| той самий | `brake_hold_only` ⇒ `externalnav_observe_only` |
-| `DAY 43/.../owner/stop_latch_test/hold_runner.py` | ті самі гейти |
-| `DAY 42/owner_candidate/start_hold_only.py` | hardcode observe-only + functional brake |
-| `DAY 41/start_web_manual.py` / DAY43 WEB MANUAL drop-in | observe-only + isolated cycle (TX заборонено) |
-
-Isolated WEB MANUAL **залишається** TX-off навмисно (стенд без navigation writes).
-
-## 3. Мінімальне виправлення (зроблено offline)
-
-Без нової архітектури. Змінено лише гейти сумісності в чинному Owner:
-
-1. Web ARM і далі виключений із functional brake.
-2. `--externalnav-tx` дозволений **лише** з `--brake-hold-only` + `--functional-brake-boot-id` і **без** `--isolated-brake-cycle`.
-3. `--brake-hold-only` приймає ExternalNav **observe-only або TX**.
-4. Isolated brake cycle / WEB MANUAL bench — без змін (TX як і раніше відхиляється).
-5. VisOdom pre-arm checks, failsafe heartbeat / apply-restore — **не змінювались**.
-6. Default launcher `start_hold_only.py` лишається observe-only (безпечний baseline). Координований профіль — явна заміна прапорця:
+**Не** окрема архітектура. Той самий Owner, явна заміна observe-only → TX на WEB MANUAL isolated:
 
 ```text
-... --brake-hold-only --observe-brake-pwm --functional-brake-boot-id <boot> --externalnav-tx
+--brake-hold-only --observe-brake-pwm --functional-brake-boot-id <boot>
+--isolated-brake-cycle VESC_ISOLATED_WEB_MANUAL --externalnav-tx
 ```
 
-(замість `--externalnav-observe-only`; без `--isolated-brake-cycle`).
+Далі чинний SERVICE API (enter → RELEASE/KEEP → Motor Test → APPLY/exit). Enter/exit guards **не змінювались** у цій гілці.
+
+Альтернатива без isolated (`HOLD-only + --externalnav-tx`) дає VisOdom TX, але **не** відкриває WEB MANUAL RELEASE (`BRAKE_HOLD_ONLY`) — для SERVICE/MT не є штатним шляхом гальм.
+
+## 3. Мінімальне виправлення (зроблено)
+
+Лише `parse_args` у чинному Owner:
+
+1. `--externalnav-tx` дозволений з `--brake-hold-only` + functional brake **без** isolated (як раніше в цій гілці).
+2. **Нове:** TX також дозволений з `VESC_ISOLATED_WEB_MANUAL` (SERVICE/WEB MANUAL).
+3. Інші isolated (`OPERATOR_PRESENT` / `WEB_CONFIRM` / `WEB_ONLY`) лишаються TX-off.
+4. Mission / nav-bench / nav-mission / watchdog / Web ARM — як і раніше заборонені на isolated.
+5. VisOdom pre-arm, failsafe, VESC, SERVICE enter/exit — не змінювались.
 
 Файли:
 
 - `DAY 43/drive_setup/candidate/live_hold_runner.py`
 - `DAY 43/drive_setup/candidate/owner/stop_latch_test/hold_runner.py`
 
-## 4. Тести
+## 4. Що лишається для автономного руху пізніше
+
+- Свіжа optical pose / alignment (фізика маркера; TX лише відкриває канал).
+- Traction readiness поза SERVICE/MT (STOP latch, cutoff, ARM admission — окремі допуски).
+- Mission / planar nav TX / navigation watchdog — окремі профілі; тут не відкривались.
+- Live install і фізичне приймання VisOdom під SERVICE — поза offline.
+
+## 5. Тести
 
 ```text
 python -m unittest "DAY 44.test_externalnav_brake_compat" -v
 ```
 
-Покриває: observe baseline OK; HOLD-only+TX OK; Web ARM reject; isolated+TX reject; TX без HOLD-only reject.
+Покриває: HOLD-only+TX; WEB MANUAL+TX; інші isolated+TX reject; Web ARM reject; observe baselines.
 
-## 5. Підтвердження меж
+## 6. Підтвердження меж
 
 | Обмеження | Статус |
 |-----------|--------|
-| VisOdom pre-arm не ослаблено | так (код checks не чіпався; TX лише дозволяє потік) |
-| Failsafe не обійдено | так |
-| Нової архітектури немає | так (лише parse_args gates) |
-| Live / install / CODEX WIP | ні |
-| Isolated WEB MANUAL лишається TX-off | так |
+| VisOdom pre-arm не ослаблено | так |
+| Failsafe не послаблено | так |
+| Захисти / STOP не обійдені | так |
+| VESC не змінювався | так |
+| Нової архітектури немає | так |
+| SERVICE enter/exit не редагувались | так |
+| Live ні | так |
 
-## 6. Git
+## 7. Git
 
 - Branch: `feature/ugv-day44-externalnav-brake-compat`
 - Base: `76a12eb64145a4a88e864a11823c060c2fdc10e5`
-- Content (fix + docs body): `f03e78c0b12e7ace5a24f097f827f0febc52fd64`
-- Verified tip before this confirmation: `6727293e769a737c6f54331b3262a657e170a834`
+- Prior tip: `f00e86aac4f20ab350dd7abdd1acaf007c11e1c6`
+- Content / tip: *(після commit/push)*

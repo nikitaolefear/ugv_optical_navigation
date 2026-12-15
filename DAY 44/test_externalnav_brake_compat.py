@@ -132,20 +132,44 @@ class ExternalNavBrakeCompatTests(unittest.TestCase):
                 with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                     parse_args(argv)
 
-    def test_isolated_brake_cycle_still_excludes_externalnav_tx(self):
+    def test_web_manual_isolated_allows_externalnav_tx(self):
+        argv = HOLD_BASE + [
+            '--externalnav-tx',
+            '--isolated-brake-cycle', 'VESC_ISOLATED_WEB_MANUAL',
+        ]
+        for name, parse_args in self.parsers:
+            with self.subTest(owner=name):
+                args = parse_args(argv)
+                self.assertEqual(args.isolated_brake_cycle, 'VESC_ISOLATED_WEB_MANUAL')
+                self.assertTrue(args.externalnav_tx)
+                self.assertTrue(args.brake_hold_only)
+
+    def test_other_isolated_cycles_still_exclude_externalnav_tx(self):
+        for cycle in (
+                'VESC_ISOLATED_OPERATOR_PRESENT',
+                'VESC_ISOLATED_WEB_CONFIRM',
+                'VESC_ISOLATED_WEB_ONLY',
+        ):
+            argv = HOLD_BASE + [
+                '--externalnav-tx',
+                '--isolated-brake-cycle', cycle,
+            ]
+            for name, parse_args in self.parsers:
+                with self.subTest(owner=name, cycle=cycle):
+                    with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                        parse_args(argv)
+
+    def test_web_manual_observe_baseline_still_ok(self):
         argv = HOLD_BASE + [
             '--externalnav-observe-only',
             '--isolated-brake-cycle', 'VESC_ISOLATED_WEB_MANUAL',
         ]
         for name, parse_args in self.parsers:
             with self.subTest(owner=name):
-                self.assertEqual(parse_args(argv).isolated_brake_cycle, 'VESC_ISOLATED_WEB_MANUAL')
-                bad = [
-                    ('--externalnav-tx' if item == '--externalnav-observe-only' else item)
-                    for item in argv
-                ]
-                with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-                    parse_args(bad)
+                args = parse_args(argv)
+                self.assertEqual(args.isolated_brake_cycle, 'VESC_ISOLATED_WEB_MANUAL')
+                self.assertTrue(args.externalnav_observe_only)
+                self.assertFalse(args.externalnav_tx)
 
     def test_externalnav_tx_without_hold_only_still_rejected(self):
         argv = [

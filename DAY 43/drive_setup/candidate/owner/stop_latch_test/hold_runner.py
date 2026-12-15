@@ -151,9 +151,14 @@ def parse_args(argv=None):
     parser.add_argument('--first-run-auto-bench', action='store_true',
                         help='Permit one physically isolated DISARMED AUTO observation')
     args = parser.parse_args(argv)
+    # DAY44: VisOdom TX may share WEB MANUAL isolated brakes for SERVICE MODE.
+    # Other isolated cycles and mission/nav writes stay TX-off.
+    web_manual_visodom_tx = (
+        args.isolated_brake_cycle == 'VESC_ISOLATED_WEB_MANUAL' and args.externalnav_tx)
     if args.isolated_brake_cycle and (
             not args.brake_hold_only or args.web_arm_boot_id
-            or args.externalnav_tx or args.externalnav_bench_profile or args.nav_bench_tx
+            or (args.externalnav_tx and not web_manual_visodom_tx)
+            or args.externalnav_bench_profile or args.nav_bench_tx
             or args.nav_mission_tx or args.dynamic_mission_profile or args.stage3_operator_mode
             or args.enable_bench_hold or args.ch6_mode_change or args.local_ekf_bench_action
             or args.navigation_hold_watchdog or args.ekf_xy_marker or args.first_run_auto_bench
@@ -209,12 +214,14 @@ def parse_args(argv=None):
         parser.error('Functional brakes allow only passive PWM observation')
     if args.functional_brake_boot_id and args.web_arm_boot_id:
         parser.error('Functional brake bench excludes Web ARM')
-    # DAY44: ExternalNav TX may share HOLD-only functional brakes for coordinated
-    # optical nav + mechanical brake. Isolated brake cycles stay TX-off.
+    # DAY44: ExternalNav TX may share HOLD-only functional brakes, and WEB MANUAL
+    # isolated SERVICE, for VisOdom. Other isolated cycles stay TX-off.
     if (args.functional_brake_boot_id and args.externalnav_tx
-            and (not args.brake_hold_only or args.isolated_brake_cycle)):
+            and (not args.brake_hold_only
+                 or (args.isolated_brake_cycle
+                     and args.isolated_brake_cycle != 'VESC_ISOLATED_WEB_MANUAL'))):
         parser.error(
-            'ExternalNav TX with functional brakes requires HOLD-only without isolated brake cycle')
+            'ExternalNav TX with functional brakes requires HOLD-only or WEB MANUAL isolated')
     if args.brake_hold_only and not (args.functional_brake_boot_id and
                                      args.observe_brake_pwm and
                                      (args.externalnav_observe_only or args.externalnav_tx)):
