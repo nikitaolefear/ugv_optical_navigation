@@ -1,4 +1,4 @@
-﻿import io
+import io
 import json
 import tempfile
 import unittest
@@ -194,4 +194,3 @@ class API(unittest.TestCase):
         self.close()
         self.open("LIVE")
         self.call("state",status=503)
-

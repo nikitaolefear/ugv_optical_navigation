@@ -1,4 +1,4 @@
-﻿"""Local Beta Owner port. No imports of hardware drivers."""
+"""Local Beta Owner port. No imports of hardware drivers."""
 import math
 import time
 from uuid import uuid4
@@ -317,4 +317,3 @@ class Controller:
                     pwm_us=pwm, telemetry=telemetry, plan=self.plan(), ack=self.ack,
                     profile=self.profile, defaults=self.defaults,
                     confirmed_brake=f.get("brake") if fresh else None)
-

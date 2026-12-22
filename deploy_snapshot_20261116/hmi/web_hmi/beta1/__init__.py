@@ -1,4 +1,4 @@
-﻿"""Flask integration for the Windows HMI worker."""
+"""Flask integration for the Windows HMI worker."""
 import hmac
 import json
 import threading
@@ -177,4 +177,3 @@ def create_app(*args, **kwargs):
     app.config["MAX_CONTENT_LENGTH"] = 65536
     install(app, *args, **kwargs)
     return app
-

@@ -1,4 +1,4 @@
-﻿from contextlib import closing
+from contextlib import closing
 import csv
 import io
 import json
@@ -153,4 +153,3 @@ def numeric(obj):
 
 def lines(rows):
     return "".join(json.dumps(row)+"\n" for row in rows)
-

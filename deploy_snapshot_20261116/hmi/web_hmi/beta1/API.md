@@ -1,4 +1,4 @@
-﻿# Web HMI Beta 1.0 · CURSOR 1 / 2
+# Web HMI Beta 1.0 · CURSOR 1 / 2
 База 5fd57146e9ae58eacbe640b807a0be5de800cc5c. Backend володіє лише цим каталогом.
 HTTP /api/beta1, JSON, Authorization Bearer <token>. Локальний проксі одного origin.
 Ролі operator та engineer читають стан, керують місіями й сервісом. Лише engineer читає engineering.
@@ -47,3 +47,17 @@ HTTP /api/beta1, JSON, Authorization Bearer <token>. Локальний прок
 * GET /logs/operator або /logs/engineering → масив {ts_ms,actor,category,...}.
   Фільтри from_ms,to_ms,actor,category. format=csv або jsonl, для engineering також zip.
   CSV містить JSON деталей.
+
+## Уточнення для інтеграції
+
+Приклад map_id для demo.json — synthetic-test-only. Див. README.md для запуску.
+У state поле brake є запитом, confirmed_brake є свіжим повідомленням Owner.
+pwm_us дорівнює числу, null або MISMATCH. telemetry містить поля кадру без ack
+та PWM каналів і об'єкт data з age_ms та fresh по кожному джерелу.
+Owner передає brakes.pwm_l_us і brakes.pwm_r_us у data для інженерного огляду.
+Після перезапуску підтвердити STOP. Внутрішня дія COMPLETE у pending вимагає
+ACK з stopped=true і brake=APPLY в межах допуску. ARM вимагає APPLY і stopped.
+STOP не скидається при ACK STOP. На відмову або таймаут pending змінюється на STOP.
+Для формату помилок передбачено також 413 too_large, максимум 65536 байтів.
+Схема журналу {ts_ms,boot,version,transport,actor,category,details}.
+Усі числові межі часу та розмірів тут є налаштуваннями локальної реалізації.

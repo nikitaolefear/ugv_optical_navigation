@@ -1,4 +1,4 @@
-﻿import json
+import json
 import os
 import sys
 from pathlib import Path
@@ -13,4 +13,3 @@ if __name__ == "__main__":
         app.run(host="127.0.0.1", port=5051, use_reloader=False)
     finally:
         app.extensions["beta1"][2]()
-
