@@ -26,6 +26,9 @@
 Підсистеми `data`: battery, vesc_c, vesc_d, externalnav, camera, pi, pixhawk, can, mavlink, elrs, wifi, owner, safety, traction, brakes. Кожна має `ts_ms`, `demo: true`, `source: DEMO`.
 
 `camera.markers` передається як список ID, бо Frontend показує `маркер ${id}`.
+`externalnav.position_m` повторює позицію кадру, бо вкладка Навігація Frontend читає це поле.
+`wifi.rssi` і `wifi.rssi_dbm` передаються разом: API згадує `rssi_dbm`, Frontend читає `rssi`.
+`mavlink.command_ack` передається, бо вкладка Система Frontend читає це поле.
 
 PWM 999/2000 відповідає прийнятим командам APPLY/RELEASE ровера. Приклад API `1500` є ілюстрацією формату; Backend перевіряє ціле число, не конкретне значення.
 

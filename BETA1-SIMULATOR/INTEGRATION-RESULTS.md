@@ -35,4 +35,6 @@ python -m unittest tests.test_plant tests.test_integration_scenarios -v
 
 Після вивантаження повного Engineering Log у поточному процесі DEMO Backend зафіксував системний STOP через `stale` кадр. Позиція лишилась 6,411 м, тяга вимкнена. Відновлення: SERVICE_OFF, явний ARM (STOP знято, START 409), DISARM. Для наступного запуску JSON журналу DEMO-консолі обмежено останніми 200 записами; ZIP лишається повним експортом.
 
+Після підключення опублікованого Backend `http://127.0.0.1:5051/api/beta1` ноутбучний Web HMI читає DEMO-кадр Owner. Вкладки Навігація і Система показують `externalnav.position_m`, `wifi.rssi` і `mavlink.command_ack`. Після рестарту стека Backend фіксує STOP; явний ARM знімає STOP, DISARM повертає IDLE, DISARMED, APPLY, PWM 999. Операторський Frontend лишається на ролі operator: `/owner/*` і Engineering Log дають 403, токени в HTML/JS відсутні.
+
 Симулятор не є доказом фізичного приймання ровера.
