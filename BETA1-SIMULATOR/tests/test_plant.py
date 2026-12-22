@@ -105,6 +105,13 @@ class PlantTests(unittest.TestCase):
         self.assertIn("vesc_c", frame["data"])
         self.assertIn("vesc_d", frame["data"])
         self.assertEqual(frame["data"]["battery"]["source"], "DEMO")
+        self.assertTrue(all(isinstance(item, int) for item in frame["data"]["camera"]["markers"]))
+        for source in (
+            "battery", "vesc_c", "vesc_d", "externalnav", "camera", "pi", "pixhawk",
+            "can", "mavlink", "elrs", "wifi", "owner", "safety", "traction", "brakes",
+        ):
+            self.assertIn(source, frame["data"])
+            self.assertEqual(frame["data"][source]["source"], "DEMO")
 
 
 if __name__ == "__main__":

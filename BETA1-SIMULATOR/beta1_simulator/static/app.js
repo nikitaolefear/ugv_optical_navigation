@@ -115,7 +115,7 @@ document.body.addEventListener("click", async (ev) => {
   } else if (t.dataset.log) {
     const data = await j("/demo/logs/" + t.dataset.log);
     const rows = Array.isArray(data) ? data : [];
-    $("logs").textContent = t.dataset.log + " · записів: " + rows.length + "\n" + JSON.stringify(rows.slice(-8), null, 2);
+    $("logs").textContent = t.dataset.log + " · показано останні " + rows.length + " записів\n" + JSON.stringify(rows.slice(-8), null, 2);
   }
   refresh();
 });

@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 def main() -> None:
     profile = json.loads((HERE / "profile_corridor_25m.json").read_text(encoding="utf-8"))
     plant = Plant(profile)
-    backend = os.environ.get("BETA1_BACKEND_URL", "http://127.0.0.1:" + os.environ.get("BETA1_BACKEND_PORT", "5061"))
+    backend = os.environ.get("BETA1_BACKEND_URL", "http://127.0.0.1:" + os.environ.get("BETA1_BACKEND_PORT", "5051"))
     owner = OwnerClient(plant, backend=backend, token=os.environ["BETA_SIMULATOR"])
     owner.start()
     app = create_ui(plant, owner, backend=backend, operator_token=os.environ["BETA_OPERATOR"])

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""One-command Windows DEMO stack: Backend + simulator + plant console.
+"""One-command Windows DEMO stack: Backend + simulator + Frontend + plant console.
 
 Does not install on Raspberry Pi. Does not switch DEMO to LIVE.
 Does not modify CODEX LOCAL or CURSOR №1 sources.
+Frontend serve.py proxies only 127.0.0.1:5051, so the integrated Backend uses 5051.
 """
 from __future__ import annotations
 
@@ -22,7 +23,10 @@ BACKEND_ROOT = Path(os.environ.get(
     "BETA1_BACKEND_ROOT",
     r"C:\Users\user\UGV-Day30\beta1-hmi-backend\deploy_snapshot_20261116\hmi\web_hmi",
 ))
-FRONTEND_ROOT = Path(os.environ.get("BETA1_FRONTEND_ROOT", ""))
+FRONTEND_ROOT = Path(os.environ.get(
+    "BETA1_FRONTEND_ROOT",
+    r"C:\Users\user\UGV-Day30\ugv-beta1-hmi-frontend\hmi\beta1-frontend",
+))
 PYTHON = os.environ.get(
     "BETA1_PYTHON",
     str(Path(r"C:\Users\user\UGV-Day30\beta1-hmi-backend\.venv\Scripts\python.exe")),
@@ -95,16 +99,27 @@ def main() -> int:
         "BETA1_PROFILE": str(HERE / "profile_corridor_25m.json"),
         "BETA1_DATA": str(RUNTIME / "backend-data"),
         "BETA1_BIND": "0.0.0.0",
-        "BETA1_BACKEND_PORT": os.environ.get("BETA1_BACKEND_PORT", "5061"),
+        "BETA1_BACKEND_PORT": os.environ.get("BETA1_BACKEND_PORT", "5051"),
         "BETA1_UI_PORT": os.environ.get("BETA1_UI_PORT", "5062"),
+        "BETA1_FRONTEND_PORT": os.environ.get("BETA1_FRONTEND_PORT", "8765"),
         "PYTHONPATH": str(HERE) + os.pathsep + str(BACKEND_ROOT),
     })
     backend_port = env["BETA1_BACKEND_PORT"]
     ui_port = env["BETA1_UI_PORT"]
-    if port_busy(int(backend_port)) or port_busy(int(ui_port)):
+    frontend_port = env["BETA1_FRONTEND_PORT"]
+    frontend_ok = FRONTEND_ROOT.is_dir() and (FRONTEND_ROOT / "serve.py").is_file()
+    busy = []
+    if port_busy(int(backend_port)):
+        busy.append(f"backend={backend_port}")
+    if port_busy(int(ui_port)):
+        busy.append(f"ui={ui_port}")
+    if frontend_ok and port_busy(int(frontend_port)):
+        busy.append(f"frontend={frontend_port}")
+    if busy:
         raise SystemExit(
-            f"PORT_BUSY backend={backend_port} ui={ui_port}. "
-            "CODEX LOCAL may already use 5051; this DEMO defaults to 5061/5062."
+            "PORT_BUSY " + " ".join(busy) + ". "
+            "Опублікований Frontend CURSOR №1 проксує лише 127.0.0.1:5051. "
+            "Зупиніть процес, який уже слухає цей порт, і повторіть запуск."
         )
     procs = []
     try:
@@ -121,18 +136,31 @@ def main() -> int:
             cwd=str(HERE), env=env,
         ))
         wait_http(f"http://127.0.0.1:{ui_port}/demo/plant", {})
-        frontend_note = "CURSOR №1 Frontend ще не підключено. Використайте DEMO-консоль симулятора."
-        if FRONTEND_ROOT and FRONTEND_ROOT.is_dir():
-            frontend_note = f"Frontend каталог знайдено: {FRONTEND_ROOT}. Підключіть його до /api/beta1 окремим процесом."
+        frontend_note = "CURSOR №1 Frontend не знайдено. Використайте DEMO-консоль симулятора."
+        if frontend_ok:
+            frontend_env = env.copy()
+            frontend_env.pop("BETA_ENGINEER", None)
+            frontend_env.pop("BETA_SIMULATOR", None)
+            procs.append(subprocess.Popen(
+                [PYTHON, str(FRONTEND_ROOT / "serve.py"), "--host", "0.0.0.0", "--port", str(frontend_port)],
+                cwd=str(FRONTEND_ROOT), env=frontend_env,
+            ))
+            wait_http(f"http://127.0.0.1:{frontend_port}/", {})
+            frontend_note = (
+                f"Frontend CURSOR №1: http://127.0.0.1:{frontend_port}/ "
+                f"(проксі /api/beta1 → 127.0.0.1:5051)"
+            )
         print("=== UGV №1 WEB HMI BETA 1.0 · DEMO ===")
         print("Транспорт: DEMO. Автоматичного переходу на LIVE немає.")
         print("Симулятор не є доказом фізичного приймання ровера.")
         print(f"Backend API:  http://127.0.0.1:{backend_port}/api/beta1/state")
         print(f"DEMO консоль: http://127.0.0.1:{ui_port}/")
+        print(frontend_note)
         for ip in lan_ips():
             print(f"LAN Backend:  http://{ip}:{backend_port}/api/beta1/state")
             print(f"LAN консоль:  http://{ip}:{ui_port}/")
-        print(frontend_note)
+            if frontend_ok:
+                print(f"LAN Frontend: http://{ip}:{frontend_port}/")
         print("Зупинка: Ctrl+C")
         while True:
             for proc in procs:

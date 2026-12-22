@@ -23,7 +23,7 @@ def build_frame(plant: Plant, *, ts_ms: int | None = None, ack: dict | None = No
     if pos is not None:
         for row in plant.profile["markers"]:
             if abs(row["m"] - pos) <= 1.3:
-                markers.append({"id": row["id"], "m": row["m"], "name": row.get("name")})
+                markers.append(int(row["id"]))
     data = {
         "battery": _sub(ts, voltage_v=round(48.2 - (100 - plant.battery_soc) * 0.02, 2),
                         current_a=round(current, 3), power_w=round(48.0 * current, 2),

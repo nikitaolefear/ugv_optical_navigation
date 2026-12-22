@@ -86,6 +86,10 @@ def create_ui(plant: Plant, owner: OwnerClient, *, backend: str, operator_token:
         if isinstance(payload, (bytes, bytearray)):
             mime = "application/zip" if fmt == "zip" else "application/octet-stream"
             return Response(payload, status=status, mimetype=mime)
+        # Full engineering history can starve the 50 ms Owner loop (GIL + TTL 500 ms).
+        # Interactive JSON shows the latest window; ZIP remains the full export.
+        if fmt == "json" and isinstance(payload, list) and len(payload) > 200:
+            payload = payload[-200:]
         return jsonify(payload), status
 
     return app

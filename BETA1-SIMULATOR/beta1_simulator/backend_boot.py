@@ -30,7 +30,7 @@ def main() -> None:
     tokens = {role: os.environ["BETA_" + role.upper()] for role in ("operator", "engineer", "simulator")}
     data_dir = Path(os.environ.get("BETA1_DATA", Path(os.environ.get("LOCALAPPDATA", ".")) / "UGV-Beta1-DEMO"))
     host = os.environ.get("BETA1_BIND", "0.0.0.0")
-    port = int(os.environ.get("BETA1_BACKEND_PORT", "5061"))
+    port = int(os.environ.get("BETA1_BACKEND_PORT", "5051"))
     app = create_app(profile, tokens, data_dir)
     try:
         app.run(host=host, port=port, use_reloader=False, threaded=True)
