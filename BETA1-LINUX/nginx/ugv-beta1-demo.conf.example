@@ -1,0 +1,34 @@
+# Draft only. Do not replace the existing ugv-hmi HTTPS site.
+# Existing architecture stays: nginx TLS -> loopback HMI.
+# Beta 1.0 DEMO uses a separate TLS listener so / and /static do not collide.
+# Operator must fill the real Pi address, certificate paths, and confirm the port.
+# Default proposal: same TLS files as ugv-hmi, listen on 8443.
+# Owner endpoints stay closed. No LIVE upstream.
+
+server {
+    listen 192.168.110.60:8443 ssl;
+    server_name 192.168.110.60;
+    ssl_certificate /etc/ugv-hmi/tls/server.crt;
+    ssl_certificate_key /etc/ugv-hmi/tls/server.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 64k;
+    access_log /var/log/nginx/ugv-beta1-demo-access.log;
+    error_log /var/log/nginx/ugv-beta1-demo-error.log warn;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_http_version 1.1;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 15s;
+    proxy_no_cache 1;
+    proxy_cache_bypass 1;
+
+    location ^~ /api/beta1/owner {
+        return 403;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8765;
+    }
+}

@@ -1,0 +1,35 @@
+# DEMO Backend only. Does not replace ugv-hmi.service. Does not open serial.
+[Unit]
+Description=UGV Web HMI Beta 1.0 DEMO Backend
+After=network.target
+Conflicts=ugv-beta1-live.service
+
+[Service]
+Type=simple
+User=ugvbeta1
+Group=ugvbeta1
+WorkingDirectory=/opt/ugv-beta1
+EnvironmentFile=/etc/ugv-beta1/demo.env
+EnvironmentFile=/etc/ugv-beta1/tokens.env
+ExecStart=/opt/ugv-beta1/BETA1-LINUX/bin/start-backend.sh
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ReadWritePaths=/var/lib/ugv-beta1
+ReadOnlyPaths=/opt/ugv-beta1 /etc/ugv-beta1
+DevicePolicy=closed
+
+[Install]
+WantedBy=ugv-beta1-demo.target

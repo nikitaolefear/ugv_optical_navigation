@@ -40,3 +40,8 @@ rejected_diag_frames_*/
 # Beta 1 local DEMO simulator runtime
 BETA1-SIMULATOR/runtime/
 BETA1-SIMULATOR/**/__pycache__/
+
+# Beta 1 Linux deployment runtime
+BETA1-LINUX/runtime/
+BETA1-LINUX/**/__pycache__/
+BETA1-LINUX/.venv/

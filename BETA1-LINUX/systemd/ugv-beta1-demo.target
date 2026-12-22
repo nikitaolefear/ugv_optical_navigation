@@ -1,0 +1,8 @@
+# DEMO target. Does not include LIVE units and does not replace existing UGV services.
+[Unit]
+Description=UGV Web HMI Beta 1.0 DEMO stack
+Requires=ugv-beta1-backend.service ugv-beta1-frontend.service ugv-beta1-simulator-owner.service
+After=ugv-beta1-backend.service ugv-beta1-frontend.service ugv-beta1-simulator-owner.service
+
+[Install]
+WantedBy=multi-user.target
