@@ -8,6 +8,8 @@ __pycache__/
 *.jpg
 *.jpeg
 *.png
+# Operator acceptance screenshots for Web HMI Beta 1.0
+!docs/hmi-beta1-acceptance/*.png
 
 # Local backups
 *.bak.*

@@ -84,7 +84,29 @@ Portrait 1200×1920:
 - `final-land-1280-missions-scrolled.png`
 - `final-port-800-home.png`
 
-PNG у git не комітились через `.gitignore`.
+Скриншоти збережено в git на гілці `feature/ugv-beta1-hmi-operator-acceptance` через точковий виняток у `.gitignore` лише для `docs/hmi-beta1-acceptance/*.png`. Локальна копія для CODEX LOCAL: `C:\Users\user\UGV-Day30\CODEX-LOCAL-ugv-beta1-hmi-acceptance-20261222\`.
+
+## Відомі недоліки й неперевірені вимоги
+
+- Фізичний планшет Sigma A1035 не перевірявся. Була лише емуляція браузера.
+- Специфікація Google Doc v0.3 не завантажилась: export txt і перегляд вимагали вхід Google.
+- Пройдена відстань на Головній лишається `НЕВІДОМО`, бо API не дає окремого поля пройденого шляху місії. Backend не змінювався.
+- Операторський журнал містить службові події Owner. Це вміст журналу Backend, Frontend його не фільтрував як нову функцію.
+- На емуляції 800×1280 нижня панель розділів може трохи прокручуватись горизонтально всередині панелі. Сторінка цілком горизонтального скролу не дає.
+- LIVE не перевірявся. `Demo.ps1 Verify` не запускався.
+
+## Матеріали для CODEX LOCAL
+
+У git:
+- правки Frontend;
+- цей звіт;
+- фінальні PNG у `docs/hmi-beta1-acceptance/`.
+
+Поза git, лише локально:
+- `.venv/` у worktree приймання — службове середовище Flask, не комітилось;
+- копія скриншотів і звіту: `C:\Users\user\UGV-Day30\CODEX-LOCAL-ugv-beta1-hmi-acceptance-20261222\`.
+
+Закриття сесії 22.12.2026: DEMO не запускався і не перезапускався; Backend, API і Simulator не змінювались; merge у `main` не виконувався.
 
 ## Готовність до Raspberry Pi 5
 
