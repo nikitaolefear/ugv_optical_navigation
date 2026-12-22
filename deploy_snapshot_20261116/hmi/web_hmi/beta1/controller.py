@@ -1,0 +1,320 @@
+﻿"""Local Beta Owner port. No imports of hardware drivers."""
+import math
+import time
+from uuid import uuid4
+
+
+def now():
+    return time.time_ns() // 1_000_000
+
+
+def check(condition, code="invalid", status=400):
+    if not condition:
+        raise Rejected(code, status)
+
+
+class Rejected(Exception):
+    pass
+
+
+def number(x):
+    return type(x) in (float, int) and abs(x) < 1e100
+
+
+KEYS = {"forward_mps", "reverse_mps", "accel_mps2", "decel_mps2", "tolerance_m"}
+ACTIVE = {"RUNNING", "PAUSED", "STOPPING"}
+FLAGS = "armed stopped safe localized oriented inhibit watchdog_ok estop".split()
+
+
+class Controller:
+    def __init__(self, profile, emit, clock=now):
+        self.profile, self.emit, self.clock = profile, emit, clock
+        self.lo, self.hi = profile["min_m"], profile["max_m"]
+        check(number(self.lo) and number(self.hi) and self.lo <= 0 <= self.hi)
+        self.markers = {}
+        for row in profile["markers"]:
+            i, m = row["id"], row["m"]
+            check(type(i) is int and i not in self.markers and self.inside(m))
+            self.markers[i] = m
+        check(self.markers and type(profile["map_id"]) is str and profile["map_id"])
+        self.defaults = self.params(profile["defaults"])
+        self.phase = "IDLE"
+        self.service = self.stop = self.admitted = False
+        self.pending = self.ack = self.mission = self.service_since = None
+        self.frame = {}
+        self.velocity = 0
+        self.brake = "APPLY"
+        self.run = None
+
+    def inside(self, x):
+        return number(x) and self.lo <= x <= self.hi
+
+    def params(self, obj):
+        check(type(obj) is dict and obj.keys() == KEYS)
+        for key, value in obj.items():
+            lo, hi = self.profile["limits"][key]
+            check(number(value) and 0 < lo <= value <= hi, "limits")
+        return obj
+
+    def validate(self, obj):
+        check(obj.get("map_id") == self.profile["map_id"], "map")
+        name = obj.get("name")
+        check(type(name) is str and name.strip() and len(name) <= 160)
+        kind = obj.get("type")
+        check(kind in ("GO_TO_DISTANCE", "GO_TO_MARKER", "RETURN_HOME"))
+        fields = {"name", "map_id", "params", "favorite", "type", "id"}
+        if kind == "GO_TO_MARKER":
+            fields.add("marker_id")
+            check(type(obj.get("marker_id")) is int and obj["marker_id"] in self.markers)
+        elif kind == "GO_TO_DISTANCE":
+            fields.add("m")
+            check(self.inside(obj.get("m")), "corridor")
+        check(obj.keys() <= fields and type(obj.get("favorite", False)) is bool)
+        return dict(obj, params=self.params(obj.get("params", self.defaults)),
+                    favorite=obj.get("favorite", False))
+
+    def age(self):
+        return self.clock() - self.frame["ts_ms"] if self.frame else None
+
+    def fresh(self):
+        age = self.age()
+        return age is not None and 0 <= age <= 500
+
+    def located(self):
+        f = self.frame
+        return self.fresh() and f["localized"] and f["oriented"] and self.inside(f["position_m"])
+
+    def safe(self):
+        f = self.frame
+        return (self.fresh() and f["safe"] and f["watchdog_ok"]
+                and not f["inhibit"] and not f["estop"])
+
+    def plan(self):
+        if not self.mission:
+            return None
+        obj = self.mission
+        target = self.markers.get(obj.get("marker_id"), obj.get("m", 0))
+        nearest = min(self.markers, key=lambda i: abs(target - self.markers[i]))
+        distance = direction = None
+        if self.located():
+            delta = target - self.frame["position_m"]
+            distance = abs(delta)
+            direction = "FORWARD" if delta > 0 else "BACKWARD" if delta < 0 else "HERE"
+        return dict(mission=obj, target_m=target, nearest_id=nearest,
+                    offset_m=target-self.markers[nearest], distance_m=distance, direction=direction)
+
+    def select(self, obj):
+        check(self.phase not in ACTIVE and not self.pending and not self.service, "busy", 409)
+        self.mission = self.validate(obj)
+        self.phase = "READY"
+        return self.plan()
+
+    def issue(self, action, actor):
+        self.pending = dict(id=uuid4().hex, action=action, actor=actor, ts_ms=self.clock())
+        if action in ("SERVICE_ON", "RELEASE"):
+            self.pending["brake"] = "RELEASE"
+        if action in ("START", "RESUME"):
+            self.pending["plan"] = self.plan()
+        else:
+            self.velocity = 0
+        if action in ("STOP", "DISARM", "SERVICE_OFF", "APPLY", "CANCEL", "COMPLETE", "PAUSE"):
+            self.brake = "APPLY"
+        self.emit(actor, "command", self.pending)
+        return self.pending
+
+    def finish(self, result):
+        if self.run:
+            self.emit(self.run["actor"], "mission", dict(self.run, result=result,
+                      duration_ms=self.clock()-self.run["start_ms"]))
+            self.run = None
+
+    def halt(self, reason, actor="system"):
+        if self.pending:
+            self.ack = dict(self.pending, ok=False, reason=reason, confirmed_ms=self.clock())
+            self.emit(self.pending["actor"], "ack", self.ack)
+        self.stop = True
+        self.admitted = False
+        self.phase = "STOPPED"
+        self.velocity = 0
+        self.brake = "APPLY"
+        self.finish(reason)
+        self.emit(actor, "stop", dict(reason=reason, superseded=self.pending))
+        return self.issue("STOP", actor)
+
+    def command(self, action, actor):
+        if action == "STOP":
+            return self.halt("STOP", actor)
+        f = self.frame
+        stopped = self.fresh() and f["stopped"]
+        idle = self.phase not in ACTIVE
+        allowed = {
+            "ARM": idle and not self.service and stopped and self.safe() and not f["armed"],
+            "DISARM": True,
+            "SERVICE_ON": idle and stopped and self.safe() and not f["armed"]
+                          and not self.service and not self.stop,
+            "SERVICE_OFF": self.service,
+            "APPLY": self.service,
+            "RELEASE": self.service and self.safe() and not self.stop and not f["armed"],
+            "CANCEL": self.phase in ACTIVE | {"READY"},
+            "PAUSE": self.phase == "RUNNING",
+            "START": self.phase == "READY",
+            "RESUME": self.phase == "PAUSED",
+        }
+        check(type(action) is str and action in allowed, "action")
+        check(not self.pending and allowed[action], "blocked", 409)
+        if action in ("START", "RESUME"):
+            check(stopped and self.admitted and self.safe() and self.located()
+                  and f["armed"] and not self.stop and not self.service, "no_permit", 409)
+        if action == "DISARM":
+            self.admitted = False
+        return self.issue(action, actor)
+
+    def confirm(self, ack):
+        p, f = self.pending, self.frame
+        if not p or ack["id"] != p["id"]:
+            self.emit("owner", "ignored_ack", ack, True)
+            return
+        a = p["action"]
+        ok = ack["ok"] and f["ts_ms"] >= p["ts_ms"]
+        if a == "ARM":
+            ok &= f["brake"] == "APPLY"
+        if a in ("ARM", "START", "RESUME"):
+            ok &= f["armed"] and self.safe() and f["stopped"]
+        if a in ("START", "RESUME"):
+            ok &= self.located() and self.admitted and not self.stop
+        if a in ("SERVICE_ON", "RELEASE"):
+            ok &= self.safe() and not f["armed"] and not self.stop and f["brake"] == "RELEASE"
+        if a == "SERVICE_ON":
+            ok &= f["stopped"]
+        if a in ("STOP", "DISARM", "CANCEL", "PAUSE", "COMPLETE", "SERVICE_OFF", "APPLY"):
+            ok &= f["brake"] == "APPLY"
+        if a in ("STOP", "DISARM", "CANCEL", "PAUSE", "COMPLETE"):
+            ok &= f["stopped"]
+        if a == "DISARM":
+            ok &= not f["armed"]
+        self.ack = dict(p, ok=ok, confirmed_ms=self.clock())
+        self.emit(p["actor"], "ack", self.ack)
+        self.pending = None
+        if not ok:
+            self.halt("owner_rejected")
+            return
+        if a == "ARM":
+            self.stop, self.admitted = False, True
+        elif a in ("START", "RESUME"):
+            plan = self.plan()
+            if a == "START":
+                self.run = dict(id=p["id"], actor=p["actor"], start_ms=self.clock(),
+                                start_m=f["position_m"], plan=plan, distance_m=0, peak_mps=0)
+            self.phase = "RUNNING"
+            self.direction = plan["direction"]
+            self.brake = "RELEASE"
+        elif a == "PAUSE":
+            self.phase = "PAUSED"
+        elif a in ("DISARM", "COMPLETE", "CANCEL"):
+            if a == "COMPLETE" and (not self.located() or self.plan()["distance_m"] >
+                                    self.mission["params"]["tolerance_m"]):
+                self.halt("outside_tolerance")
+                return
+            self.finish(a)
+            self.phase = "CANCELLED" if a == "CANCEL" else ("IDLE" if a == "DISARM" else a)
+        elif a.startswith("SERVICE_"):
+            self.service = a == "SERVICE_ON"
+            self.brake = f["brake"]
+            duration = 0 if self.service else self.clock()-self.service_since
+            self.service_since = self.clock() if self.service else None
+            self.emit(p["actor"], "service", dict(enabled=self.service, duration_ms=duration))
+        elif a in ("APPLY", "RELEASE"):
+            self.brake = a
+
+    def guard(self):
+        action = self.pending and self.pending["action"]
+        if action == "STOP":
+            return
+        if self.fresh() and self.frame["estop"] and not self.stop:
+            self.halt("estop")
+            return
+        if action and self.clock()-self.pending["ts_ms"] > 2000:
+            self.halt("timeout")
+        elif self.service and not self.stop and (not self.safe() or self.frame["armed"]):
+            self.halt("service_interlock")
+        elif self.admitted and (not self.safe() or not self.frame["armed"]):
+            self.halt("lost_permit")
+        elif (self.phase in ACTIVE or action in ("START", "RESUME")) and not self.located():
+            self.halt("lost_position")
+        elif action in ("ARM", "SERVICE_ON", "RELEASE") and not self.safe():
+            self.halt("unsafe")
+
+    def receive(self, f):
+        self.guard()
+        check(f.get("transport") == "DEMO", "transport", 409)
+        ts = f.get("ts_ms")
+        check(type(ts) is int and self.frame.get("ts_ms", 0) < ts
+              and 0 <= self.clock()-ts <= 500, "stale", 409)
+        check(all(type(f.get(k)) is bool for k in FLAGS))
+        check(number(f.get("speed_mps")) and (not f["stopped"] or f["speed_mps"] == 0))
+        check("position_m" in f and (f["position_m"] is None or number(f["position_m"])))
+        check(f.get("brake") in ("APPLY", "RELEASE", None))
+        check(all(f.get(k) is None or type(f[k]) is int for k in ("pwm_l_us", "pwm_r_us")))
+        check(type(f.get("data")) is dict and all(type(v) is dict and
+              type(v.get("ts_ms")) is int and 0 <= v["ts_ms"] <= ts for v in f["data"].values()))
+        ack = f.get("ack")
+        if ack is not None:
+            check(type(ack) is dict and type(ack.get("id")) is str and type(ack.get("ok")) is bool)
+        prev, self.frame = self.frame, f
+        keys = ("estop", "watchdog_ok", "inhibit", "safe", "localized", "oriented")
+        if any(prev.get(k) != f[k] for k in keys):
+            self.emit("owner", "safety", {k:f[k] for k in keys})
+        for source in ("vesc_c", "vesc_d", "pixhawk", "elrs", "externalnav", "pi", "owner"):
+            for key in ("fault", "failsafe", "healthy"):
+                value = f["data"].get(source, {}).get(key)
+                if value != prev.get("data", {}).get(source, {}).get(key):
+                    self.emit("owner", "fault", dict(source=source, field=key, value=value))
+        self.guard()
+        if self.run and self.located():
+            self.run["distance_m"] += abs(f["position_m"]-prev["position_m"])
+            self.run["peak_mps"] = max(self.run["peak_mps"], abs(f["speed_mps"]))
+        if ack:
+            self.confirm(ack)
+        self.guard()
+        if self.phase == "RUNNING" and not self.pending:
+            plan, params = self.plan(), self.mission["params"]
+            remaining = plan["distance_m"] - params["tolerance_m"]
+            if remaining <= 0:
+                self.phase = "STOPPING"
+                self.issue("COMPLETE", "controller")
+            elif self.direction != plan["direction"]:
+                self.halt("overshoot")
+            else:
+                forward = self.direction == "FORWARD"
+                dt = (ts-prev["ts_ms"])/1000
+                speed = min(params["forward_mps" if forward else "reverse_mps"],
+                            abs(self.velocity)+params["accel_mps2"]*dt,
+                            math.sqrt(2*params["decel_mps2"]*remaining))
+                self.velocity = speed if forward else -speed
+        self.emit("owner", "frame", dict(frame=f, age_ms=self.age(), plan=self.plan(), phase=self.phase, service=self.service,
+                  stop=self.stop, request=self.request(), mission_id=self.run and self.run["id"]), True)
+
+    def request(self):
+        allowed = (self.phase == "RUNNING" and not self.pending and self.admitted
+                   and self.safe() and self.located() and not self.service and not self.stop)
+        return dict(pending=self.pending, service=self.service, stop=self.stop,
+                    brake=self.brake, traction_allowed=allowed,
+                    velocity_mps=self.velocity if allowed else 0)
+
+    def state(self, engineering):
+        f = self.frame
+        fresh = self.fresh()
+        left, right = f.get("pwm_l_us"), f.get("pwm_r_us")
+        pwm = None if not fresh or None in (left, right) else left if left == right else "MISMATCH"
+        data = {}
+        for key, value in f.get("data", {}).items():
+            if engineering or key not in ("brakes", "owner"):
+                age = self.clock()-value["ts_ms"]
+                data[key] = dict(value, age_ms=age, fresh=0 <= age <= 500)
+        telemetry = dict(data=data, **{k: f.get(k) for k in FLAGS + ["speed_mps", "position_m", "ts_ms"]})
+        return dict(self.request(), transport="DEMO", phase=self.phase, fresh=fresh,
+                    age_ms=self.age(), armed=f["armed"] if fresh else None,
+                    pwm_us=pwm, telemetry=telemetry, plan=self.plan(), ack=self.ack,
+                    profile=self.profile, defaults=self.defaults,
+                    confirmed_brake=f.get("brake") if fresh else None)
+

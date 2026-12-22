@@ -1,0 +1,64 @@
+﻿{
+  "map_id": "synthetic-test-only",
+  "min_m": 0,
+  "max_m": 15,
+  "markers": [
+    {
+      "id": 71,
+      "m": 0
+    },
+    {
+      "id": 12,
+      "m": 2.5
+    },
+    {
+      "id": 54,
+      "m": 5
+    },
+    {
+      "id": 90,
+      "m": 7.5
+    },
+    {
+      "id": 3,
+      "m": 10
+    },
+    {
+      "id": 8,
+      "m": 12.5
+    },
+    {
+      "id": 29,
+      "m": 15
+    }
+  ],
+  "limits": {
+    "forward_mps": [
+      0.01,
+      1
+    ],
+    "reverse_mps": [
+      0.01,
+      1
+    ],
+    "accel_mps2": [
+      0.01,
+      1
+    ],
+    "decel_mps2": [
+      0.01,
+      1
+    ],
+    "tolerance_m": [
+      0.01,
+      0.2
+    ]
+  },
+  "defaults": {
+    "forward_mps": 0.5,
+    "reverse_mps": 0.3,
+    "accel_mps2": 0.2,
+    "decel_mps2": 0.2,
+    "tolerance_m": 0.05
+  }
+}

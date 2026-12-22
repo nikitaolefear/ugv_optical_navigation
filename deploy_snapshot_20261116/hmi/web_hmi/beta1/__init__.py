@@ -1,0 +1,180 @@
+﻿"""Flask integration for the Windows HMI worker."""
+import hmac
+import json
+import threading
+from pathlib import Path
+from uuid import uuid4
+
+from flask import Blueprint, Flask, g, request
+
+from .controller import Controller, Rejected, check
+from .journal import Journal
+
+
+def install(app, profile, tokens, directory, transport="DEMO"):
+    check(set(tokens) == {"operator", "engineer", "simulator"} and len(set(tokens.values())) == 3
+          and all(len(t) >= 16 and t.isascii() and not t.isspace() for t in tokens.values()))
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / "library.json"
+    library = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
+    restart = (root / "events.sqlite").exists()
+    journal = Journal(root)
+    c = Controller(profile, journal.emit)
+    if restart:
+        c.halt("restart")
+    if library.get("map_id") == profile["map_id"]:
+        c.defaults = c.params(library["defaults"])
+    missions = library.get("missions", {})
+    lock = threading.RLock()
+    bp = Blueprint("beta1", __name__, url_prefix="/api/beta1")
+
+    def save(items, defaults):
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(dict(map_id=profile["map_id"], missions=items,
+                                        defaults=defaults)), encoding="utf8")
+        temp.replace(path)
+        missions.clear()
+        missions.update(items)
+        c.defaults = defaults
+
+    @bp.before_request
+    def authorize():
+        check(transport == "DEMO", "transport_unavailable", 503)
+        header = request.headers.get("Authorization", "").encode()
+        g.role = next((r for r,t in tokens.items() if hmac.compare_digest(
+                       header, ("Bearer "+t).encode())), None)
+        check(g.role, "unauthorized", 401)
+        check((g.role == "simulator") == request.path.startswith("/api/beta1/owner/"),
+              "forbidden", 403)
+        if request.method in ("POST", "PUT", "PATCH"):
+            g.body = request.get_json(silent=True) if request.data else {}
+            check(type(g.body) is dict)
+            try:
+                json.dumps(g.body, allow_nan=False)
+            except ValueError:
+                check(False)
+
+    @bp.errorhandler(413)
+    def too_large(exc):
+        return {"error":{"code":"too_large"}}, 413
+
+    @bp.errorhandler(Rejected)
+    def error(exc):
+        code, status = exc.args
+        if getattr(g, "role", None):
+            journal.emit(g.role, "rejected", dict(code=code, endpoint=request.endpoint))
+        return {"error":{"code":code}}, status
+
+    @bp.after_request
+    def cache(response):
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @bp.get("/state")
+    @bp.get("/telemetry")
+    def state():
+        with lock:
+            c.guard()
+            result = c.state(g.role == "engineer")
+        return dict(result, **journal.status())
+
+    @bp.post("/commands")
+    def command():
+        with lock:
+            c.guard()
+            return c.command(g.body.get("action"), g.role), 202
+
+    @bp.post("/owner/frame")
+    def receive():
+        with lock:
+            c.receive(g.body)
+        return {}
+
+    @bp.get("/owner/request")
+    def owner():
+        with lock:
+            c.guard()
+            return c.request()
+
+    @bp.post("/plan")
+    def plan():
+        with lock:
+            selected = c.select(g.body)
+            journal.emit(g.role, "plan", selected)
+            return selected
+
+    @bp.put("/defaults")
+    def defaults():
+        with library_lock:
+            old = c.defaults
+            save(missions.copy(), c.params(g.body))
+            journal.emit(g.role, "settings", dict(old=old, new=c.defaults))
+            return c.defaults
+
+    library_lock = threading.Lock()
+
+    @bp.route("/missions", methods=["GET", "POST"])
+    @bp.post("/missions/import")
+    @bp.route("/missions/<key>", methods=["GET", "PATCH", "DELETE"])
+    @bp.get("/missions/<key>/export")
+    @bp.post("/missions/<key>/copy")
+    def library_api(key=None):
+        with library_lock:
+            old = missions.get(key)
+            check(key is None or old, "missing", 404)
+            if request.method == "GET":
+                if key:
+                    return old
+                q = request.args.get("q", "").casefold()
+                return [v for v in missions.values() if q in v["name"].casefold()]
+            items = missions.copy()
+            if request.method == "DELETE":
+                del items[key]
+                result = {}
+            else:
+                body = dict(old or {}, **g.body)
+                if request.path.endswith("/import"):
+                    check("params" in body)
+                if old and "type" in g.body and old["type"] != body["type"]:
+                    for k in ("marker_id", "m"):
+                        if k not in g.body:
+                            body.pop(k, None)
+                ident = key if request.method == "PATCH" else uuid4().hex
+                result = c.validate(dict(body, id=ident))
+                items[ident] = result
+            save(items, c.defaults)
+            journal.emit(g.role, "library", dict(old=old, new=result))
+            return result
+
+    @bp.get("/logs/<level>")
+    def logs(level):
+        check(level in ("operator", "engineering"), "missing", 404)
+        check(level == "operator" or g.role == "engineer", "forbidden", 403)
+        return journal.export(level == "engineering", request.args, c.defaults)
+
+    app.register_blueprint(bp)
+    shutdown = threading.Event()
+
+    def watchdog():
+        while not shutdown.wait(.05):
+            with lock:
+                c.guard()
+
+    thread = threading.Thread(target=watchdog, daemon=True)
+    thread.start()
+
+    def close():
+        shutdown.set()
+        thread.join()
+        journal.close()
+
+    app.extensions["beta1"] = (c, journal, close)
+
+
+def create_app(*args, **kwargs):
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 65536
+    install(app, *args, **kwargs)
+    return app
+
