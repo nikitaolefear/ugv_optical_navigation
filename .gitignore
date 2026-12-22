@@ -36,3 +36,7 @@ rejected_diag_frames_*/
 *.log
 .vscode/
 .DS_Store
+
+# Beta 1 local DEMO simulator runtime
+BETA1-SIMULATOR/runtime/
+BETA1-SIMULATOR/**/__pycache__/

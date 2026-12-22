@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UGV №1 — DEMO симулятор Beta 1.0</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="badge">DEMO</div>
+    <h1>UGV №1 — локальний симулятор обладнання</h1>
+    <p>Це модель ровера. Логіка місій належить Backend. Симулятор не є доказом фізичного приймання.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Коридор</h2>
+      <canvas id="track" width="960" height="120"></canvas>
+      <div class="grid" id="motion"></div>
+    </section>
+    <section>
+      <h2>Стани</h2>
+      <div class="grid" id="states"></div>
+      <div class="row">
+        <button data-plan="home-m4">План HOME→M4</button>
+        <button data-plan="m4-m2">План M4→M2</button>
+        <button data-plan="m2-127">План M2→12,7 м</button>
+        <button data-plan="127-home">План 12,7→HOME</button>
+      </div>
+      <div class="row">
+        <button data-act="ARM">ARM</button>
+        <button data-act="DISARM">DISARM</button>
+        <button data-act="START">START</button>
+        <button data-act="PAUSE">PAUSE</button>
+        <button data-act="RESUME">RESUME</button>
+        <button data-act="CANCEL">CANCEL</button>
+        <button data-act="STOP" class="stop">STOP</button>
+      </div>
+      <div class="row">
+        <button data-act="SERVICE_ON">SERVICE ON</button>
+        <button data-act="SERVICE_OFF">SERVICE OFF</button>
+        <button data-act="APPLY">APPLY</button>
+        <button data-act="RELEASE">RELEASE</button>
+      </div>
+    </section>
+    <section>
+      <h2>Несправності DEMO</h2>
+      <div class="row">
+        <button data-fault="link_loss">Втрата зв'язку</button>
+        <button data-fault="lost_position">Втрата позиціонування</button>
+        <button data-fault="vesc_fault">Fault VESC</button>
+        <button data-fault="stale_telemetry">Застаріла телеметрія</button>
+        <button data-fault="stop">STOP</button>
+        <button data-fault="clear">Скинути несправності</button>
+      </div>
+    </section>
+    <section>
+      <h2>Backend</h2>
+      <pre id="backend">очікування…</pre>
+      <pre id="last">Остання дія: —</pre>
+    </section>
+    <section>
+      <h2>Журнали DEMO</h2>
+      <div class="row">
+        <button data-log="operator">Операторський журнал</button>
+        <button data-log="engineering">Engineering Log</button>
+        <button data-log="zip">Експорт ZIP</button>
+      </div>
+      <pre id="logs">Журнал ще не відкрито.</pre>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

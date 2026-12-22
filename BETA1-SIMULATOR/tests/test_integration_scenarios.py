@@ -1,0 +1,303 @@
+"""Integration scenarios against CODEX LOCAL Backend. DEMO only."""
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+BACKEND_ROOT = Path(os.environ.get(
+    "BETA1_BACKEND_ROOT",
+    r"C:\Users\user\UGV-Day30\beta1-hmi-backend\deploy_snapshot_20261116\hmi\web_hmi",
+))
+PYTHON = os.environ.get(
+    "BETA1_PYTHON",
+    str(Path(r"C:\Users\user\UGV-Day30\beta1-hmi-backend\.venv\Scripts\python.exe")),
+)
+if not Path(PYTHON).is_file():
+    PYTHON = sys.executable
+
+TOKENS = {
+    "operator": "operator-token-demo-01",
+    "engineer": "engineer-token-demo-01",
+    "simulator": "simulator-token-demo1",
+}
+
+
+def free_port() -> int:
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
+class Api:
+    def __init__(self, base, token):
+        self.base = base
+        self.token = token
+
+    def call(self, path, method="GET", body=None, raw=False):
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Authorization": "Bearer " + self.token}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(self.base + path, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                payload = resp.read()
+                if raw:
+                    return payload, resp.status, resp.headers.get("Content-Type")
+                if not payload:
+                    return {}, resp.status
+                ctype = resp.headers.get("Content-Type", "")
+                if "json" in ctype:
+                    return json.loads(payload.decode()), resp.status
+                return payload, resp.status
+        except urllib.error.HTTPError as exc:
+            payload = exc.read()
+            try:
+                return json.loads(payload.decode()), exc.code
+            except Exception:
+                return {"error": payload.decode(errors="replace")}, exc.code
+
+
+class IntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (BACKEND_ROOT / "beta1").is_dir():
+            raise unittest.SkipTest("CODEX LOCAL Backend tree is missing")
+        cls.port = free_port()
+        cls.ui_port = free_port()
+        cls.tmp = tempfile.TemporaryDirectory()
+        env = os.environ.copy()
+        env.update({
+            "BETA_OPERATOR": TOKENS["operator"],
+            "BETA_ENGINEER": TOKENS["engineer"],
+            "BETA_SIMULATOR": TOKENS["simulator"],
+            "BETA1_BACKEND_ROOT": str(BACKEND_ROOT),
+            "BETA1_PROFILE": str(HERE / "profile_corridor_25m.json"),
+            "BETA1_DATA": str(Path(cls.tmp.name) / "data"),
+            "BETA1_BIND": "127.0.0.1",
+            "BETA1_BACKEND_PORT": str(cls.port),
+            "BETA1_UI_PORT": str(cls.ui_port),
+            "BETA1_BACKEND_URL": f"http://127.0.0.1:{cls.port}",
+            "PYTHONPATH": str(HERE) + os.pathsep + str(BACKEND_ROOT),
+        })
+        cls.env = env
+        cls.backend = subprocess.Popen(
+            [PYTHON, str(HERE / "beta1_simulator" / "backend_boot.py")],
+            cwd=str(HERE), env=env,
+        )
+        cls.owner = subprocess.Popen(
+            [PYTHON, str(HERE / "run_owner_ui.py")],
+            cwd=str(HERE), env=env,
+        )
+        cls.op = Api(f"http://127.0.0.1:{cls.port}", TOKENS["operator"])
+        cls.eng = Api(f"http://127.0.0.1:{cls.port}", TOKENS["engineer"])
+        deadline = time.time() + 15
+        last = None
+        while time.time() < deadline:
+            try:
+                state, status = cls.op.call("/api/beta1/state")
+                if status == 200 and state.get("fresh"):
+                    return
+                last = (status, state)
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+            time.sleep(0.1)
+        raise RuntimeError(f"stack did not become fresh: {last}")
+
+    @classmethod
+    def tearDownClass(cls):
+        for proc in (getattr(cls, "owner", None), getattr(cls, "backend", None)):
+            if proc and proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+        try:
+            cls.tmp.cleanup()
+        except OSError:
+            pass
+
+    def wait_state(self, pred, timeout=20):
+        deadline = time.time() + timeout
+        last = None
+        while time.time() < deadline:
+            state, status = self.op.call("/api/beta1/state")
+            last = state
+            if status == 200 and pred(state):
+                return state
+            time.sleep(0.05)
+        self.fail(f"timeout waiting state: {last}")
+
+    def cmd(self, action):
+        payload, status = self.op.call("/api/beta1/commands", "POST", {"action": action})
+        return payload, status
+
+    def plan(self, mission):
+        payload, status = self.op.call("/api/beta1/plan", "POST", mission)
+        self.assertEqual(status, 200, payload)
+        return payload
+
+    def arm_ready(self):
+        """ARM only when needed. DISARM resets Backend phase to IDLE, so plan after ARM."""
+        state, _ = self.op.call("/api/beta1/state")
+        if state.get("armed") and not state.get("stop"):
+            return state
+        if state.get("armed"):
+            self.cmd("DISARM")
+            self.wait_state(lambda s: s.get("armed") is False and not s.get("pending"), timeout=8)
+        payload, status = self.cmd("ARM")
+        if status != 202:
+            self.cmd("DISARM")
+            self.wait_state(lambda s: s.get("armed") is False and not s.get("pending"), timeout=8)
+            payload, status = self.cmd("ARM")
+        self.assertEqual(status, 202, payload)
+        return self.wait_state(lambda s: s.get("armed") is True and not s.get("pending"), timeout=8)
+
+    def prepare(self, mission):
+        state, _ = self.op.call("/api/beta1/state")
+        if state.get("phase") in ("RUNNING", "PAUSED", "STOPPING", "READY"):
+            if state.get("phase") in ("RUNNING", "PAUSED", "STOPPING"):
+                self.cmd("CANCEL")
+                self.wait_state(lambda s: s.get("phase") in ("CANCELLED", "STOPPED", "IDLE", "COMPLETE") and not s.get("pending"), timeout=8)
+        self.arm_ready()
+        return self.plan(mission)
+
+    def run_until(self, pred, timeout=80):
+        payload, status = self.cmd("START")
+        self.assertEqual(status, 202, payload)
+        return self.wait_state(pred, timeout=timeout)
+
+    def test_01_home_to_m4(self):
+        self.prepare({"name": "HOME-M4", "map_id": "ugv1-demo-corridor-25m", "type": "GO_TO_MARKER", "marker_id": 4})
+        state = self.run_until(lambda s: s.get("phase") == "COMPLETE" and not s.get("pending"))
+        self.assertAlmostEqual(state["telemetry"]["position_m"], 10.0, delta=0.08)
+
+    def test_02_m4_to_m2(self):
+        self.prepare({"name": "M4-M2", "map_id": "ugv1-demo-corridor-25m", "type": "GO_TO_MARKER", "marker_id": 2})
+        state = self.run_until(lambda s: s.get("phase") == "COMPLETE" and not s.get("pending"))
+        self.assertAlmostEqual(state["telemetry"]["position_m"], 5.0, delta=0.08)
+
+    def test_03_m2_to_12_7(self):
+        self.prepare({"name": "to-12.7", "map_id": "ugv1-demo-corridor-25m", "type": "GO_TO_DISTANCE", "m": 12.7})
+        state = self.run_until(lambda s: s.get("phase") == "COMPLETE" and not s.get("pending"))
+        self.assertAlmostEqual(state["telemetry"]["position_m"], 12.7, delta=0.08)
+
+    def test_04_127_to_home(self):
+        self.prepare({"name": "HOME", "map_id": "ugv1-demo-corridor-25m", "type": "RETURN_HOME"})
+        state = self.run_until(lambda s: s.get("phase") == "COMPLETE" and not s.get("pending"))
+        self.assertAlmostEqual(state["telemetry"]["position_m"], 0.0, delta=0.08)
+
+    def test_05_pause_resume(self):
+        self.prepare({"name": "HOME-M4b", "map_id": "ugv1-demo-corridor-25m", "type": "GO_TO_MARKER", "marker_id": 4})
+        payload, status = self.cmd("START")
+        self.assertEqual(status, 202, payload)
+        moving = self.wait_state(lambda s: s.get("phase") == "RUNNING" and abs(s["telemetry"]["speed_mps"] or 0) > 0.05, timeout=10)
+        self.assertEqual(self.cmd("PAUSE")[1], 202)
+        paused = self.wait_state(lambda s: s.get("phase") == "PAUSED" and not s.get("pending"), timeout=8)
+        hold_pos = paused["telemetry"]["position_m"]
+        time.sleep(0.4)
+        still, _ = self.op.call("/api/beta1/state")
+        self.assertAlmostEqual(still["telemetry"]["position_m"], hold_pos, delta=0.03)
+        self.assertEqual(self.cmd("RESUME")[1], 202)
+        done = self.wait_state(lambda s: s.get("phase") == "COMPLETE" and not s.get("pending"), timeout=40)
+        self.assertAlmostEqual(done["telemetry"]["position_m"], 10.0, delta=0.08)
+        self.assertGreater(moving["telemetry"]["position_m"], 0)
+
+    def test_06_cancel(self):
+        self.prepare({"name": "to-m2", "map_id": "ugv1-demo-corridor-25m", "type": "GO_TO_MARKER", "marker_id": 2})
+        self.assertEqual(self.cmd("START")[1], 202)
+        self.wait_state(lambda s: s.get("phase") == "RUNNING", timeout=8)
+        self.assertEqual(self.cmd("CANCEL")[1], 202)
+        state = self.wait_state(lambda s: s.get("phase") == "CANCELLED" and not s.get("pending"), timeout=8)
+        self.assertEqual(state["phase"], "CANCELLED")
+
+    def test_07_stop_no_autoresume(self):
+        state, _ = self.op.call("/api/beta1/state")
+        pos = (state.get("telemetry") or {}).get("position_m") or 0
+        target = 20.0 if pos < 12 else 2.0
+        self.prepare({"name": "stop-leg", "map_id": "ugv1-demo-corridor-25m", "type": "GO_TO_DISTANCE", "m": target})
+        self.assertEqual(self.cmd("START")[1], 202)
+        self.wait_state(lambda s: s.get("phase") == "RUNNING" and abs(s["telemetry"]["speed_mps"] or 0) > 0.05, timeout=10)
+        self.assertEqual(self.cmd("STOP")[1], 202)
+        stopped = self.wait_state(lambda s: s.get("stop") is True and s.get("phase") == "STOPPED", timeout=8)
+        pos = stopped["telemetry"]["position_m"]
+        time.sleep(0.6)
+        later, _ = self.op.call("/api/beta1/state")
+        self.assertTrue(later["stop"])
+        self.assertAlmostEqual(later["telemetry"]["position_m"], pos, delta=0.03)
+        payload, status = self.cmd("START")
+        self.assertEqual(status, 409)
+
+    def test_08_service_no_traction_and_brakes(self):
+        self.cmd("DISARM")
+        self.wait_state(lambda s: s.get("armed") is False and not s.get("pending"), timeout=8)
+        # STOP from previous test keeps backend.stop True; SERVICE_ON requires not stop.
+        # New ARM/DISARM cycle is not enough: ARM clears stop on backend confirm.
+        self.arm_ready()
+        self.cmd("DISARM")
+        self.wait_state(lambda s: s.get("armed") is False and s.get("stop") is False and not s.get("pending"), timeout=8)
+        payload, status = self.cmd("SERVICE_ON")
+        self.assertEqual(status, 202, payload)
+        self.wait_state(lambda s: s.get("service") is True and not s.get("pending"), timeout=8)
+        start_payload, start_status = self.cmd("START")
+        self.assertEqual(start_status, 409)
+        pos, _ = self.op.call("/api/beta1/state")
+        before = pos["telemetry"]["position_m"]
+        time.sleep(0.4)
+        after, _ = self.op.call("/api/beta1/state")
+        self.assertAlmostEqual(after["telemetry"]["position_m"], before, delta=0.01)
+        self.assertEqual(self.cmd("APPLY")[1], 202)
+        self.wait_state(lambda s: s.get("confirmed_brake") == "APPLY" and not s.get("pending"), timeout=8)
+        self.assertEqual(self.cmd("RELEASE")[1], 202)
+        self.wait_state(lambda s: s.get("confirmed_brake") == "RELEASE" and not s.get("pending"), timeout=8)
+        self.assertEqual(self.cmd("SERVICE_OFF")[1], 202)
+        self.wait_state(lambda s: s.get("service") is False and not s.get("pending"), timeout=8)
+
+    def test_09_logs_and_export(self):
+        op_logs, status = self.op.call("/api/beta1/logs/operator")
+        self.assertEqual(status, 200)
+        self.assertIsInstance(op_logs, list)
+        self.assertTrue(any(row.get("category") == "command" for row in op_logs))
+        eng_logs, status = self.eng.call("/api/beta1/logs/engineering")
+        self.assertEqual(status, 200)
+        self.assertTrue(any(row.get("category") == "frame" for row in eng_logs))
+        blob, status, ctype = self.eng.call("/api/beta1/logs/engineering?format=zip", raw=True)
+        self.assertEqual(status, 200)
+        self.assertIn("zip", ctype)
+        self.assertGreater(len(blob), 40)
+        denied, status = self.op.call("/api/beta1/logs/engineering")
+        self.assertEqual(status, 403)
+
+    def test_10_faults(self):
+        ui = f"http://127.0.0.1:{self.ui_port}"
+        def fault(name, enabled=True):
+            data = json.dumps({"name": name, "enabled": enabled}).encode()
+            req = urllib.request.Request(ui + "/demo/fault", data=data, headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=2) as resp:
+                return json.load(resp)
+        # restore a movable state
+        self.prepare({"name": "to-m2b", "map_id": "ugv1-demo-corridor-25m", "type": "GO_TO_MARKER", "marker_id": 2})
+        fault("lost_position", True)
+        time.sleep(0.3)
+        state, _ = self.op.call("/api/beta1/state")
+        self.assertTrue(state.get("stop") or state["telemetry"].get("localized") is False)
+        fault("clear", True)
+        req = urllib.request.Request(ui + "/demo/fault", data=json.dumps({"name": "clear"}).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        urllib.request.urlopen(req, timeout=2).read()
+
+
+if __name__ == "__main__":
+    unittest.main()
