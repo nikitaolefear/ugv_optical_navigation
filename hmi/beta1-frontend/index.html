@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="uk" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>UGV №1 — Web HMI Beta 1.0</title>
+  <link rel="stylesheet" href="static/style.css?v=api4">
+</head>
+<body class="role-operator">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>UGV №1 · Web HMI Beta 1.0</h1>
+        <small id="link-status">Підключення: перевірка…</small>
+      </div>
+      <div class="row">
+        <span class="demo-banner" id="demo-banner">API · очікування</span>
+        <span class="badge" id="role-badge">ОПЕРАТОР</span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Перемкнути тему">Тема</button>
+        <button class="stop-btn" id="stop-top" type="button">STOP</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="sidenav" aria-label="Розділи">
+        <button class="nav-btn" data-section="home" type="button">Головна</button>
+        <button class="nav-btn" data-section="missions" type="button">Місії</button>
+        <button class="nav-btn" data-section="service" type="button">Service Mode</button>
+        <button class="nav-btn" data-section="telemetry" type="button">Телеметрія</button>
+        <button class="nav-btn" data-section="settings" type="button">Налаштування</button>
+        <button class="nav-btn" data-section="journal" type="button">Журнал</button>
+      </nav>
+
+      <main class="main">
+        <p class="notice" id="notice" role="status" aria-live="polite"></p>
+
+        <section class="section" id="section-home" data-title="Головна">
+          <h2>Головна</h2>
+          <div class="grid">
+            <article class="card"><h3>Підключення</h3><div class="metric" id="h-link">—</div><div class="sub" id="h-transport">—</div></article>
+            <article class="card"><h3>Режим</h3><div class="metric" id="h-mode">—</div><div class="sub" id="h-phase">—</div></article>
+            <article class="card"><h3>Швидкість</h3><div class="metric" id="h-speed">—</div><div class="sub">Фактична, м/с</div></article>
+            <article class="card"><h3>АКБ</h3><div class="metric" id="h-batt">—</div><div class="sub" id="h-batt-sub">—</div></article>
+            <article class="card"><h3>Позиція від HOME</h3><div class="metric" id="h-pos">—</div><div class="sub">+м уперед вздовж коридору</div></article>
+            <article class="card"><h3>Місія</h3><div class="metric" id="h-mission">Немає</div><div class="sub" id="h-mission-sub">—</div></article>
+            <article class="card"><h3>Цільова позиція</h3><div class="metric" id="h-target">—</div><div class="sub" id="h-dir">—</div></article>
+            <article class="card"><h3>Відстань</h3><div class="metric" id="h-dist">—</div><div class="sub">Пройдена / залишкова</div></article>
+            <article class="card"><h3>Гальма</h3><div class="metric" id="h-brake">—</div><div class="sub" id="h-pwm">PWM: —</div></article>
+            <article class="card"><h3>ARM / DISARM</h3><div class="metric" id="h-armed">—</div><div class="sub">Підтверджений стан, не останній клік</div></article>
+          </div>
+          <div class="actions">
+            <button class="btn arm-btn btn-ok" id="arm-toggle" type="button">ARM</button>
+            <button class="btn btn-primary" id="btn-start" type="button">START</button>
+            <button class="btn" id="btn-pause" type="button">PAUSE</button>
+            <button class="btn" id="btn-resume" type="button">RESUME</button>
+            <button class="btn btn-warn" id="btn-cancel" type="button">CANCEL</button>
+          </div>
+        </section>
+
+        <section class="section" id="section-missions">
+          <h2>Місії</h2>
+          <div class="grid">
+            <article class="card stack">
+              <h3>Конструктор</h3>
+              <label class="field">Назва<input id="m-name" maxlength="160" placeholder="Назва місії"></label>
+              <label class="field">Тип
+                <select id="m-type">
+                  <option value="GO_TO_MARKER">GO TO MARKER</option>
+                  <option value="GO_TO_DISTANCE">GO TO DISTANCE</option>
+                  <option value="RETURN_HOME">RETURN HOME</option>
+                </select>
+              </label>
+              <label class="field" id="m-marker-wrap">Маркер відносно HOME
+                <select id="m-marker"></select>
+              </label>
+              <label class="field" id="m-dist-wrap">Відстань від HOME, м
+                <input id="m-distance" type="number" step="0.1" min="0" max="15">
+              </label>
+              <div class="grid">
+                <label class="field">Швидкість вперед, м/с<input id="m-fwd" type="number" step="0.01"></label>
+                <label class="field">Швидкість назад, м/с<input id="m-rev" type="number" step="0.01"></label>
+                <label class="field">Прискорення, м/с²<input id="m-acc" type="number" step="0.01"></label>
+                <label class="field">Уповільнення, м/с²<input id="m-dec" type="number" step="0.01"></label>
+                <label class="field">Точність зупинки, м<input id="m-tol" type="number" step="0.01"></label>
+              </div>
+              <label class="row"><input id="m-fav" type="checkbox" style="width:24px;min-height:24px"> Обране</label>
+              <div class="sub" id="m-plan">Автонапрямок і відстань з’являться після вибору цілі.</div>
+              <svg class="corridor" id="corridor" viewBox="0 0 640 120" role="img" aria-label="Прямолінійний коридор"></svg>
+              <div class="actions">
+                <button class="btn btn-primary" id="m-plan-btn" type="button">Обрати місію</button>
+                <button class="btn" id="m-save" type="button">Зберегти</button>
+                <button class="btn" id="m-new" type="button">Нова чернетка</button>
+              </div>
+            </article>
+            <article class="card stack">
+              <h3>Бібліотека</h3>
+              <div class="row">
+                <input id="lib-q" placeholder="Пошук за назвою">
+                <button class="btn" id="lib-fav-only" type="button">Лише обране</button>
+              </div>
+              <div class="list" id="lib-list"></div>
+              <div class="actions">
+                <button class="btn" id="lib-import" type="button">Імпорт JSON</button>
+                <button class="btn" id="lib-export" type="button">Експорт JSON</button>
+              </div>
+              <input id="lib-file" class="hidden" type="file" accept="application/json">
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="section-service">
+          <h2>Service Mode</h2>
+          <p class="lock-note">Ручне транспортування штовханням. Моторний рух з цього екрана недоступний. ARM заблоковано.</p>
+          <div class="grid">
+            <article class="card"><h3>Service</h3><div class="metric" id="s-state">OFF</div>
+              <button class="btn arm-btn" id="s-toggle" type="button">Увімкнути SERVICE</button>
+            </article>
+            <article class="card"><h3>Гальма</h3><div class="metric" id="s-brake">—</div><div class="sub" id="s-brake-sub">Один індикатор обох каналів</div>
+              <div class="actions">
+                <button class="btn btn-danger" id="s-apply" type="button">APPLY · затиснути</button>
+                <button class="btn btn-ok" id="s-release" type="button">RELEASE · відпустити</button>
+              </div>
+            </article>
+            <article class="card"><h3>PWM</h3><div class="metric" id="s-pwm">—</div><div class="sub" id="s-pwm-sub">Командний PWM, не фізичний датчик</div></article>
+            <article class="card"><h3>Журналювання</h3><div class="metric" id="s-log">—</div><div class="sub" id="s-log-sub">—</div></article>
+          </div>
+        </section>
+
+        <section class="section" id="section-telemetry">
+          <h2>Телеметрія</h2>
+          <div class="tabs" role="tablist">
+            <button class="tab" data-tel="overview" type="button">Огляд</button>
+            <button class="tab" data-tel="battery" type="button">АКБ</button>
+            <button class="tab" data-tel="vesc" type="button">VESC</button>
+            <button class="tab" data-tel="nav" type="button">Навігація</button>
+            <button class="tab" data-tel="system" type="button">Система</button>
+            <button class="tab" data-tel="safety" type="button">Безпека</button>
+          </div>
+          <div class="tab-panel" id="tel-overview"></div>
+          <div class="tab-panel" id="tel-battery"></div>
+          <div class="tab-panel" id="tel-vesc"></div>
+          <div class="tab-panel" id="tel-nav">
+            <div class="grid">
+              <article class="card">
+                <h3>Камера</h3>
+                <div class="camera" id="camera-view">
+                  <div id="camera-placeholder">Плейсхолдер камери · стрім недоступний у цьому DEMO</div>
+                  <div class="markers" id="camera-markers"></div>
+                </div>
+              </article>
+              <article class="card">
+                <h3>Поточна позиція і маркери</h3>
+                <div id="nav-metrics"></div>
+                <svg class="corridor" id="nav-corridor" viewBox="0 0 640 120"></svg>
+              </article>
+            </div>
+          </div>
+          <div class="tab-panel" id="tel-system"></div>
+          <div class="tab-panel" id="tel-safety"></div>
+        </section>
+
+        <section class="section" id="section-settings">
+          <h2>Налаштування</h2>
+          <div class="tabs" role="tablist">
+            <button class="tab" data-set="motion" type="button">Рух</button>
+            <button class="tab" data-set="nav" type="button">Навігація</button>
+            <button class="tab" data-set="system" type="button">Система</button>
+            <button class="tab" data-set="ui" type="button">Інтерфейс</button>
+            <button class="tab" data-set="eng" type="button">Інженерні</button>
+          </div>
+          <div class="tab-panel" id="set-motion">
+            <article class="card stack">
+              <h3>Типові параметри руху місії</h3>
+              <div class="grid">
+                <label class="field">Вперед, м/с<input id="set-fwd" type="number" step="0.01"></label>
+                <label class="field">Назад, м/с<input id="set-rev" type="number" step="0.01"></label>
+                <label class="field">Прискорення, м/с²<input id="set-acc" type="number" step="0.01"></label>
+                <label class="field">Уповільнення, м/с²<input id="set-dec" type="number" step="0.01"></label>
+                <label class="field">Точність, м<input id="set-tol" type="number" step="0.01"></label>
+              </div>
+              <button class="btn btn-primary" id="set-save-motion" type="button">Зберегти параметри руху</button>
+              <p class="sub">Оператор змінює лише дозволені межі місії. Запис у Pixhawk/VESC звідси недоступний.</p>
+            </article>
+          </div>
+          <div class="tab-panel" id="set-nav">
+            <article class="card">
+              <h3>Карта коридору</h3>
+              <div id="set-nav-info"></div>
+              <p class="lock-note">Координати лише з карти маркерів. Ручне X/Y не використовується.</p>
+            </article>
+          </div>
+          <div class="tab-panel" id="set-system">
+            <article class="card stack">
+              <h3>Система HMI</h3>
+              <div id="set-sys-info"></div>
+              <label class="field">Операторський токен (не передається в URL)
+                <input id="api-token" type="password" autocomplete="off" placeholder="Лише BETA_OPERATOR, якщо проксі його не підставив">
+              </label>
+              <button class="btn" id="api-reconnect" type="button">Перевірити локальний API</button>
+              <p class="sub">Операторський клієнт використовує лише роль operator. Інженерний і simulator токени сюди не вводяться.</p>
+            </article>
+          </div>
+          <div class="tab-panel" id="set-ui">
+            <article class="card stack">
+              <h3>Інтерфейс</h3>
+              <div class="row">
+                <button class="btn" id="ui-dark" type="button">Темна тема</button>
+                <button class="btn" id="ui-light" type="button">Світла тема</button>
+              </div>
+              <p class="sub">Стан розділу, вкладки, теми і чернетки місії зберігається після повороту екрана.</p>
+            </article>
+          </div>
+          <div class="tab-panel" id="set-eng">
+            <article class="card stack" id="eng-lock">
+              <h3>Інженерний доступ</h3>
+              <p>Операторський Frontend працює лише з роллю operator. Інженерний токен у цей клієнт не передається, тому довільні зміни Pixhawk/VESC і Engineering Log недоступні.</p>
+              <p class="lock-note">Motor Test не входить до операторського SERVICE MODE і не має запису в опублікованому API.</p>
+              <div class="metric">Motor Test: недоступний</div>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="section-journal">
+          <h2>Журнал</h2>
+          <div class="tabs">
+            <button class="tab" data-log="operator" type="button">Операторський</button>
+            <button class="tab" data-log="engineering" type="button">Engineering Log</button>
+          </div>
+          <div class="grid">
+            <label class="field">Від<input id="log-from" type="datetime-local"></label>
+            <label class="field">До<input id="log-to" type="datetime-local"></label>
+            <label class="field">Категорія
+              <select id="log-cat">
+                <option value="">Усі</option>
+                <option value="command">command</option>
+                <option value="plan">plan</option>
+                <option value="library">library</option>
+                <option value="settings">settings</option>
+                <option value="stop">stop</option>
+                <option value="service">service</option>
+                <option value="mission">mission</option>
+                <option value="ack">ack</option>
+              </select>
+            </label>
+            <label class="field">Подія / актор<input id="log-event" placeholder="operator, STOP, ARM…"></label>
+          </div>
+          <div class="actions">
+            <button class="btn" id="log-refresh" type="button">Оновити</button>
+            <button class="btn" id="log-csv" type="button">Експорт CSV</button>
+            <button class="btn" id="log-jsonl" type="button">Експорт JSONL</button>
+            <button class="btn" id="log-zip" type="button">Діагностичний ZIP</button>
+          </div>
+          <div class="list" id="log-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <div class="bottom-stop">
+      <button class="stop-btn" id="stop-bottom" type="button">STOP</button>
+    </div>
+  </div>
+
+  <dialog id="confirm">
+    <h2 id="confirm-title">Підтвердити?</h2>
+    <p id="confirm-text"></p>
+    <div class="actions">
+      <button class="btn btn-primary" id="confirm-yes" type="button">Підтвердити</button>
+      <button class="btn" id="confirm-no" type="button">Скасувати</button>
+    </div>
+  </dialog>
+
+  <script src="static/adapter.js?v=api4"></script>
+  <script src="static/app.js?v=api4"></script>
+</body>
+</html>
