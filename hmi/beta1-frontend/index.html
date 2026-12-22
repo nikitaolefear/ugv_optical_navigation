@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <title>UGV №1 — Web HMI Beta 1.0</title>
-  <link rel="stylesheet" href="static/style.css?v=api4">
+  <link rel="stylesheet" href="static/style.css?v=api5">
 </head>
 <body class="role-operator">
   <div class="app-shell">
@@ -86,7 +86,7 @@
                 <label class="field">Уповільнення, м/с²<input id="m-dec" type="number" step="0.01"></label>
                 <label class="field">Точність зупинки, м<input id="m-tol" type="number" step="0.01"></label>
               </div>
-              <label class="row"><input id="m-fav" type="checkbox" style="width:24px;min-height:24px"> Обране</label>
+              <label class="row"><input id="m-fav" type="checkbox"> Обране</label>
               <div class="sub" id="m-plan">Автонапрямок і відстань з’являться після вибору цілі.</div>
               <svg class="corridor" id="corridor" viewBox="0 0 640 120" role="img" aria-label="Прямолінійний коридор"></svg>
               <div class="actions">
@@ -272,7 +272,7 @@
     </div>
   </dialog>
 
-  <script src="static/adapter.js?v=api4"></script>
-  <script src="static/app.js?v=api4"></script>
+  <script src="static/adapter.js?v=api5"></script>
+  <script src="static/app.js?v=api5"></script>
 </body>
 </html>

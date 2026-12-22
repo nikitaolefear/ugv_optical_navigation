@@ -12,11 +12,32 @@ window.UgvAdapter = (() => {
     else localStorage.removeItem(TOKEN_KEY);
   }
 
+  const ERROR_UK = {
+    forbidden: 'Немає доступу для ролі оператора.',
+    blocked: 'Команду відхилено.',
+    backend_unavailable: 'Немає зв’язку з локальним API /api/beta1.',
+    too_large: 'Запит завеликий.',
+    invalid: 'Некоректні дані.',
+    no_profile: 'Немає карти коридору.',
+    http_401: 'Потрібен операторський токен.',
+    http_403: 'Немає доступу для ролі оператора.',
+    http_404: 'Запис не знайдено.',
+    http_409: 'Команду відхилено через поточний стан.',
+    http_503: 'API недоступний. LIVE не підставляється.'
+  };
+
   function fail(code, status) {
     const err = new Error(code);
     err.status = status;
     err.payload = {error: {code}};
     return err;
+  }
+
+  function errorText(err) {
+    const code = err && err.message;
+    if (code && ERROR_UK[code]) return ERROR_UK[code];
+    if (err && err.status && ERROR_UK['http_' + err.status]) return ERROR_UK['http_' + err.status];
+    return code ? ('Помилка: ' + code) : 'Невідома помилка';
   }
 
   async function api(path, options) {
@@ -85,7 +106,7 @@ window.UgvAdapter = (() => {
   }
 
   return {
-    TOKEN_KEY, probe, setToken, token, profile,
+    TOKEN_KEY, probe, setToken, token, profile, errorText,
     getMode: () => mode,
     getError: () => lastError,
     isDemo: () => !lastState || lastState.transport === 'DEMO',

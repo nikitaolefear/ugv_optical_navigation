@@ -25,6 +25,16 @@ function saveUi(patch) {
   localStorage.setItem(STORE, JSON.stringify(ui));
 }
 function notice(text) { el('notice').textContent = text || ''; }
+function errText(err) { return UgvAdapter.errorText(err); }
+function yn(value) {
+  if (value === true) return 'ТАК';
+  if (value === false) return 'НІ';
+  return 'НЕВІДОМО';
+}
+function detailsText(details) {
+  if (!details || typeof details !== 'object') return '';
+  return Object.entries(details).map(([k, v]) => k + ': ' + (v && typeof v === 'object' ? JSON.stringify(v) : String(v))).join(' · ');
+}
 function fmt(value, digits, unit) {
   if (value === null || value === undefined || value === '') return 'НЕВІДОМО';
   if (typeof value === 'number') return value.toFixed(digits) + (unit ? ' ' + unit : '');
@@ -135,7 +145,7 @@ function drawCorridor(svg, profile, position, target) {
   const marks = profile.markers.map(m =>
     `<g><line x1="${x(m.m)}" y1="40" x2="${x(m.m)}" y2="78" stroke="#7f93a8"/><text x="${x(m.m)}" y="98" text-anchor="middle" fill="currentColor" font-size="11">${m.id}</text><text x="${x(m.m)}" y="30" text-anchor="middle" fill="#9aabbc" font-size="10">${m.m}м</text></g>`
   ).join('');
-  const pos = position == null ? '' : `<circle cx="${x(position)}" cy="59" r="8" fill="#2f6fed"/><text x="${x(position)}" y="18" text-anchor="middle" fill="#2f6fed" font-size="11">UGV</text>`;
+  const pos = position == null ? '' : `<circle cx="${x(position)}" cy="59" r="8" fill="#2f6fed"/><text x="${x(position)}" y="76" text-anchor="middle" fill="#2f6fed" font-size="11">UGV</text>`;
   const tgt = target == null ? '' : `<polygon points="${x(target)},48 ${x(target)-7},36 ${x(target)+7},36" fill="#c4921a"/>`;
   svg.innerHTML = `<line x1="30" y1="59" x2="610" y2="59" stroke="#3a4a5c" stroke-width="6"/>${marks}${pos}${tgt}<text x="30" y="114" fill="currentColor" font-size="11">HOME 0 м</text>`;
 }
@@ -242,7 +252,7 @@ function renderTelemetry() {
   el('tel-system').innerHTML = metricGrid([
     ['Pi', val(d.pi, 'temp_c', 1, '°C'), freshness(d.pi).cls],
     ['CAN', freshness(d.can).text, freshness(d.can).cls],
-    ['MAVLink', val(d.mavlink, 'command_ack'), freshness(d.mavlink).cls],
+    ['MAVLink', freshness(d.mavlink).cls ? freshness(d.mavlink).text : yn(d.mavlink && d.mavlink.command_ack), freshness(d.mavlink).cls],
     ['ELRS', d.elrs ? (d.elrs.failsafe ? 'FAILSAFE' : 'OK') : 'НЕВІДОМО', freshness(d.elrs).cls],
     ['Wi-Fi RSSI', val(d.wifi, 'rssi', 0, 'дБм'), freshness(d.wifi).cls],
     ['Транспорт', state.transport || 'НЕВІДОМО', '']
@@ -348,7 +358,7 @@ async function refresh() {
   } catch (err) {
     online = false;
     renderChrome();
-    notice((err && err.message ? err.message : 'Немає зв’язку') + '. Дані можуть бути застарілими.');
+    notice(errText(err) + ' Дані можуть бути застарілими.');
   }
 }
 
@@ -358,7 +368,7 @@ async function send(action) {
     notice('Команду ' + action + ' надіслано. Відображається підтверджений стан.');
     await refresh();
   } catch (err) {
-    notice('Відмова: ' + (err.message || 'blocked'));
+    notice('Відмова: ' + errText(err));
     await refresh();
   }
 }
@@ -373,10 +383,10 @@ async function refreshLogs() {
     });
     const list = Array.isArray(rows) ? rows : [];
     el('log-list').innerHTML = list.slice().reverse().slice(0, 200).map(r =>
-      `<div class="log-line"><b>${new Date(r.ts_ms).toLocaleString('uk-UA')}</b> · ${r.actor} · ${r.category}<div class="sub">${JSON.stringify(r.details || {})}</div></div>`
+      `<div class="log-line"><b>${new Date(r.ts_ms).toLocaleString('uk-UA')}</b> · ${r.actor} · ${r.category}<div class="sub">${detailsText(r.details)}</div></div>`
     ).join('') || '<p class="sub">Записів немає.</p>';
   } catch (err) {
-    el('log-list').innerHTML = '<p class="stale">' + err.message + '</p>';
+    el('log-list').innerHTML = '<p class="stale">' + errText(err) + '</p>';
   }
 }
 
@@ -391,7 +401,7 @@ async function exportLogs(format) {
     if (data instanceof Blob) download('ugv-hmi-diag.zip', data);
     else download('ugv-hmi-log.' + (format === 'jsonl' ? 'jsonl' : 'csv'), new Blob([data], {type: 'text/plain;charset=utf-8'}));
   } catch (err) {
-    notice('Експорт відхилено: ' + err.message + (format === 'zip' ? '. ZIP доступний лише ролі engineer.' : ''));
+    notice('Експорт відхилено: ' + errText(err) + (format === 'zip' ? ' ZIP доступний лише ролі engineer.' : ''));
   }
 }
 
@@ -430,7 +440,7 @@ function bind() {
       await UgvAdapter.plan(body);
       notice('Місію обрано. Автозапуск вимкнено — натисніть START на Головній.');
       await refresh();
-    } catch (err) { notice('Неможливо обрати місію: ' + err.message); }
+    } catch (err) { notice('Неможливо обрати місію: ' + errText(err)); }
   };
   el('m-save').onclick = async () => {
     try {
@@ -439,7 +449,7 @@ function bind() {
       saveDraft();
       notice('Місію збережено.');
       await refresh();
-    } catch (err) { notice('Збереження відхилено: ' + err.message); }
+    } catch (err) { notice('Збереження відхилено: ' + errText(err)); }
   };
   el('m-new').onclick = () => {
     editingId = null;
@@ -470,7 +480,7 @@ function bind() {
         if (confirm('Видалити місію «' + item.name + '»?')) await UgvAdapter.missionDelete(item.id);
       }
       await refresh();
-    } catch (err) { notice(err.message); }
+    } catch (err) { notice(errText(err)); }
   };
   el('lib-export').onclick = async () => {
     download('ugv-missions.json', new Blob([JSON.stringify(missions, null, 2)], {type: 'application/json'}));
