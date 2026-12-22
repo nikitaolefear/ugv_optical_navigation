@@ -1,0 +1,32 @@
+{
+  "map_id": "ugv1-demo-corridor-25m",
+  "min_m": 0,
+  "max_m": 25,
+  "markers": [
+    {"id": 0, "m": 0.0, "name": "HOME"},
+    {"id": 1, "m": 2.5, "name": "M1"},
+    {"id": 2, "m": 5.0, "name": "M2"},
+    {"id": 3, "m": 7.5, "name": "M3"},
+    {"id": 4, "m": 10.0, "name": "M4"},
+    {"id": 5, "m": 12.5, "name": "M5"},
+    {"id": 6, "m": 15.0, "name": "M6"},
+    {"id": 7, "m": 17.5, "name": "M7"},
+    {"id": 8, "m": 20.0, "name": "M8"},
+    {"id": 9, "m": 22.5, "name": "M9"},
+    {"id": 10, "m": 25.0, "name": "M10"}
+  ],
+  "limits": {
+    "forward_mps": [0.01, 1],
+    "reverse_mps": [0.01, 1],
+    "accel_mps2": [0.01, 1],
+    "decel_mps2": [0.01, 1],
+    "tolerance_m": [0.01, 0.2]
+  },
+  "defaults": {
+    "forward_mps": 0.5,
+    "reverse_mps": 0.3,
+    "accel_mps2": 0.4,
+    "decel_mps2": 0.5,
+    "tolerance_m": 0.05
+  }
+}
