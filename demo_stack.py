@@ -62,7 +62,8 @@ def park():
     s = api()
     if s["transport"] != "DEMO":
         raise RuntimeError("Wrong transport")
-    if s["pending"] or s["phase"] in ("RUNNING", "STOPPING", "PAUSED") or not s["fresh"]:
+    if (s["pending"] or s.get("engineering_active") or not s["fresh"]
+            or s["phase"] in ("RUNNING", "STOPPING", "PAUSED")):
         s = command("STOP")
     if s["service"]:
         s = command("SERVICE_OFF")
@@ -115,6 +116,8 @@ def serve():
 
     os.environ["NO_PROXY"] = "*"
     tokens = {r: secrets.token_hex(24) for r in ("operator", "simulator", "engineer")}
+    if os.environ.get("BETA_ENGINEER"):
+        tokens["engineer"] = os.environ["BETA_ENGINEER"]
     os.environ["BETA_OPERATOR"] = tokens["operator"]
     os.environ["BETA_ENGINEER"] = tokens["engineer"]
     profile = json.loads((SIM / "profile_corridor_25m.json").read_text(encoding="utf8"))

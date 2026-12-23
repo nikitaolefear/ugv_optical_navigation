@@ -9,6 +9,7 @@ from flask import Blueprint, Flask, g, request
 
 from .controller import Controller, Rejected, check
 from .journal import Journal
+from .engineering import Engineering
 
 
 def install(app, profile, tokens, directory, transport="DEMO"):
@@ -21,6 +22,7 @@ def install(app, profile, tokens, directory, transport="DEMO"):
     restart = (root / "events.sqlite").exists()
     journal = Journal(root)
     c = Controller(profile, journal.emit)
+    eng = c.eng = Engineering(c, root)
     if restart:
         c.halt("restart")
     if library.get("map_id") == profile["map_id"]:
@@ -47,6 +49,8 @@ def install(app, profile, tokens, directory, transport="DEMO"):
         check(g.role, "unauthorized", 401)
         check((g.role == "simulator") == request.path.startswith("/api/beta1/owner/"),
               "forbidden", 403)
+        if request.path.startswith("/api/beta1/engineering/"):
+            check(g.role == "engineer", "forbidden", 403)
         if request.method in ("POST", "PUT", "PATCH"):
             g.body = request.get_json(silent=True) if request.data else {}
             check(type(g.body) is dict)
@@ -63,13 +67,38 @@ def install(app, profile, tokens, directory, transport="DEMO"):
     def error(exc):
         code, status = exc.args
         if getattr(g, "role", None):
-            journal.emit(g.role, "rejected", dict(code=code, endpoint=request.endpoint))
+            journal.emit(g.role, "rejected", dict(code=code, endpoint=request.endpoint),
+                         request.path.startswith("/api/beta1/engineering/"))
         return {"error":{"code":code}}, status
 
     @bp.after_request
     def cache(response):
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @bp.get("/engineering/brakes/state")
+    def brake_state():
+        with lock:
+            c.guard()
+            result = eng.poll(request.headers.get("X-Brake-Request"))
+            journal.emit(g.role, "brake_state_read",
+                         dict(active=eng.active, lease_ms=result["lease_ms"]), True)
+            return result
+
+    @bp.post("/engineering/brakes/commands")
+    def brake_command():
+        with lock:
+            c.guard()
+            return eng.command(g.body, g.role), 202
+
+    @bp.route("/engineering/brakes/calibration", methods=["GET", "PUT"])
+    def calibration():
+        with lock:
+            c.guard()
+            if request.method == "GET":
+                journal.emit(g.role, "brake_calibration_read", dict(revision=eng.profile["revision"]), True)
+                return eng.profile
+            return eng.save(g.body, g.role)
 
     @bp.get("/state")
     @bp.get("/telemetry")
@@ -95,7 +124,10 @@ def install(app, profile, tokens, directory, transport="DEMO"):
     def owner():
         with lock:
             c.guard()
-            return c.request()
+            result = c.request()
+            if c.pending and c.pending["action"] == "STOP":
+                result["pending"] = dict(c.pending, calibration=eng.profile)
+            return result
 
     @bp.post("/plan")
     def plan():

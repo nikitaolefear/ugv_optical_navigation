@@ -45,6 +45,7 @@ class Controller:
         self.velocity = 0
         self.brake = "APPLY"
         self.run = None
+        self.eng = None
 
     def inside(self, x):
         return number(x) and self.lo <= x <= self.hi
@@ -82,6 +83,11 @@ class Controller:
 
     def pwm_mismatch(self):
         left, right = self.frame.get("pwm_l_us"), self.frame.get("pwm_r_us")
+        if (self.eng and "revision" in self.frame.get("data", {}).get("brakes", {})
+                and self.frame.get("brake") in ("APPLY", "RELEASE")):
+            from .engineering import endpoint, measured, mismatch
+            return mismatch(self.eng.applied, endpoint(self.eng.applied, self.frame["brake"]),
+                            measured(self.frame))
         return left is not None and right is not None and left != right
 
     def located(self):
@@ -108,6 +114,7 @@ class Controller:
                     offset_m=target-self.markers[nearest], distance_m=distance, direction=direction)
 
     def select(self, obj):
+        check(not self.eng or not self.eng.active, "engineering", 409)
         check(self.phase not in ACTIVE and not self.pending and not self.service, "busy", 409)
         self.mission = self.validate(obj)
         self.phase = "READY"
@@ -135,19 +142,28 @@ class Controller:
     def halt(self, reason, actor="system"):
         if self.pending:
             self.ack = dict(self.pending, ok=False, reason=reason, confirmed_ms=self.clock())
-            self.emit(self.pending["actor"], "ack", self.ack)
+            if self.pending["action"] == "ENGINEERING":
+                self.eng.record(self.ack)
+            else:
+                self.emit(self.pending["actor"], "ack", self.ack)
+        if self.eng:
+            self.eng.active, self.eng.target = False, None
         self.stop = True
         self.admitted = False
         self.phase = "STOPPED"
         self.velocity = 0
         self.brake = "APPLY"
         self.finish(reason)
-        self.emit(actor, "stop", dict(reason=reason, superseded=self.pending))
+        self.emit(actor, "stop", dict(reason=reason, superseded=self.pending and self.pending["id"]))
         return self.issue("STOP", actor)
 
     def command(self, action, actor):
         if action == "STOP":
             return self.halt("STOP", actor)
+        if self.eng:
+            check(not self.eng.active, "engineering", 409)
+            if action in ("ARM", "SERVICE_ON", "START", "RESUME") and self.eng.profile["revision"] > 1:
+                check(self.eng.synced() and not self.pwm_mismatch(), "apply_required", 409)
         f = self.frame
         stopped = self.fresh() and f["stopped"]
         idle = self.phase not in ACTIVE
@@ -180,6 +196,8 @@ class Controller:
             self.emit("owner", "ignored_ack", ack, True)
             return
         a = p["action"]
+        if a == "ENGINEERING":
+            return self.eng.confirm(ack)
         ok = ack["ok"] and f["ts_ms"] >= p["ts_ms"]
         if a == "ARM":
             ok &= f["brake"] == "APPLY"
@@ -235,6 +253,16 @@ class Controller:
         action = self.pending and self.pending["action"]
         if action == "STOP":
             return
+        if self.eng and self.eng.active:
+            if self.clock() >= self.eng.deadline:
+                self.halt("engineering_client_timeout")
+                return
+            if not self.eng.safe() or (not action and (
+                    self.frame["data"]["brakes"].get("revision") != self.eng.applied["revision"]
+                    or self.eng.state()["mismatch"]
+                    or self.frame["data"]["brakes"].get("engineering") is not True)):
+                self.halt("engineering_interlock")
+                return
         if self.fresh() and self.frame["estop"] and not self.stop:
             self.halt("estop")
             return
@@ -339,15 +367,28 @@ class Controller:
         f = self.frame
         fresh = self.fresh()
         left, right = f.get("pwm_l_us"), f.get("pwm_r_us")
-        pwm = None if not fresh or None in (left, right) else left if left == right else "MISMATCH"
+        pwm = None
+        if fresh and None not in (left, right):
+            if self.eng and self.eng.active:
+                pwm = "MISMATCH" if self.eng.state()["mismatch"] else None
+            elif self.pwm_mismatch():
+                pwm = "MISMATCH"
+            elif left == right:
+                pwm = left
         data = {}
         for key, value in f.get("data", {}).items():
             if engineering or key not in ("brakes", "owner"):
                 age = self.clock()-value["ts_ms"]
                 data[key] = dict(value, age_ms=age, fresh=0 <= age <= 500)
         telemetry = dict(data=data, **{k: f.get(k) for k in FLAGS + ["speed_mps", "position_m", "ts_ms"]})
-        return dict(self.request(), transport="DEMO", phase=self.phase, fresh=fresh,
+        result = dict(self.request(), transport="DEMO", phase=self.phase, fresh=fresh,
                     age_ms=self.age(), armed=f["armed"] if fresh else None,
                     pwm_us=pwm, telemetry=telemetry, plan=self.plan(), ack=self.ack,
                     profile=self.profile, defaults=self.defaults,
                     confirmed_brake=f.get("brake") if fresh else None)
+        result["engineering_active"] = bool(self.eng and self.eng.active)
+        for key in ("ack", "pending"):
+            if result[key]:
+                result[key] = {k:v for k,v in result[key].items()
+                               if k not in ("calibration", "target_us", "operation")}
+        return result

@@ -61,3 +61,151 @@ STOP не скидається при ACK STOP. На відмову або та�
 Для формату помилок передбачено також 413 too_large, максимум 65536 байтів.
 Схема журналу {ts_ms,boot,version,transport,actor,category,details}.
 Усі числові межі часу та розмірів тут є налаштуваннями локальної реалізації.
+
+## Інженерні гальма Beta 1.0 · CURSOR №1
+
+Виключно DEMO. Усі чотири маршрути потребують Authorization: Bearer <engineer>.
+У цьому локальному профілі автентифікований ID є спільним технічним обліковим
+записом engineer. Клієнт не задає ID виконавця. Стан механіки обох каналів
+завжди UNKNOWN. PWM показує лише вихід симулятора.
+
+|Метод|Маршрут|Успіх|
+|---|---|---|
+|GET|/api/beta1/engineering/brakes/state|200, стан каналів і останній ACK|
+|POST|/api/beta1/engineering/brakes/commands|202, ID прийнятого запиту|
+|GET|/api/beta1/engineering/brakes/calibration|200, остання збережена ревізія|
+|PUT|/api/beta1/engineering/brakes/calibration|200, нова повна ревізія|
+
+### Команди
+
+Приклади окремих тіл POST для першої ревізії. Кожне натискання отримує
+новий request_id (1–80 латинських літер, цифр, крапок, дефісів, підкреслень).
+Надсилати по одній команді, чекати завершення попередньої.
+
+~~~jsonl
+{"request_id":"demo-01","revision":1,"channel":"L","action":"POSITION","pwm_us":1250}
+{"request_id":"demo-02","revision":1,"channel":"R","action":"RELEASE"}
+{"request_id":"demo-03","revision":1,"channel":"BOTH","action":"NUDGE","delta_us":-5}
+{"request_id":"demo-04","revision":1,"channel":"L","action":"NUDGE","direction":1}
+{"request_id":"demo-05","revision":1,"channel":"R","action":"APPLY"}
+{"request_id":"demo-06","revision":1,"channel":"BOTH","action":"APPLY"}
+~~~
+
+BOTH/L/R застосовні до кожної дії. POSITION задає абсолютне ціле число мкс.
+Для NUDGE вказати одне поле. delta_us = ±1, ±5, ±10 або ±50, або direction =
+±1 для кроку step_us кожного каналу. Відлік від попередньої цілі, спочатку
+від свіжого показу. BOTH перевіряє обидва канали до виконання, без обрізання.
+Однаковий request_id після прийняття дає 409 навіть після перезапуску.
+Повторного виконання чи автоматичного повтору немає.
+
+Відповідь 202 на перший приклад
+
+~~~json
+{"request_id":"demo-01","revision":1,"channel":"L","action":"POSITION","pwm_us":1250,
+ "id":"a200ab3b21234a0ca654d83fbbd0760e","ts_ms":1798011000000,"target_us":{"L":1250,"R":999}}
+~~~
+
+GET state після виконання
+
+~~~json
+{
+  "transport":"DEMO","active":true,"fresh":true,"ts_ms":1798011000050,
+  "boot_id":"b292be6f1c5648c9a6e3e6090bc9ccaf","revision":1,"lease_ms":4950,
+  "apply_required":false,"available":true,"stop":false,"mismatch":false,
+  "L":{"target_us":1250,"reported_us":1250,"mismatch":false,"mechanical_state":"UNKNOWN"},
+  "R":{"target_us":999,"reported_us":999,"mismatch":false,"mechanical_state":"UNKNOWN"},
+  "pending":null,
+  "ack":{"id":"a200ab3b21234a0ca654d83fbbd0760e","request_id":"demo-01","action":"POSITION",
+         "channel":"L","revision":1,"pwm_us":1250,"target_us":{"L":1250,"R":999},
+         "ts_ms":1798011000000,"confirmed_ms":1798011000050,"ok":true}
+}
+~~~
+
+pending має схему відповіді 202 або null. ack містить останній завершений
+інженерний запит або null. Перевірити збіг id, request_id і ok. При ok=false
+є reason, наприклад STOP, timeout, owner_restart або engineering_interlock.
+Таймаут ACK 2 с. Підтвердження потребує свіжого кадру Owner і відповідності
+кожного PWM власній цілі з урахуванням tolerance_us. Без свіжих даних
+reported_us та mismatch дорівнюють null. У старому /state додано
+engineering_active. За різних коректних PWM спільний pwm_us = null.
+Під час позиціонування brake може бути null. Не домислювати стан.
+
+### Калібрування
+
+PUT передає повний профіль без службових полів. Позиції, межі й допуск
+у цілих мкс. Початковий синтетичний профіль обох каналів має min_us=apply_us=999,
+max_us=release_us=2000, step_us=1 і tolerance_us=0. Нижче суто тестові числа.
+
+~~~json
+{
+  "expected_revision":1,"reason":"Незалежні демонстраційні положення",
+  "L":{"min_us":800,"max_us":2100,"apply_us":950,"release_us":1900,"step_us":5,"tolerance_us":2},
+  "R":{"min_us":800,"max_us":2100,"apply_us":1100,"release_us":1800,"step_us":10,"tolerance_us":1}
+}
+~~~
+
+Відповідь PUT і наступного GET calibration
+
+~~~json
+{
+  "revision":2,
+  "L":{"min_us":800,"max_us":2100,"apply_us":950,"release_us":1900,"step_us":5,
+       "tolerance_us":2,"revision":2,"timestamp":1798011001000,"engineer_id":"engineer"},
+  "R":{"min_us":800,"max_us":2100,"apply_us":1100,"release_us":1800,"step_us":10,
+       "tolerance_us":1,"revision":2,"timestamp":1798011001000,"engineer_id":"engineer"}
+}
+~~~
+
+Обидва канали версіонуються в одній транзакції SQLite (brakes.sqlite).
+timestamp у мс Unix. reason обов’язковий, до 200 символів. Межі DEMO
+1 ≤ min_us < max_us ≤ 65535 є програмним діапазоном, не межами обладнання.
+Обидві кінцеві позиції всередині меж. Крок 1/5/10/50. tolerance_us за
+замовчуванням 0, невід’ємний, подвоєний допуск менший за відстань між
+положеннями. PUT не змінює PWM, навіть під час позиціонування.
+Після запису зробити окремий BOTH/APPLY з новою revision. Захисний STOP
+також завантажує збережений профіль і застосовує APPLY.
+
+### Доступність кнопок і підключення
+
+1. Для локального інтегрованого запуску можна задати BETA_ENGINEER у середовищі
+   перед Demo.ps1 Start (окремий випадковий секрет, наприклад 32 hex-символи).
+   Без нього лаунчер генерує випадкове значення. Чинний проксі на 127.0.0.1:8765
+   передає явний Authorization. Без нього діє лише операторський доступ.
+   Не зберігати секрет у репозиторії, URL, JavaScript чи localStorage.
+2. Завантажити calibration і state. Опитувати state через 250–500 мс.
+   В активній вкладці додавати X-Brake-Request з request_id останньої прийнятої
+   команди цього клієнта. Тільки збіг із поточним запитом поновлює 5 с
+   контролю зв’язку з екраном. Якщо вкладка втратила зв’язок, Backend
+   запитує STOP і APPLY. Звичайне опитування без заголовка строк не подовжує.
+3. Команди доступні лише при available=true, fresh=true, stop=false,
+   pending=null. Backend і Owner перевіряють DISARMED, нерухомість, заборону
+   тяги, відсутність дозволу ELRS, місії в роботі й SERVICE. Підготовлений
+   план без START не є активним рухом. При apply_required=true з команд
+   дозволено тільки BOTH/APPLY. Під час pending вимкнути також збереження.
+4. Перша команда входить у режим. Поки active=true, ARM/START/RESUME,
+   SERVICE і вибір плану заблоковано. Для виходу надіслати BOTH/APPLY і
+   дочекатися ACK та active=false. STOP завжди доступний через чинний
+   POST /api/beta1/commands з {"action":"STOP"}. Втрата зв’язку Owner,
+   перезапуск і STOP скидають інженерне позиціонування. Не відновлювати
+   його після перезавантаження сторінки. Операторський SERVICE окремий.
+5. На 409 revision перечитати профіль, на duplicate_request звірити ACK.
+   При помилці не надсилати повтор з новим ID автоматично.
+
+Приклад помилки — {"error":{"code":"limits"}}. Коди HTTP
+
+|HTTP|code|
+|---|---|
+|400|invalid, limits, step|
+|401/403|unauthorized, forbidden|
+|409|blocked, engineering, revision, apply_required, duplicate_request|
+|503|owner_unavailable, transport_unavailable, storage|
+
+### Обмін з наявним Simulator Owner
+
+Owner передає data.owner.boot_id/link_epoch/heartbeat, data.elrs.traction_allowed
+і failsafe, data.traction.allowed, data.brakes.revision/engineering, окремі
+pwm_l_us, pwm_r_us. Для інженерної команди pending.action=ENGINEERING.
+operation містить тіло POST. target_us, calibration, exit, boot_id, link_epoch
+передає тільки Backend. Owner повертає штатний ack={id,ok} у кадрі.
+STOP передає калібрування лише через /owner/request. Ревізії та request_id
+зберігаються між запусками. Незавершена команда не відновлюється.

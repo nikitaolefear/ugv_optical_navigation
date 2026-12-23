@@ -40,13 +40,13 @@ def build_frame(plant: Plant, *, ts_ms: int | None = None, ack: dict | None = No
                         command_ack=True, statustext="DEMO"),
         "can": _sub(ts, rx=120, tx=118, hz=50.0),
         "mavlink": _sub(ts, rx=80, tx=40, hz=10.0, command_ack=True),
-        "elrs": _sub(ts, channels=[1500] * 8, failsafe=False, rx=200, tx=0),
+        "elrs": _sub(ts, traction_allowed=plant.rc_traction_allowed, channels=[1500] * 8, failsafe=False, rx=200, tx=0),
         "wifi": _sub(ts, rssi=-48, rssi_dbm=-48, heartbeat=True),
-        "owner": _sub(ts, boot_id=plant.boot_id, heartbeat=True, watchdog_ok=plant.watchdog_ok),
+        "owner": _sub(ts, link_epoch=plant.link_epoch, boot_id=plant.boot_id, heartbeat=True, watchdog_ok=plant.watchdog_ok),
         "safety": _sub(ts, failsafe=plant.estop, gpio17=not plant.estop,
                        inhibit=plant.inhibit, stop=plant.stop_latched),
         "traction": _sub(ts, duty=round(duty, 4), allowed=not plant._traction_blocked()),
-        "brakes": _sub(ts, command=plant.brake, pwm_l_us=flags["pwm_l_us"],
+        "brakes": _sub(ts, engineering=plant.engineering, revision=plant.revision, command=plant.brake, pwm_l_us=flags["pwm_l_us"],
                        pwm_r_us=flags["pwm_r_us"], pwm_is_proof=False),
     }
     frame = dict(flags)

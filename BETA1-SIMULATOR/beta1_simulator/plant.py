@@ -24,6 +24,13 @@ def now_ms() -> int:
 class Plant:
     def __init__(self, profile: dict, clock=now_ms):
         self.boot_id = uuid4().hex
+        self.link_epoch = 0
+        self.engineering = False
+        self.rc_traction_allowed = False
+        self.revision = 1
+        self.endpoints = {"APPLY": dict.fromkeys("LR", APPLY_PWM),
+                          "RELEASE": dict.fromkeys("LR", RELEASE_PWM)}
+        self.position_us = None
         self.profile = profile
         self.clock = clock
         self.min_m = float(profile["min_m"])
@@ -125,7 +132,7 @@ class Plant:
         if request.get("stop"):
             self._latch_stop()
         brake = request.get("brake")
-        if brake == "APPLY" and not self._busy_pending():
+        if brake == "APPLY" and not self.engineering and not self._busy_pending():
             self.brake = "APPLY"
         plan = None
         pending = request.get("pending") or {}
@@ -137,7 +144,7 @@ class Plant:
             self._execute(pending, request)
         velocity = float(request.get("velocity_mps") or 0.0)
         traction = bool(request.get("traction_allowed"))
-        self._command_velocity = velocity if traction else 0.0
+        self._command_velocity = velocity if traction and not self.engineering else 0.0
 
     def tick(self, dt: float | None = None) -> None:
         now = self.clock()
@@ -149,6 +156,9 @@ class Plant:
         if self.clock() - self.last_request_ms > 300:
             self.watchdog_ok = False
             self._coast_stop()
+        if self.engineering and (self.armed or self.service or not self.stopped()
+                                or self.rc_traction_allowed):
+            self._latch_stop()
         if (self.estop or self.inhibit or self.faults["vesc_fault"]
                 or (not self.hold and (not self.localized or not self.oriented))):
             self._latch_stop()
@@ -170,6 +180,7 @@ class Plant:
         return None
 
     def frame_flags(self) -> dict[str, Any]:
+        pwm = self.position_us if self.engineering else self.endpoints.get(self.brake, {})
         vesc_ok = not self.faults["vesc_fault"]
         safe = (
             vesc_ok
@@ -192,8 +203,8 @@ class Plant:
             "watchdog_ok": self.watchdog_ok,
             "estop": self.estop,
             "brake": self.brake,
-            "pwm_l_us": APPLY_PWM if self.brake == "APPLY" else RELEASE_PWM,
-            "pwm_r_us": APPLY_PWM if self.brake == "APPLY" else RELEASE_PWM,
+            "pwm_l_us": pwm.get("L"),
+            "pwm_r_us": pwm.get("R"),
         }
 
     def pixhawk_mode(self) -> int:
@@ -205,12 +216,17 @@ class Plant:
         return bool(self.pending_ack and self.pending_ack.get("ok") is None)
 
     def _latch_stop(self) -> None:
+        self.engineering = False
+        self.position_us = None
         self.stop_latched = True
         self.hold = True
         self.brake = "APPLY"
         self._command_velocity = 0.0
 
     def _coast_stop(self) -> None:
+        self.link_epoch += 1
+        if self.engineering:
+            self._latch_stop()
         self._command_velocity = 0.0
         if not self.service:
             if not self.hold or not self.stopped():
@@ -223,6 +239,7 @@ class Plant:
     def _traction_blocked(self) -> bool:
         return (
             self.stop_latched
+            or self.engineering
             or self.service
             or not self.armed
             or self.brake != "RELEASE"
@@ -234,6 +251,45 @@ class Plant:
             or self.inhibit
         )
 
+    def _profile(self, profile):
+        # Only the synthetic Plant consumes these values.
+        if not isinstance(profile, dict) or type(profile.get("revision")) is not int:
+            return False
+        if profile["revision"] < self.revision:
+            return False
+        for k in "LR":
+            v = profile.get(k)
+            if not isinstance(v, dict) or not all(type(v.get(n)) is int for n in
+                    ("min_us", "max_us", "apply_us", "release_us")):
+                return False
+            if not all(0 < v["min_us"] <= v[n] <= v["max_us"] <= 65535
+                       for n in ("apply_us", "release_us")) or v["apply_us"] == v["release_us"]:
+                return False
+        self.endpoints = {op: {k: profile[k][op.lower()+"_us"] for k in "LR"}
+                          for op in ("APPLY", "RELEASE")}
+        self.revision = profile["revision"]
+        return True
+
+    def _position(self, pending, request):
+        profile, target = pending.get("calibration"), pending.get("target_us")
+        if (self.service or self.armed or not self.stopped() or not self.hold
+                or self.stop_latched or not self.frame_flags()["safe"] or self.rc_traction_allowed
+                or request.get("traction_allowed") is not False or request.get("service")
+                or pending.get("boot_id") != self.boot_id or pending.get("link_epoch") != self.link_epoch
+                or not isinstance(target, dict) or not isinstance(profile, dict)
+                or (not pending.get("exit") and profile.get("revision") != self.revision)
+                or not self._profile(profile)):
+            return False
+        if not all(type(target.get(k)) is int and profile[k]["min_us"] <= target[k]
+                   <= profile[k]["max_us"] for k in "LR"):
+            return False
+        if pending.get("exit") and target != self.endpoints["APPLY"]:
+            return False
+        self.engineering = not pending["exit"]
+        self.position_us = target.copy() if self.engineering else None
+        self.brake = None if self.engineering else "APPLY"
+        return True
+
     def _execute(self, pending: dict, request: dict) -> None:
         action = pending.get("action")
         ident = pending["id"]
@@ -242,7 +298,15 @@ class Plant:
         self.pending_ack = {"id": ident, "action": action, "ok": None}
         if action == "STOP":
             self._latch_stop()
-            # The independent injected STOP fault is cleared only by its source.
+            if "calibration" in pending:
+                self.pending_ack["ok"] = None if self._profile(pending["calibration"]) else False
+        elif action == "ENGINEERING":
+            if not self._position(pending, request):
+                self._latch_stop()
+                self.pending_ack["ok"] = False
+        elif self.engineering:
+            self._latch_stop()
+            self.pending_ack["ok"] = False
         elif action == "ARM":
             if (self.stopped() and not self.armed and not self.service and self.brake == "APPLY"
                     and self.frame_flags()["safe"] and not self.faults["stop"]):
