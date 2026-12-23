@@ -1,7 +1,7 @@
-# UGV №1 — Web HMI Beta 1.0 · Frontend (CURSOR №1)
+# UGV №1 — Web HMI Beta 1.0 · інженерні гальма
 
-Операторський інтерфейс для ноутбука, планшета Sigma A1035 і смартфона.
-Гілка `feature/ugv-beta1-hmi-frontend`. У main не зливалось, live install не виконувався.
+Сенсорний інтерфейс оператора і окрема інженерна сторінка гальмівної системи.
+Гілка `feature/ugv-beta1-brake-engineering-hmi`. База `41ddf2b`. У main не зливалось, live install не виконувався.
 
 Frontend читає і керує лише через існуючий Backend:
 `http://127.0.0.1:5051/api/beta1`.
@@ -52,9 +52,15 @@ cd C:\Users\user\UGV-Day30\ugv-beta1-hmi-frontend\hmi\beta1-frontend
 Відкрийте: [http://127.0.0.1:8765/](http://127.0.0.1:8765/)
 
 Браузер ходить на той самий origin `/api/beta1`. `serve.py` проксує запити на
-`http://127.0.0.1:5051/api/beta1` і підставляє лише операторський Bearer.
-Інженерний і simulator токени в операторський клієнт не потрапляють.
-Токен не передається в URL.
+`http://127.0.0.1:5051/api/beta1` і підставляє операторський Bearer для операторських маршрутів.
+Інженерні маршрути `/api/beta1/engineering/*` отримують інженерний Bearer лише після
+окремого входу на `/hmi/engineering/login`. Інженерний токен лишається в середовищі
+проксі (`BETA_ENGINEER`) і не потрапляє в JavaScript, URL чи localStorage.
+Операторський токен інженерних прав не дає. Токен не передається в URL.
+
+Інтегрований DEMO: з кореня worktree `.\Demo.ps1 Start` після створення `.venv`.
+Якщо задати `BETA_ENGINEER` перед стартом, цей самий код вводиться на сторінці
+«Гальмівна система». Секрет у репозиторій не записується.
 
 Якщо Backend у DEMO, на панелі видно мітку **DEMO · Backend**.
 
@@ -72,8 +78,9 @@ cd C:\Users\user\UGV-Day30\ugv-beta1-hmi-frontend\hmi\beta1-frontend
 2. **Місії** — конструктор і бібліотека через `/plan` і `/missions`.
 3. **Service Mode** — SERVICE_ON/OFF, APPLY/RELEASE, PWM, журнал.
 4. **Телеметрія** — вкладки з `telemetry.data`, свіжість і невідомі поля.
-5. **Налаштування** — `PUT /defaults`, карта профілю, тема, лише операторська роль.
+5. **Налаштування** — `PUT /defaults`, карта профілю, тема. Вкладка **Інженерні** відкриває сторінку **Гальмівна система**.
 6. **Журнал** — `GET /logs/operator`, фільтри, CSV і JSONL.
+7. **Гальмівна система** — DEMO, SERVO5/SERVO6, BOTH, калібрування, лише чинні `/engineering/brakes/*`.
 
 ## Скриншоти
 

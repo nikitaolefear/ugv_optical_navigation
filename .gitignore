@@ -8,6 +8,7 @@ __pycache__/
 *.jpg
 *.jpeg
 *.png
+!docs/hmi-beta1-brake-engineering/*.png
 
 # Local backups
 *.bak.*
@@ -36,6 +37,9 @@ rejected_diag_frames_*/
 *.log
 .vscode/
 .DS_Store
+
+# Local Python environment
+.venv/
 
 # Beta 1 local DEMO simulator runtime
 BETA1-SIMULATOR/runtime/

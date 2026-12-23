@@ -260,6 +260,28 @@ body.role-engineer .engineer-only { display: revert; }
 body.role-engineer .engineer-only.block { display: block; }
 .status-pill { font-weight: 700; }
 .lock-note { border-left: 4px solid var(--warn); padding-left: 10px; color: var(--muted); }
+.brake-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+}
+.nudge-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.nudge-row .btn { min-height: var(--touch); padding: 8px; }
+.brakes-head { justify-content: space-between; margin-bottom: 12px; }
+.brakes-head h2 { margin: 0; }
+.eng-wrap { font-size: 1rem; }
+.eng-status-grid .metric { font-size: 1.05rem; }
+input[type="range"] {
+  min-height: var(--touch);
+  padding: 0;
+  accent-color: var(--accent);
+}
+#section-brakes, #eng-panel, .brake-grid, .card { max-width: 100%; }
+#section-brakes { overflow-x: hidden; }
 
 @media (orientation: portrait), (max-width: 900px) {
   .layout {

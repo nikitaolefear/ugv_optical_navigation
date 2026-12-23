@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <title>UGV №1 — Web HMI Beta 1.0</title>
-  <link rel="stylesheet" href="static/style.css?v=api5">
+  <link rel="stylesheet" href="static/style.css?v=eng1">
 </head>
 <body class="role-operator">
   <div class="app-shell">
@@ -125,6 +125,7 @@
               </div>
             </article>
             <article class="card"><h3>PWM</h3><div class="metric" id="s-pwm">—</div><div class="sub" id="s-pwm-sub">Командний PWM, не фізичний датчик</div></article>
+            <article class="card"><h3>Моторна тяга</h3><div class="metric" id="s-traction">—</div><div class="sub" id="s-traction-sub">Інженерне PWM оператору недоступне</div></article>
             <article class="card"><h3>Журналювання</h3><div class="metric" id="s-log">—</div><div class="sub" id="s-log-sub">—</div></article>
           </div>
         </section>
@@ -216,9 +217,182 @@
           <div class="tab-panel" id="set-eng">
             <article class="card stack" id="eng-lock">
               <h3>Інженерний доступ</h3>
-              <p>Операторський Frontend працює лише з роллю operator. Інженерний токен у цей клієнт не передається, тому довільні зміни Pixhawk/VESC і Engineering Log недоступні.</p>
+              <p>Операторський токен не дає інженерних привілеїв. Сторінка гальмівної системи відкривається лише після окремої інженерної авторизації.</p>
               <p class="lock-note">Motor Test не входить до операторського SERVICE MODE і не має запису в опублікованому API.</p>
               <div class="metric">Motor Test: недоступний</div>
+              <button class="btn btn-primary" id="eng-open-brakes" type="button">Гальмівна система</button>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="section-brakes">
+          <div class="row brakes-head">
+            <h2>Гальмівна система</h2>
+            <button class="btn" id="eng-back-settings" type="button">До налаштувань</button>
+            <button class="btn" id="eng-logout" type="button">Вийти з інженерного доступу</button>
+          </div>
+          <div class="grid eng-status-grid">
+            <article class="card"><h3>Режим</h3><div class="metric" id="eng-demo">DEMO</div></article>
+            <article class="card"><h3>Роль</h3><div class="metric" id="eng-role">ОПЕРАТОР</div></article>
+            <article class="card"><h3>ARM / DISARM</h3><div class="metric" id="eng-arm">—</div></article>
+            <article class="card"><h3>Owner</h3><div class="metric" id="eng-owner">—</div></article>
+            <article class="card"><h3>Телеметрія</h3><div class="metric" id="eng-fresh">—</div></article>
+            <article class="card"><h3>Інженерний режим</h3><div class="metric" id="eng-mode">—</div><div class="sub" id="eng-lease">—</div></article>
+            <article class="card"><h3>Тяга</h3><div class="metric" id="eng-traction">—</div></article>
+            <article class="card"><h3>Блокування</h3><div class="metric eng-wrap" id="eng-blocks">—</div><div class="sub" id="eng-apply-req">—</div></article>
+          </div>
+          <p class="lock-note">PWM не підтверджує фізичний затиск. mechanical_state завжди НЕВІДОМО. Різні PWM каналів самі по собі не є помилкою — канал порівнюється зі своєю заданою позицією.</p>
+          <p class="notice" id="eng-error"></p>
+          <div class="sub" id="eng-cmd">Команд ще не було.</div>
+          <div class="sub" id="eng-ack">ACK: немає</div>
+          <div class="sub" id="eng-rev">Ревізія: —</div>
+
+          <article class="card stack" id="eng-login">
+            <h3>Інженерна авторизація</h3>
+            <p id="eng-login-hint">Операторський токен інженерних прав не дає.</p>
+            <label class="field">Інженерний код
+              <input id="eng-secret" type="password" autocomplete="off" spellcheck="false">
+            </label>
+            <button class="btn btn-primary" id="eng-login-btn" type="button">Увійти як інженер</button>
+          </article>
+
+          <div id="eng-panel" class="hidden">
+            <div class="brake-grid">
+              <article class="card stack" id="brake-L">
+                <h3>Ліве SERVO5</h3>
+                <div class="metric" id="ch-L-status">НЕВІДОМО</div>
+                <div class="sub">Запитане PWM: <b id="ch-L-target">НЕВІДОМО</b></div>
+                <div class="sub">Підтверджене PWM: <b id="ch-L-reported">НЕВІДОМО</b></div>
+                <div class="sub" id="ch-L-fresh">НЕВІДОМО</div>
+                <div class="sub">Позиція / механіка: <b id="ch-L-mech">НЕВІДОМО</b></div>
+                <div class="sub" id="ch-L-cal">—</div>
+                <div class="sub" id="ch-L-mismatch">—</div>
+                <div class="actions">
+                  <button class="btn btn-danger" id="ch-L-apply" type="button">APPLY</button>
+                  <button class="btn btn-ok" id="ch-L-release" type="button">RELEASE</button>
+                </div>
+                <label class="field">Запропоноване PWM
+                  <input id="ch-L-slider" type="range" min="999" max="2000" step="1">
+                </label>
+                <div class="sub" id="ch-L-proposed">—</div>
+                <label class="field">Точне PWM, мкс
+                  <input id="ch-L-exact" type="number" step="1">
+                </label>
+                <div class="nudge-row">
+                  <button class="btn" data-nudge="L" data-delta="-50" type="button">−50</button>
+                  <button class="btn" data-nudge="L" data-delta="-10" type="button">−10</button>
+                  <button class="btn" data-nudge="L" data-delta="-5" type="button">−5</button>
+                  <button class="btn" data-nudge="L" data-delta="-1" type="button">−1</button>
+                  <button class="btn" data-nudge="L" data-delta="1" type="button">+1</button>
+                  <button class="btn" data-nudge="L" data-delta="5" type="button">+5</button>
+                  <button class="btn" data-nudge="L" data-delta="10" type="button">+10</button>
+                  <button class="btn" data-nudge="L" data-delta="50" type="button">+50</button>
+                </div>
+                <button class="btn btn-primary" id="ch-L-position" type="button">Підтвердити POSITION</button>
+              </article>
+
+              <article class="card stack" id="brake-R">
+                <h3>Праве SERVO6</h3>
+                <div class="metric" id="ch-R-status">НЕВІДОМО</div>
+                <div class="sub">Запитане PWM: <b id="ch-R-target">НЕВІДОМО</b></div>
+                <div class="sub">Підтверджене PWM: <b id="ch-R-reported">НЕВІДОМО</b></div>
+                <div class="sub" id="ch-R-fresh">НЕВІДОМО</div>
+                <div class="sub">Позиція / механіка: <b id="ch-R-mech">НЕВІДОМО</b></div>
+                <div class="sub" id="ch-R-cal">—</div>
+                <div class="sub" id="ch-R-mismatch">—</div>
+                <div class="actions">
+                  <button class="btn btn-danger" id="ch-R-apply" type="button">APPLY</button>
+                  <button class="btn btn-ok" id="ch-R-release" type="button">RELEASE</button>
+                </div>
+                <label class="field">Запропоноване PWM
+                  <input id="ch-R-slider" type="range" min="999" max="2000" step="1">
+                </label>
+                <div class="sub" id="ch-R-proposed">—</div>
+                <label class="field">Точне PWM, мкс
+                  <input id="ch-R-exact" type="number" step="1">
+                </label>
+                <div class="nudge-row">
+                  <button class="btn" data-nudge="R" data-delta="-50" type="button">−50</button>
+                  <button class="btn" data-nudge="R" data-delta="-10" type="button">−10</button>
+                  <button class="btn" data-nudge="R" data-delta="-5" type="button">−5</button>
+                  <button class="btn" data-nudge="R" data-delta="-1" type="button">−1</button>
+                  <button class="btn" data-nudge="R" data-delta="1" type="button">+1</button>
+                  <button class="btn" data-nudge="R" data-delta="5" type="button">+5</button>
+                  <button class="btn" data-nudge="R" data-delta="10" type="button">+10</button>
+                  <button class="btn" data-nudge="R" data-delta="50" type="button">+50</button>
+                </div>
+                <button class="btn btn-primary" id="ch-R-position" type="button">Підтвердити POSITION</button>
+              </article>
+            </div>
+
+            <article class="card stack">
+              <h3>Спільне керування BOTH</h3>
+              <div class="actions">
+                <button class="btn btn-danger" id="both-apply" type="button">BOTH APPLY</button>
+                <button class="btn btn-ok" id="both-release" type="button">BOTH RELEASE</button>
+              </div>
+              <div class="nudge-row">
+                <button class="btn" data-nudge="BOTH" data-delta="-50" type="button">−50</button>
+                <button class="btn" data-nudge="BOTH" data-delta="-10" type="button">−10</button>
+                <button class="btn" data-nudge="BOTH" data-delta="-5" type="button">−5</button>
+                <button class="btn" data-nudge="BOTH" data-delta="-1" type="button">−1</button>
+                <button class="btn" data-nudge="BOTH" data-delta="1" type="button">+1</button>
+                <button class="btn" data-nudge="BOTH" data-delta="5" type="button">+5</button>
+                <button class="btn" data-nudge="BOTH" data-delta="10" type="button">+10</button>
+                <button class="btn" data-nudge="BOTH" data-delta="50" type="button">+50</button>
+              </div>
+            </article>
+
+            <article class="card stack">
+              <h3>Калібрування</h3>
+              <div class="sub" id="eng-cal-rev">Ревізія калібрування: —</div>
+              <div class="brake-grid">
+                <div class="stack">
+                  <h3>Ліве SERVO5</h3>
+                  <label class="field">MIN PWM<input id="cal-L-min_us" type="number" step="1"></label>
+                  <label class="field">MAX PWM<input id="cal-L-max_us" type="number" step="1"></label>
+                  <label class="field">APPLY PWM<input id="cal-L-apply_us" type="number" step="1"></label>
+                  <label class="field">RELEASE PWM<input id="cal-L-release_us" type="number" step="1"></label>
+                  <label class="field">Крок
+                    <select id="cal-L-step_us">
+                      <option value="1">1</option>
+                      <option value="5">5</option>
+                      <option value="10">10</option>
+                      <option value="50">50</option>
+                    </select>
+                  </label>
+                  <label class="field">Допуск, мкс<input id="cal-L-tolerance_us" type="number" step="1" min="0"></label>
+                  <button class="btn" id="ch-L-use-apply" type="button">Підтверджене як APPLY</button>
+                  <button class="btn" id="ch-L-use-release" type="button">Підтверджене як RELEASE</button>
+                </div>
+                <div class="stack">
+                  <h3>Праве SERVO6</h3>
+                  <label class="field">MIN PWM<input id="cal-R-min_us" type="number" step="1"></label>
+                  <label class="field">MAX PWM<input id="cal-R-max_us" type="number" step="1"></label>
+                  <label class="field">APPLY PWM<input id="cal-R-apply_us" type="number" step="1"></label>
+                  <label class="field">RELEASE PWM<input id="cal-R-release_us" type="number" step="1"></label>
+                  <label class="field">Крок
+                    <select id="cal-R-step_us">
+                      <option value="1">1</option>
+                      <option value="5">5</option>
+                      <option value="10">10</option>
+                      <option value="50">50</option>
+                    </select>
+                  </label>
+                  <label class="field">Допуск, мкс<input id="cal-R-tolerance_us" type="number" step="1" min="0"></label>
+                  <button class="btn" id="ch-R-use-apply" type="button">Підтверджене як APPLY</button>
+                  <button class="btn" id="ch-R-use-release" type="button">Підтверджене як RELEASE</button>
+                </div>
+              </div>
+              <label class="field">Причина збереження
+                <input id="eng-cal-reason" maxlength="200" placeholder="Обов’язкова причина до 200 символів">
+              </label>
+              <div class="actions">
+                <button class="btn btn-primary" id="eng-save-cal" type="button">Зберегти калібрування</button>
+                <button class="btn" id="eng-cancel-cal" type="button">Скасувати незбережені</button>
+                <button class="btn btn-warn" id="eng-finish" type="button">Завершити інженерний режим</button>
+              </div>
+              <p class="sub">Збереження калібрування не надсилає POSITION і не змінює PWM. Для виходу з режиму використовується BOTH / APPLY з очікуванням ACK і active=false.</p>
             </article>
           </div>
         </section>
@@ -272,7 +446,8 @@
     </div>
   </dialog>
 
-  <script src="static/adapter.js?v=api5"></script>
-  <script src="static/app.js?v=api5"></script>
+  <script src="static/adapter.js?v=eng1"></script>
+  <script src="static/engineering.js?v=eng1"></script>
+  <script src="static/app.js?v=eng1"></script>
 </body>
 </html>

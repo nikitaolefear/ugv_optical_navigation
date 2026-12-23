@@ -81,6 +81,7 @@ function showSection(name) {
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'section-' + name));
   document.querySelectorAll('.nav-btn').forEach(b => b.setAttribute('aria-current', b.dataset.section === name ? 'page' : 'false'));
   saveUi({section: name});
+  if (window.UgvEngineering) UgvEngineering.onSection(name);
 }
 function showTel(tab) {
   document.querySelectorAll('[data-tel]').forEach(b => b.setAttribute('aria-selected', b.dataset.tel === tab ? 'true' : 'false'));
@@ -181,7 +182,7 @@ function renderHome() {
   btn.textContent = armed === true ? 'DISARM' : 'ARM';
   btn.className = 'btn arm-btn ' + (armed === true ? 'btn-danger' : 'btn-ok');
   const pending = !!state.pending;
-  btn.disabled = !!state.service || !online || pending || (armed !== true && !state.fresh);
+  btn.disabled = !!state.service || !!state.engineering_active || !online || pending || (armed !== true && !state.fresh);
   el('btn-start').disabled = state.phase !== 'READY' || !online || pending || !state.fresh;
   el('btn-pause').disabled = state.phase !== 'RUNNING' || !online || pending;
   el('btn-resume').disabled = state.phase !== 'PAUSED' || !online || pending || !state.fresh;
@@ -205,6 +206,10 @@ function renderService() {
   const log = state.log || {};
   el('s-log').textContent = log.enabled === false ? 'ВИМКНЕНО' : 'АКТИВНЕ';
   el('s-log-sub').textContent = `втрачено ${log.lost ?? 0} · черга ${log.queued ?? 0}`;
+  el('s-traction').textContent = state.traction_allowed === true ? 'ДОЗВОЛЕНА' : state.traction_allowed === false ? 'ЗАБОРОНЕНА' : 'НЕВІДОМО';
+  el('s-traction-sub').textContent = state.traction_allowed === true
+    ? 'Моторна тяга зараз дозволена. Інженерне PWM оператору недоступне.'
+    : 'Моторна тяга з цього екрана недоступна. Інженерне PWM оператору недоступне.';
   el('s-toggle').disabled = !online || !!state.pending;
   el('s-apply').disabled = !state.service || !!state.pending;
   el('s-release').disabled = !state.service || !!state.pending;
@@ -355,10 +360,12 @@ async function refresh() {
     renderSettings();
     if (sig !== missionsSig) { missionsSig = sig; renderLibrary(); }
     renderPlanPreview();
+    if (window.UgvEngineering) UgvEngineering.onOperatorState(state, online);
   } catch (err) {
     online = false;
     renderChrome();
     notice(errText(err) + ' Дані можуть бути застарілими.');
+    if (window.UgvEngineering) UgvEngineering.onOperatorState(state, online);
   }
 }
 
@@ -539,6 +546,7 @@ async function boot() {
   showTel(ui.telTab || 'overview');
   showSet(ui.setTab || 'motion');
   showLog(ui.logTab || 'operator');
+  if (window.UgvEngineering) await UgvEngineering.boot();
   await UgvAdapter.probe();
   await refresh();
   setInterval(refresh, 400);
