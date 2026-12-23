@@ -3,6 +3,8 @@ import math
 import time
 from uuid import uuid4
 
+from .telemetry_status import attach_status, deployment_view
+
 
 def now():
     return time.time_ns() // 1_000_000
@@ -380,13 +382,17 @@ class Controller:
             if engineering or key not in ("brakes", "owner"):
                 age = self.clock()-value["ts_ms"]
                 data[key] = dict(value, age_ms=age, fresh=0 <= age <= 500)
-        telemetry = dict(data=data, **{k: f.get(k) for k in FLAGS + ["speed_mps", "position_m", "ts_ms"]})
+        data, power = attach_status(data, fresh)
+        telemetry = dict(data=data, power=power,
+                         **{k: f.get(k) for k in FLAGS + ["speed_mps", "position_m", "ts_ms"]})
         result = dict(self.request(), transport="DEMO", phase=self.phase, fresh=fresh,
                     age_ms=self.age(), armed=f["armed"] if fresh else None,
                     pwm_us=pwm, telemetry=telemetry, plan=self.plan(), ack=self.ack,
                     profile=self.profile, defaults=self.defaults,
                     confirmed_brake=f.get("brake") if fresh else None)
         result["engineering_active"] = bool(self.eng and self.eng.active)
+        result["power"] = power
+        result["deployment"] = deployment_view()
         for key in ("ack", "pending"):
             if result[key]:
                 result[key] = {k:v for k,v in result[key].items()

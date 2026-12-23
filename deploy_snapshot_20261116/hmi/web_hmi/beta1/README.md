@@ -4,6 +4,9 @@
 Один процес, один потік watchdog, один записувач SQLite. Запуск без Linux runtime,
 CAN, Pixhawk, VESC, Pi та старого симулятора. Лише loopback DEMO.
 Цей модуль не встановлювати на ровер. LIVE не підключений.
+Статуси АКБ і VESC у /state беруться лише з відповідної телеметрії Owner.
+Невідома АКБ лишається UNKNOWN і не заповнюється напругою VESC.
+Наявність цього Backend не підтверджує LIVE-розгортання.
 
 ## PowerShell з кореня worktree (Python 3.12)
 
@@ -31,7 +34,8 @@ Invoke-RestMethod http://127.0.0.1:5051/api/beta1/state -Headers @{Authorization
 beta1.install(app, profile, tokens, directory) один раз, при завершенні
 app.extensions["beta1"][2](). Не підключати до виробничого WSGI.
 Файли __init__.py та __main__.py відповідають за API і запуск, controller.py за
-стани і порт Owner, journal.py за журнали, test_api.py за тести.
+стани і порт Owner, telemetry_status.py за статуси АКБ і VESC, journal.py за
+журнали, test_api.py і test_telemetry_status.py за тести.
 
 demo.json — суто синтетичні ID, межі, параметри та координати. Реальна
 marker_map.json має інший крок. Для нової карти змінити map_id, вказати

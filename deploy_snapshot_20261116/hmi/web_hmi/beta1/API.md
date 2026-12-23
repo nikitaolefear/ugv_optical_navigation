@@ -44,6 +44,14 @@ HTTP /api/beta1, JSON, Authorization Bearer <token>. Локальний прок
   temp_c,duty (частка),rpm,motor_a,battery_a,fault,hz,markers,yaw_deg,
   heartbeat,mode,ekf3,command_ack,statustext,channels,failsafe,gpio17,rx,tx.
   Лише очищені дані без секретів. Пропущені поля невідомі.
+  Статуси АКБ і VESC рахуються лише з відповідного об'єкта data.battery,
+  data.vesc_c або data.vesc_d. Напруга VESC не замінює невідому АКБ.
+  Якщо джерела немає або вимір не підтверджено — UNKNOWN. Застаріле — STALE.
+  АКБ: OK або FAULT за власним fault. VESC: IDLE, ACTIVE, FAULT або OK.
+  GET /state і /telemetry додають power.{battery,vesc_c,vesc_d} і status
+  на наявних джерелах. Поля вимірів Frontend Beta 1.0 зберігаються.
+  deployment.live_confirmed і live_drive_deployed лишаються false:
+  наявність коду Backend і DEMO-кадрів не є LIVE-розгортанням.
 * GET /logs/operator або /logs/engineering → масив {ts_ms,actor,category,...}.
   Фільтри from_ms,to_ms,actor,category. format=csv або jsonl, для engineering також zip.
   CSV містить JSON деталей.
