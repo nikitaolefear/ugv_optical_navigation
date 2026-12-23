@@ -116,6 +116,7 @@ export UGV_BETA1_RUNTIME="$ROOT/BETA1-LINUX/runtime"
 export UGV_BETA1_PROFILE=DEMO
 export UGV_BETA1_TRANSPORT=DEMO
 export UGV_BETA1_LIVE=0
+export BETA1_DATA="${BETA1_DATA:-$ROOT/BETA1-LINUX/runtime/backend-data}"
 
 "$HERE/stop-demo.sh" >/dev/null 2>&1 || true
 "$HERE/start-demo.sh"
@@ -154,6 +155,25 @@ try:
 except urllib.error.HTTPError as exc:
     assert exc.code == 403, exc.code
     print("FRONTEND_OWNER_FORBIDDEN", exc.code)
+# Engineering login must be available on loopback Frontend, without publishing tokens.
+with urllib.request.urlopen("http://127.0.0.1:8765/hmi/engineering/session", timeout=3) as resp:
+    session = json.load(resp)
+assert session.get("engineer_login_available") is True, session
+assert session.get("authorized") is False, session
+print("ENGINEERING_LOGIN_AVAILABLE")
+req = urllib.request.Request(
+    "http://127.0.0.1:5051/api/beta1/engineering/brakes/calibration",
+    headers={"Authorization": "Bearer " + vals["BETA_OPERATOR"]},
+)
+try:
+    urllib.request.urlopen(req, timeout=3)
+    raise SystemExit("OPERATOR_ENGINEERING_OPEN")
+except urllib.error.HTTPError as exc:
+    assert exc.code in {401, 403}, exc.code
+    print("OPERATOR_ENGINEERING_DENIED", exc.code)
+sqlite_path = Path(os.environ.get("BETA1_DATA", "BETA1-LINUX/runtime/backend-data")) / "brakes.sqlite"
+assert sqlite_path.is_file(), sqlite_path
+print("CALIBRATION_SQLITE", sqlite_path.name)
 PY
 
 # Simulator process must not hold serial/CAN devices.

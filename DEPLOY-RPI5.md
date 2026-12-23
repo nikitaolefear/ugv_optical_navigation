@@ -1,8 +1,8 @@
 # Розгортання Web HMI Beta 1.0 на Raspberry Pi 5
 
 Пакет: `BETA1-LINUX/`  
-База: `78b241e9b0ce17ffd1c0b699175fb23917e30aa0`  
-Гілка підготовки: `feature/ugv-beta1-linux-deployment`
+База: `a6af0b2f8b3257260d18c4de28d3a4ef769480af`  
+Гілка підготовки: `integration/ugv-beta1-brakes-demo`
 
 Цей документ описує **майбутнє контрольоване встановлення**. У поточному завданні ПЗ на реальний RPi5 не ставилось, фізичний UGV не підключався, LIVE не активувався.
 
@@ -26,8 +26,8 @@
 | Шлях | Зміст |
 |---|---|
 | `/opt/ugv-beta1` | Backend, Frontend, Simulator, Linux-обгортка |
-| `/etc/ugv-beta1` | `demo.env`, токени ролей |
-| `/var/lib/ugv-beta1` | дані Backend |
+| `/etc/ugv-beta1` | `demo.env`, токени ролей, окремі `operator.env` / `engineer.env` / `simulator.env` |
+| `/var/lib/ugv-beta1` | дані Backend і `brakes.sqlite` калібрування |
 | `/etc/systemd/system/ugv-beta1-*` | служби DEMO |
 | `/etc/nginx/sites-available/ugv-beta1-demo.conf` | окремий HTTPS listener, не заміна чинного сайту |
 
@@ -59,7 +59,7 @@ sudo systemctl start ugv-beta1-demo.target
 sudo UGV_BETA1_USE_SYSTEMD=1 bash /opt/ugv-beta1/BETA1-LINUX/bin/status-demo.sh
 ```
 
-Очікуваний стан після старту: `transport=DEMO`, `armed=false`, тяга вимкнена. ARM виконує лише оператор окремою дією.
+Очікуваний стан після старту: `transport=DEMO`, `armed=false`, тяга вимкнена. ARM виконує лише оператор окремою дією. Інженерний вхід описано в `BETA1-LINUX/ENGINEERING-AUTH.md`. Код інженера в документацію і чат не записується.
 
 Скрипт `install.sh` відмовляє в `--enable-units`: автозапуск після reboot у цьому пакеті не вмикається.
 

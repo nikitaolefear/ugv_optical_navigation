@@ -1,8 +1,9 @@
 # Linux-пакет Web HMI Beta 1.0
 
-Обгортка для подальшого контрольованого встановлення на Raspberry Pi 5. Поточний репозиторій містить найновішу інтегровану DEMO-версію з виправленнями Frontend.
+Обгортка для подальшого контрольованого встановлення на Raspberry Pi 5. Репозиторій містить інтегровану DEMO-версію гальмівної системи: Web HMI, Backend, Simulator Owner і окремі PWM-канали.
 
-Інструкція: [`../DEPLOY-RPI5.md`](../DEPLOY-RPI5.md).
+Інструкція: [`../DEPLOY-RPI5.md`](../DEPLOY-RPI5.md).  
+Інженерна авторизація: [`ENGINEERING-AUTH.md`](ENGINEERING-AUTH.md).
 
 ## Швидкий лабораторний запуск у Linux
 
@@ -18,6 +19,8 @@ bash BETA1-LINUX/bin/stop-demo.sh
 
 Профіль DEMO. Serial, CAN, GPIO, Pixhawk і VESC не відкриваються. ARM/START/RELEASE автоматично не надсилаються.
 
+Після старту відкрийте `http://127.0.0.1:8765/`. Операторський екран не дає інженерних прав. Інженерний вхід описано в `ENGINEERING-AUTH.md`.
+
 ## Скрипти
 
 | Скрипт | Дія |
@@ -25,7 +28,7 @@ bash BETA1-LINUX/bin/stop-demo.sh
 | `bin/install.sh` | dry-run / staging / `--apply` лише після допуску |
 | `bin/start-demo.sh` | запуск Backend, ізольованого Owner, Frontend |
 | `bin/stop-demo.sh` | зупинка |
-| `bin/status-demo.sh` | стан і заборона `/owner/*` на Frontend |
-| `bin/backup.sh` | backup |
-| `bin/rollback.sh` | rollback |
+| `bin/status-demo.sh` | стан, заборона `/owner/*`, доступність інженерного входу, наявність `brakes.sqlite` |
+| `bin/backup.sh` | backup разом із SQLite калібрування |
+| `bin/rollback.sh` | rollback разом із SQLite калібрування |
 | `bin/check-offline.sh` | мінімальна офлайн-перевірка |

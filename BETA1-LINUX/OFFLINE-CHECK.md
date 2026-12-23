@@ -1,8 +1,9 @@
 # Офлайн-перевірка Linux-пакета
 
-Дата: 22.12.2026  
+Дата: 23.12.2026  
 Середовище: WSL2 Ubuntu 24.04.5 LTS, x86_64, Python 3.12.3, systemd PID 1.  
-Raspberry Pi 5, ARM64 і Debian 13 у цьому прогоні **не використовувались**.
+Raspberry Pi 5, ARM64 і Debian 13 у цьому прогоні **не використовувались**.  
+Пакет на Raspberry Pi не встановлювався.
 
 Команда:
 
@@ -22,14 +23,16 @@ bash BETA1-LINUX/bin/check-offline.sh
 | Flask 3.1.3 | PASS, колеса розпаковано; `python3-venv` у цьому WSL відсутній |
 | Старт Backend + ізольований Owner + Frontend | PASS |
 | `GET /state`: `transport=DEMO`, `armed=false`, тяга вимкнена | PASS |
-| Після повторного старту: `STOPPED`, `stop=true` | PASS |
+| Після лабораторного старту: `IDLE`, `stop=false` | PASS |
 | Frontend HTTP 200 | PASS |
 | Frontend `/api/beta1/owner/request` → 403 | PASS |
+| Інженерний вхід Frontend доступний, сесія стартує як operator | PASS |
+| Операторський токен на `/engineering/brakes/calibration` → 403 | PASS |
+| `BETA1_DATA/brakes.sqlite` створено | PASS |
 | Simulator Owner без serial/CAN fd | PASS |
-| Staging `install.sh --staging` без старту служб | PASS |
-| Windows DEMO функціональні сценарії | не повторювались |
+| Windows DEMO наскрізні сценарії гальм | виконані окремо, у цьому Linux-прогоні не повторювались |
 
-Після першого лабораторного старту стан був `IDLE` / DISARMED. Після повторного старту Backend штатно виставив STOP. Автоматичного ARM, START, RELEASE і LIVE не було.
+Автоматичного ARM, START, RELEASE і LIVE не було. Ізоляція DEMO від фізичного обладнання збережена: serial, CAN, GPIO, Pixhawk і VESC не відкривались.
 
 ## Неперевірено
 
@@ -40,5 +43,6 @@ bash BETA1-LINUX/bin/check-offline.sh
 - nginx TLS і reload на Pi
 - фактична IPv4-адреса чинного HTTPS HMI
 - фізичний UGV, Pixhawk, CAN, GPIO, VESC
+- фізичний планшет Sigma A1035
 
-Симулятор не є фізичним прийманням ровера.
+Симулятор не є фізичним прийманням ровера. Браузерна емуляція Sigma A1035 не замінює фізичне приймання планшета.

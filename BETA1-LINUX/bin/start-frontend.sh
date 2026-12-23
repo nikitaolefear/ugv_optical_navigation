@@ -11,7 +11,14 @@ elif [[ -z "${BETA_OPERATOR:-}" ]]; then
 fi
 ugv_beta1_refuse_live
 ugv_beta1_require_token BETA_OPERATOR
-unset BETA_ENGINEER || true
+# Engineer token stays in the Frontend process for loopback login only.
+# It is never written to JavaScript, URL, cookies content, or logs.
+if [[ -f /etc/ugv-beta1/engineer.env ]]; then
+  ugv_beta1_source_file /etc/ugv-beta1/engineer.env
+elif [[ -z "${BETA_ENGINEER:-}" ]]; then
+  ugv_beta1_load_tokens_all
+fi
+ugv_beta1_require_token BETA_ENGINEER
 unset BETA_SIMULATOR || true
 FRONTEND="$UGV_BETA1_ROOT/hmi/beta1-frontend"
 cd "$FRONTEND"

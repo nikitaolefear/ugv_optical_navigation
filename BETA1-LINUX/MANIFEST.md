@@ -7,21 +7,24 @@
 | Поле | Значення |
 |---|---|
 | Репозиторій | `nikitaolefear/ugv_optical_navigation` |
-| Базова гілка | `feature/ugv-beta1-hmi-operator-acceptance` |
-| Базовий SHA | `78b241e9b0ce17ffd1c0b699175fb23917e30aa0` |
-| Робоча гілка | `feature/ugv-beta1-linux-deployment` |
-| API.md | без змін, blob як у CODEX LOCAL `0846a153059889773b31cd35abc7e8f058725842` |
+| Базова гілка | `feature/ugv-beta1-brake-engineering-hmi` |
+| Базовий SHA | `a6af0b2f8b3257260d18c4de28d3a4ef769480af` |
+| Робоча гілка | `integration/ugv-beta1-brakes-demo` |
+| API.md | чинний інженерний контракт, SHA256 `8c54df79196efa39b110ad9353a766ea57281da7707a256614ef9357f934e681` |
 
 ## Компоненти інтегрованої версії
 
 | Компонент | Джерело | SHA / примітка |
 |---|---|---|
-| Backend CODEX LOCAL | `feature/ugv-beta1-hmi-backend` | `0846a153059889773b31cd35abc7e8f058725842` |
-| Frontend CURSOR №1 з виправленнями планшета | база приймання | `78b241e9b0ce17ffd1c0b699175fb23917e30aa0` |
-| Simulator Owner CURSOR №2 | `feature/ugv-beta1-local-simulator` | `13614343f7c2d4f5a8bb9bfc215aabb96393b118` |
+| Гальмівна логіка | `feature/ugv-beta1-brake-control` | `d61407acf1521354b50633e708a92e5cee1f6d5f` |
+| Інженерний Backend | `feature/ugv-beta1-brake-engineering` | `41ddf2b90c0a8d7850f94391ff8a42468b5c709b` |
+| Інженерний Frontend | `feature/ugv-beta1-brake-engineering-hmi` | `a6af0b2f8b3257260d18c4de28d3a4ef769480af` |
+| Simulator Owner | інтегрований DEMO | окремі PWM SERVO5/SERVO6 |
 | Linux-обгортка | `BETA1-LINUX/` | цей пакет |
 
 Контрольні суми файлів пакета: `SHA256SUMS`.
+
+Калібрування гальм зберігається у `brakes.sqlite` каталогу `BETA1_DATA`.
 
 ## Служби
 

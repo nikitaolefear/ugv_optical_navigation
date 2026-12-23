@@ -65,19 +65,22 @@ fi
 if [[ ! -f "$ETC/tokens.env" ]]; then
   python3 "$ROOT/BETA1-LINUX/bin/generate_tokens.py" "$ETC/tokens.env"
 fi
-# Split role files so Frontend never receives engineer/simulator tokens.
-python3 - "$ETC/tokens.env" "$ETC/operator.env" "$ETC/simulator.env" <<'PY'
+# Split role files. Frontend receives operator and engineer tokens in process
+# environment only. Simulator token stays with the isolated Owner.
+python3 - "$ETC/tokens.env" "$ETC/operator.env" "$ETC/engineer.env" "$ETC/simulator.env" <<'PY'
 import sys
 from pathlib import Path
-src, operator_path, simulator_path = map(Path, sys.argv[1:])
+src, operator_path, engineer_path, simulator_path = map(Path, sys.argv[1:])
 vals = {}
 for line in src.read_text(encoding="utf-8").splitlines():
     if "=" in line:
         k, v = line.split("=", 1)
         vals[k] = v
 operator_path.write_text("BETA_OPERATOR=" + vals["BETA_OPERATOR"] + "\n", encoding="utf-8")
+engineer_path.write_text("BETA_ENGINEER=" + vals["BETA_ENGINEER"] + "\n", encoding="utf-8")
 simulator_path.write_text("BETA_SIMULATOR=" + vals["BETA_SIMULATOR"] + "\n", encoding="utf-8")
 operator_path.chmod(0o600)
+engineer_path.chmod(0o600)
 simulator_path.chmod(0o600)
 src.chmod(0o600)
 PY
@@ -93,8 +96,8 @@ if [[ -z "$STAGING" ]]; then
     useradd --system --home /var/lib/ugv-beta1 --shell /usr/sbin/nologin ugvbeta1
   fi
   chown -R ugvbeta1:ugvbeta1 "$VAR"
-  chown root:ugvbeta1 "$ETC/tokens.env" "$ETC/operator.env" "$ETC/simulator.env" "$ETC/demo.env"
-  chmod 0640 "$ETC/demo.env" "$ETC/tokens.env" "$ETC/operator.env" "$ETC/simulator.env"
+  chown root:ugvbeta1 "$ETC/tokens.env" "$ETC/operator.env" "$ETC/engineer.env" "$ETC/simulator.env" "$ETC/demo.env"
+  chmod 0640 "$ETC/demo.env" "$ETC/tokens.env" "$ETC/operator.env" "$ETC/engineer.env" "$ETC/simulator.env"
   python3 -m venv "$PREFIX/BETA1-LINUX/.venv"
   "$PREFIX/BETA1-LINUX/.venv/bin/pip" install -r "$PREFIX/BETA1-LINUX/requirements.txt"
   systemctl daemon-reload

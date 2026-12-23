@@ -27,6 +27,7 @@ print("phase", state.get("phase"))
 print("stop", state.get("stop"))
 print("service", state.get("service"))
 print("traction_allowed", state.get("traction_allowed"))
+print("engineering_active", state.get("engineering_active"))
 print("position_m", (state.get("telemetry") or {}).get("position_m"))
 if state.get("transport") != "DEMO":
     raise SystemExit("STATUS_FAIL transport")
@@ -40,5 +41,22 @@ owner_code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/b
 echo "frontend_owner_http $owner_code"
 if [[ "$owner_code" != "403" ]]; then
   echo "STATUS_FAIL owner endpoint must stay forbidden on Frontend" >&2
+  exit 1
+fi
+eng_session="$(curl -s http://127.0.0.1:8765/hmi/engineering/session || true)"
+echo "frontend_engineering_session $eng_session"
+"$PYTHON" - "$eng_session" <<'PY'
+import json, sys
+payload = json.loads(sys.argv[1] or "{}")
+if payload.get("engineer_login_available") is not True:
+    raise SystemExit("STATUS_FAIL engineering login unavailable")
+if payload.get("authorized") is True:
+    raise SystemExit("STATUS_FAIL engineering session must start unauthorized")
+print("ENGINEERING_LOGIN_AVAILABLE")
+PY
+if [[ -f "$BETA1_DATA/brakes.sqlite" ]]; then
+  echo "calibration_sqlite present"
+else
+  echo "STATUS_FAIL brakes.sqlite missing" >&2
   exit 1
 fi

@@ -1,4 +1,6 @@
-# Operator Frontend. Injects only the operator token. Forbids /owner/*.
+# Operator Frontend. Injects the operator token for operator routes.
+# Engineer token is loaded only into the Frontend process for loopback login.
+# Simulator token is not given to Frontend. Forbids /owner/*.
 [Unit]
 Description=UGV Web HMI Beta 1.0 DEMO Frontend
 After=ugv-beta1-backend.service
@@ -12,6 +14,7 @@ WorkingDirectory=/opt/ugv-beta1/hmi/beta1-frontend
 EnvironmentFile=/etc/ugv-beta1/demo.env
 Environment=BETA_OPERATOR_FILE=/etc/ugv-beta1/operator.env
 EnvironmentFile=/etc/ugv-beta1/operator.env
+EnvironmentFile=/etc/ugv-beta1/engineer.env
 ExecStart=/opt/ugv-beta1/BETA1-LINUX/bin/start-frontend.sh
 Restart=on-failure
 RestartSec=3
