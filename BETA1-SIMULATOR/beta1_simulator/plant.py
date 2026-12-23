@@ -7,6 +7,7 @@ automatic resume. Never opens serial, CAN, or MAVLink.
 from __future__ import annotations
 
 import math
+from uuid import uuid4
 import time
 from typing import Any
 
@@ -22,6 +23,7 @@ def now_ms() -> int:
 
 class Plant:
     def __init__(self, profile: dict, clock=now_ms):
+        self.boot_id = uuid4().hex
         self.profile = profile
         self.clock = clock
         self.min_m = float(profile["min_m"])
@@ -37,7 +39,7 @@ class Plant:
         self.service = False
         self.stop_latched = False
         self.hold = True
-        self.brake = "APPLY"
+        self.brake = self.confirmed_brake = "APPLY"
         self.inhibit = False
         self.watchdog_ok = True
         self.estop = False
@@ -113,13 +115,18 @@ class Plant:
         if not request:
             self.note_link(False)
             return
+        if self.clock() - self.last_request_ms > 300:
+            self.note_link(False)
         self.note_link(True)
-        self.service = bool(request.get("service"))
+        # Only acknowledged transitions can enter service or release a brake.
+        # A fresh Owner must never adopt RELEASE from a stale level request.
+        if not request.get("service") and not request.get("pending"):
+            self.service = False
         if request.get("stop"):
             self._latch_stop()
         brake = request.get("brake")
-        if brake in ("APPLY", "RELEASE") and not self._busy_pending():
-            self._set_brake(brake)
+        if brake == "APPLY" and not self._busy_pending():
+            self.brake = "APPLY"
         plan = None
         pending = request.get("pending") or {}
         if isinstance(pending, dict):
@@ -142,6 +149,9 @@ class Plant:
         if self.clock() - self.last_request_ms > 300:
             self.watchdog_ok = False
             self._coast_stop()
+        if (self.estop or self.inhibit or self.faults["vesc_fault"]
+                or (not self.hold and (not self.localized or not self.oriented))):
+            self._latch_stop()
         cmd = 0.0 if self._traction_blocked() else getattr(self, "_command_velocity", 0.0)
         self._integrate(cmd, dt)
         if self.pending_ack and self.pending_ack.get("ok") is None and self._action_complete(
@@ -202,12 +212,13 @@ class Plant:
 
     def _coast_stop(self) -> None:
         self._command_velocity = 0.0
-
-    def _set_brake(self, brake: str) -> None:
-        if self.stop_latched and brake == "RELEASE":
-            return
-        if self.service or not self.armed or brake == "APPLY":
-            self.brake = brake
+        if not self.service:
+            if not self.hold or not self.stopped():
+                self._latch_stop()
+            self.brake = "APPLY"
+        elif (self.stop_latched or self.estop or self.inhibit or self.faults["vesc_fault"]
+              or self.brake not in ("APPLY", "RELEASE")):
+            self._latch_stop()
 
     def _traction_blocked(self) -> bool:
         return (
@@ -231,12 +242,13 @@ class Plant:
         self.pending_ack = {"id": ident, "action": action, "ok": None}
         if action == "STOP":
             self._latch_stop()
-            self.faults["stop"] = True
+            # The independent injected STOP fault is cleared only by its source.
         elif action == "ARM":
-            if self.stopped() and not self.service and self.brake == "APPLY":
+            if (self.stopped() and not self.armed and not self.service and self.brake == "APPLY"
+                    and self.frame_flags()["safe"] and not self.faults["stop"]):
                 self.armed = True
                 self.stop_latched = False
-                self.faults["stop"] = False
+                # Explicit ARM after DISARM clears the command latch.
                 self.hold = True
             else:
                 self.pending_ack["ok"] = False
@@ -246,7 +258,8 @@ class Plant:
             self.brake = "APPLY"
             self._command_velocity = 0.0
         elif action == "SERVICE_ON":
-            if (not self.armed) and self.stopped() and not self.stop_latched:
+            if (not self.armed and self.stopped() and not self.stop_latched
+                    and self.frame_flags()["safe"]):
                 self.service = True
                 self.brake = "RELEASE"
                 self.hold = True
@@ -258,7 +271,7 @@ class Plant:
         elif action == "APPLY":
             self.brake = "APPLY"
         elif action == "RELEASE":
-            if self.service and not self.armed and not self.stop_latched:
+            if self.service and not self.armed and not self.stop_latched and self.frame_flags()["safe"]:
                 self.brake = "RELEASE"
             else:
                 self.pending_ack["ok"] = False
@@ -268,6 +281,7 @@ class Plant:
                 and self.stopped()
                 and not self.service
                 and not self.stop_latched
+                and self.localized and self.oriented and self.frame_flags()["safe"]
                 and not request.get("stop")
             ):
                 self.hold = False
@@ -285,7 +299,7 @@ class Plant:
         if action in ("STOP", "DISARM", "PAUSE", "CANCEL", "COMPLETE", "SERVICE_OFF", "APPLY"):
             return self.stopped() and self.brake == "APPLY"
         if action in ("SERVICE_ON", "RELEASE"):
-            return (not self.armed) and self.brake == "RELEASE" and self.stopped()
+            return (not self.armed) and self.brake == "RELEASE" and (action == "RELEASE" or self.stopped())
         if action == "ARM":
             return self.armed and self.stopped()
         if action in ("START", "RESUME"):

@@ -45,7 +45,7 @@ class OwnerClient:
 
     def _get(self, path: str) -> dict:
         req = urllib.request.Request(self.backend + path, headers=self._headers())
-        with urllib.request.urlopen(req, timeout=1.0) as resp:
+        with urllib.request.urlopen(req, timeout=0.12) as resp:
             return json.load(resp)
 
     def _post(self, path: str, body: dict) -> dict:
@@ -53,34 +53,45 @@ class OwnerClient:
         req = urllib.request.Request(
             self.backend + path, data=data, headers=self._headers(), method="POST"
         )
-        with urllib.request.urlopen(req, timeout=1.0) as resp:
+        with urllib.request.urlopen(req, timeout=0.12) as resp:
             raw = resp.read()
             return json.loads(raw.decode("utf-8") or "{}")
+
+    def _lost(self) -> None:
+        # Do not hold a newly issued RELEASE if publishing its ACK failed.
+        if self.plant.service and self.plant.confirmed_brake != "RELEASE":
+            self.plant.brake = "APPLY"
+        self.plant.note_link(False)
 
     def step(self) -> dict | None:
         with self.lock:
             if self.plant.faults["link_loss"]:
-                self.plant.note_link(False)
+                self._lost()
                 self.plant.tick(self.period_s)
                 self.last_error = "LINK_LOSS"
                 return None
             try:
                 request = self._get("/api/beta1/owner/request")
-                self.plant.apply_request(request)
+                # Publish a protected boot frame before accepting any old request.
+                pending = request.get("pending") or {}
+                if self.frames or pending.get("action") == "STOP":
+                    self.plant.apply_request(request)
                 self.plant.tick(self.period_s)
                 if self.plant.faults["stale_telemetry"]:
+                    self._lost()
                     self.last_error = "STALE_TELEMETRY"
                     return None
                 ts = max(self.last_ts + 1, int(time.time() * 1000))
                 ack = self.plant.consume_ack()
                 frame = build_frame(self.plant, ts_ms=ts, ack=ack)
                 self._post("/api/beta1/owner/frame", frame)
+                self.plant.confirmed_brake = frame["brake"]
                 self.last_ts = ts
                 self.frames += 1
                 self.last_error = ""
                 return frame
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
-                self.plant.note_link(False)
+                self._lost()
                 self.plant.tick(self.period_s)
                 self.last_error = type(exc).__name__
                 return None

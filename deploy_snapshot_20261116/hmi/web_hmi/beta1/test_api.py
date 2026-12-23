@@ -55,7 +55,7 @@ class API(unittest.TestCase):
         self.assertFalse(self.call("state")["armed"])
         self.frame(p, armed=True)
         self.assertFalse(self.call("state")["traction_allowed"])
-        self.frame(self.cmd("START"))
+        self.frame(self.cmd("START"), brake="RELEASE")
 
     def test_navigation(self):
         self.frame()
@@ -72,15 +72,15 @@ class API(unittest.TestCase):
     def test_motion(self):
         self.start()
         self.assertLess(self.call("state")["velocity_mps"],0)
-        self.frame(self.cmd("PAUSE"))
+        self.frame(self.cmd("PAUSE"), brake="APPLY")
         self.frame(stopped=False,speed_mps=.1)
         self.cmd("RESUME",409)
         self.frame(stopped=True,speed_mps=0)
-        self.frame(self.cmd("RESUME"))
+        self.frame(self.cmd("RESUME"), brake="RELEASE")
         self.frame(position_m=8)
         p = self.call("owner/request",role="simulator")["pending"]
         self.assertEqual(p["action"], "COMPLETE")
-        self.frame(p)
+        self.frame(p, brake="APPLY")
         self.assertEqual(self.call("state")["phase"], "COMPLETE")
         self.cmd("START",409)
         self.j.queue.join()
@@ -100,7 +100,7 @@ class API(unittest.TestCase):
 
     def test_cancel(self):
         self.start()
-        self.frame(self.cmd("CANCEL"))
+        self.frame(self.cmd("CANCEL"), brake="APPLY")
         self.assertEqual(self.call("state")["phase"], "CANCELLED")
         self.frame(self.cmd("DISARM"), armed=False)
         self.assertFalse(self.call("state")["armed"])

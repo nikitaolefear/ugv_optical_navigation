@@ -42,7 +42,7 @@ def build_frame(plant: Plant, *, ts_ms: int | None = None, ack: dict | None = No
         "mavlink": _sub(ts, rx=80, tx=40, hz=10.0, command_ack=True),
         "elrs": _sub(ts, channels=[1500] * 8, failsafe=False, rx=200, tx=0),
         "wifi": _sub(ts, rssi=-48, rssi_dbm=-48, heartbeat=True),
-        "owner": _sub(ts, heartbeat=True, watchdog_ok=plant.watchdog_ok),
+        "owner": _sub(ts, boot_id=plant.boot_id, heartbeat=True, watchdog_ok=plant.watchdog_ok),
         "safety": _sub(ts, failsafe=plant.estop, gpio17=not plant.estop,
                        inhibit=plant.inhibit, stop=plant.stop_latched),
         "traction": _sub(ts, duty=round(duty, 4), allowed=not plant._traction_blocked()),

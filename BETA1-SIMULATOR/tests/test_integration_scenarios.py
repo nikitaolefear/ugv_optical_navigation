@@ -16,11 +16,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 BACKEND_ROOT = Path(os.environ.get(
     "BETA1_BACKEND_ROOT",
-    r"C:\Users\user\UGV-Day30\beta1-hmi-backend\deploy_snapshot_20261116\hmi\web_hmi",
+    str(HERE.parent / "deploy_snapshot_20261116/hmi/web_hmi"),
 ))
 PYTHON = os.environ.get(
     "BETA1_PYTHON",
-    str(Path(r"C:\Users\user\UGV-Day30\beta1-hmi-backend\.venv\Scripts\python.exe")),
+    sys.executable,
 )
 if not Path(PYTHON).is_file():
     PYTHON = sys.executable

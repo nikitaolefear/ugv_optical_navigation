@@ -80,6 +80,10 @@ class Controller:
         age = self.age()
         return age is not None and 0 <= age <= 500
 
+    def pwm_mismatch(self):
+        left, right = self.frame.get("pwm_l_us"), self.frame.get("pwm_r_us")
+        return left is not None and right is not None and left != right
+
     def located(self):
         f = self.frame
         return self.fresh() and f["localized"] and f["oriented"] and self.inside(f["position_m"])
@@ -150,11 +154,11 @@ class Controller:
         allowed = {
             "ARM": idle and not self.service and stopped and self.safe() and not f["armed"],
             "DISARM": True,
-            "SERVICE_ON": idle and stopped and self.safe() and not f["armed"]
+            "SERVICE_ON": idle and stopped and f["brake"] == "APPLY" and self.safe() and not f["armed"]
                           and not self.service and not self.stop,
             "SERVICE_OFF": self.service,
             "APPLY": self.service,
-            "RELEASE": self.service and self.safe() and not self.stop and not f["armed"],
+            "RELEASE": self.service and self.safe() and f["brake"] in ("APPLY", "RELEASE") and not self.stop and not f["armed"],
             "CANCEL": self.phase in ACTIVE | {"READY"},
             "PAUSE": self.phase == "RUNNING",
             "START": self.phase == "READY",
@@ -164,7 +168,8 @@ class Controller:
         check(not self.pending and allowed[action], "blocked", 409)
         if action in ("START", "RESUME"):
             check(stopped and self.admitted and self.safe() and self.located()
-                  and f["armed"] and not self.stop and not self.service, "no_permit", 409)
+                  and f["armed"] and f["brake"] == "APPLY" and not self.pwm_mismatch()
+                  and not self.stop and not self.service, "no_permit", 409)
         if action == "DISARM":
             self.admitted = False
         return self.issue(action, actor)
@@ -181,7 +186,7 @@ class Controller:
         if a in ("ARM", "START", "RESUME"):
             ok &= f["armed"] and self.safe() and f["stopped"]
         if a in ("START", "RESUME"):
-            ok &= self.located() and self.admitted and not self.stop
+            ok &= self.located() and self.admitted and not self.stop and f["brake"] == "RELEASE"
         if a in ("SERVICE_ON", "RELEASE"):
             ok &= self.safe() and not f["armed"] and not self.stop and f["brake"] == "RELEASE"
         if a == "SERVICE_ON":
@@ -233,14 +238,34 @@ class Controller:
         if self.fresh() and self.frame["estop"] and not self.stop:
             self.halt("estop")
             return
-        if action and self.clock()-self.pending["ts_ms"] > 2000:
+        # A missing frame is not an emergency in confirmed manual transport.
+        # Never replay an unconfirmed release after a gap.
+        if self.service and not self.stop and not self.fresh() and action in (None, "RELEASE"):
+            if action:
+                self.ack = dict(self.pending, ok=False, reason="link_loss", confirmed_ms=self.clock())
+                self.emit(self.pending["actor"], "ack", self.ack)
+                self.pending = None
+            self.velocity = 0
+            return
+        if (action == "RELEASE" and self.service and self.frame["brake"] == "APPLY"
+                and self.clock()-self.pending["ts_ms"] > 2000):
+            self.ack = dict(self.pending, ok=False, reason="timeout", confirmed_ms=self.clock())
+            self.emit(self.pending["actor"], "ack", self.ack)
+            self.pending = None
+            self.brake = "APPLY"
+        elif action and self.clock()-self.pending["ts_ms"] > 2000:
             self.halt("timeout")
-        elif self.service and not self.stop and (not self.safe() or self.frame["armed"]):
+        elif self.service and not self.stop and self.fresh() and (
+                not self.safe() or self.frame["armed"] or self.frame["brake"] is None
+                or (not action and self.frame["brake"] != self.brake)):
             self.halt("service_interlock")
         elif self.admitted and (not self.safe() or not self.frame["armed"]):
             self.halt("lost_permit")
         elif (self.phase in ACTIVE or action in ("START", "RESUME")) and not self.located():
             self.halt("lost_position")
+        elif self.phase == "RUNNING" and not action and (
+                self.frame["brake"] != "RELEASE" or self.pwm_mismatch()):
+            self.halt("brake_interlock")
         elif action in ("ARM", "SERVICE_ON", "RELEASE") and not self.safe():
             self.halt("unsafe")
 
@@ -261,6 +286,15 @@ class Controller:
         if ack is not None:
             check(type(ack) is dict and type(ack.get("id")) is str and type(ack.get("ok")) is bool)
         prev, self.frame = self.frame, f
+        owner = f["data"].get("owner", {})
+        old_boot = prev.get("data", {}).get("owner", {}).get("boot_id")
+        local_stop = f["data"].get("safety", {}).get("stop")
+        if old_boot and old_boot != owner.get("boot_id"):
+            self.service = False
+            self.service_since = None
+            self.halt("owner_restart")
+        elif local_stop and not self.stop:
+            self.halt("owner_stop")
         keys = ("estop", "watchdog_ok", "inhibit", "safe", "localized", "oriented")
         if any(prev.get(k) != f[k] for k in keys):
             self.emit("owner", "safety", {k:f[k] for k in keys})
