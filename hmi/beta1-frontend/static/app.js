@@ -73,12 +73,13 @@ function ownSource(payload, name) {
   return {view, item};
 }
 function powerSource(name) {
-  const fromTel = ownSource(telemetrySnap, name);
-  const fromState = ownSource(state, name);
-  const view = fromTel.view || fromState.view || null;
-  const item = fromTel.item || fromState.item || null;
+  // Use one coherent response, never combine status from one frame with
+  // measurements from another. The state response is the authoritative
+  // snapshot for this render; telemetry is only a fallback.
+  const payload = state || telemetrySnap;
+  const {view, item} = ownSource(payload, name);
   const raw = (view && view.status) || (item && item.status) || 'UNKNOWN';
-  const status = POWER_STATUS_UK[raw] ? raw : 'UNKNOWN';
+  const status = Object.prototype.hasOwnProperty.call(POWER_STATUS_UK, raw) ? raw : 'UNKNOWN';
   const measurements = Object.assign({}, item || {}, view || {});
   return {name, status, view: measurements, power: view, data: item};
 }
@@ -96,6 +97,7 @@ function powerStatusCls(status) {
 function powerMeasure(src, key, digits, unit) {
   if (!src) return 'Невідомо';
   if (src.status === 'STALE') return 'Дані застаріли';
+  if (src.status === 'UNKNOWN') return 'Невідомо';
   const item = src.view;
   if (!item || item[key] === null || item[key] === undefined || item[key] === '') {
     return src.status === 'UNKNOWN' ? 'Невідомо' : 'НЕВІДОМО';
@@ -307,8 +309,8 @@ function metricGrid(pairs) {
   ).join('') + '</div>';
 }
 function renderTelemetry() {
-  const payload = telemetrySnap || state || {};
-  const t = payload.telemetry || state.telemetry || {};
+  const payload = state || telemetrySnap || {};
+  const t = payload.telemetry || {};
   const d = t.data || {};
   const batt = powerSource('battery');
   const vescC = powerSource('vesc_c');
@@ -444,7 +446,9 @@ function renderChrome() {
 async function refresh() {
   try {
     state = await UgvAdapter.state();
-    try { telemetrySnap = await UgvAdapter.telemetry(); } catch (_) { telemetrySnap = state; }
+    // State already contains power and telemetry from the same Owner frame.
+    // Avoid a second asynchronous read that can mix different timestamps.
+    telemetrySnap = state;
     online = true;
     missions = await UgvAdapter.missions('');
     fillMarkers();
