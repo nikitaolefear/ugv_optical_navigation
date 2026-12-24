@@ -48,6 +48,7 @@ class Controller:
         self.brake = "APPLY"
         self.run = None
         self.eng = None
+        self.stop_diagnostic = self.last_stop_diagnostic = None
 
     def inside(self, x):
         return number(x) and self.lo <= x <= self.hi
@@ -141,7 +142,38 @@ class Controller:
                       duration_ms=self.clock()-self.run["start_ms"]))
             self.run = None
 
-    def halt(self, reason, actor="system"):
+    def stop_snapshot(self, reason, actor, rejection_code=None):
+        """Fixed, read-only diagnostic fields from before the STOP mutation."""
+        f, p, a = self.frame, self.pending, self.ack
+        cycle = getattr(self, "cycle", None)
+        snapshot = dict(reason=reason, actor=actor, ts_ms=self.clock(),
+                        phase=self.phase, fresh=self.fresh(), age_ms=self.age(),
+                        admitted=self.admitted, service=self.service,
+                        pending_action=p["action"] if p else None,
+                        pending_age_ms=self.clock()-p["ts_ms"] if p else None,
+                        last_ack_action=a.get("action") if a else None,
+                        last_ack_ok=a.get("ok") if a else None,
+                        brake_requested=self.brake, brake_reported=f.get("brake"),
+                        **{k: f.get(k) for k in FLAGS + ["position_m", "speed_mps",
+                                                         "pwm_l_us", "pwm_r_us"]})
+        data = f.get("data", {})
+        local_stop = data.get("safety", {}).get("stop")
+        snapshot["owner_stop"] = local_stop if type(local_stop) is bool else None
+        for source in ("vesc_c", "vesc_d"):
+            fault = data.get(source, {}).get("fault")
+            snapshot[source + "_fault"] = fault if number(fault) or type(fault) is bool else None
+        if rejection_code is not None:
+            snapshot["rejection_code"] = rejection_code
+        if cycle:
+            snapshot["cycle"] = {k: cycle[k] for k in ("completed", "repeats", "leg")}
+        return snapshot
+
+    def halt(self, reason, actor="system", rejection_code=None):
+        diagnostic = None
+        if not self.stop or self.stop_diagnostic is None:
+            diagnostic = self.stop_diagnostic = self.stop_snapshot(reason, actor, rejection_code)
+            if reason != "restart":
+                self.last_stop_diagnostic = diagnostic
         if self.pending:
             self.ack = dict(self.pending, ok=False, reason=reason, confirmed_ms=self.clock())
             if self.pending["action"] == "ENGINEERING":
@@ -156,7 +188,10 @@ class Controller:
         self.velocity = 0
         self.brake = "APPLY"
         self.finish(reason)
-        self.emit(actor, "stop", dict(reason=reason, superseded=self.pending and self.pending["id"]))
+        details = dict(reason=reason, superseded=self.pending and self.pending["id"])
+        if diagnostic is not None:
+            details["diagnostic"] = diagnostic
+        self.emit(actor, "stop", details)
         return self.issue("STOP", actor)
 
     def command(self, action, actor):
@@ -225,6 +260,7 @@ class Controller:
             return
         if a == "ARM":
             self.stop, self.admitted = False, True
+            self.stop_diagnostic = None
         elif a in ("START", "RESUME"):
             plan = self.plan()
             if a == "START":
@@ -391,6 +427,8 @@ class Controller:
                     profile=self.profile, defaults=self.defaults,
                     confirmed_brake=f.get("brake") if fresh else None)
         result["engineering_active"] = bool(self.eng and self.eng.active)
+        result["stop_diagnostic"] = self.stop_diagnostic
+        result["last_stop_diagnostic"] = self.last_stop_diagnostic
         result["power"] = power
         result["deployment"] = deployment_view()
         for key in ("ack", "pending"):

@@ -86,3 +86,27 @@ test('DEMO cycle UI is opt-in and shows progress or stale status', async () => {
   assert.equal(h.el('m-cycle-card').classList.hidden, true);
   assert.equal(h.el('h-cycle-card').classList.hidden, true);
 });
+
+test('STOP shows first cause and retains incident separately after restart or link loss', async () => {
+  const h = harness();
+  const base = frame({status:'OK'}, {status:'IDLE'}, {status:'IDLE'});
+  const incident = {reason:'lost_permit', ts_ms:1000, fresh:false, age_ms:501,
+    cycle:{completed:17, repeats:20, leg:'RETURN'}};
+  h.adapter.state = async () => ({...base, stop:true, phase:'STOPPED',
+    stop_diagnostic:incident, last_stop_diagnostic:incident});
+  await h.refresh();
+  assert.match(h.el('h-stop-diagnostic').textContent, /Втрачено дозвіл.*501 мс.*17\/20/);
+  assert.equal(h.el('h-last-stop').classList.hidden, true);
+  h.adapter.state = async () => { throw Error('offline'); };
+  await h.refresh();
+  assert.match(h.el('h-stop-diagnostic').textContent, /без зв’язку/);
+  h.adapter.state = async () => ({...base, stop:true, stop_diagnostic:{reason:'restart',ts_ms:2000},
+    last_stop_diagnostic:incident});
+  await h.refresh();
+  assert.match(h.el('h-stop-diagnostic').textContent, /Перезапуск Backend/);
+  assert.match(h.el('h-last-stop').textContent, /Останній інцидент.*Втрачено дозвіл/);
+  h.adapter.state = async () => ({...base, stop:false, stop_diagnostic:null,last_stop_diagnostic:incident});
+  await h.refresh();
+  assert.equal(h.el('h-stop-diagnostic').classList.hidden, true);
+  assert.match(h.el('h-last-stop').textContent, /Останній інцидент/);
+});

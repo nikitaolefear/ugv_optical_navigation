@@ -217,3 +217,30 @@ operation містить тіло POST. target_us, calibration, exit, boot_id, l
 передає тільки Backend. Owner повертає штатний ack={id,ok} у кадрі.
 STOP передає калібрування лише через /owner/request. Ревізії та request_id
 зберігаються між запусками. Незавершена команда не відновлюється.
+
+### Діагностика STOP (DEMO)
+
+`GET /state` та `GET /telemetry` мають два додаткові поля:
+
+- `stop_diagnostic`: знімок при першому STOP поточного latch або null.
+  Повторне STOP/відмова не підміняють первинну причину. Лише чинне
+  підтвердження ARM, яке і раніше знімало STOP, очищає активний знімок.
+- `last_stop_diagnostic`: останній знімок STOP, окрім перезапуску,
+  або null. Зберігається в окремому записі SQLite незалежно від ротації
+  журналу. При перезапуску активною причиною є restart, попередній
+  інцидент показаний окремо. Жодна місія не відновлюється автоматично.
+
+Знімок містить reason, actor, ts_ms, phase, fresh, age_ms, admitted,
+service, pending_action, pending_age_ms, last_ack_action, last_ack_ok,
+brake_requested, brake_reported, виміряні position_m/speed_mps, PWM,
+прапорці безпеки останнього кадру, owner_stop, числові/логічні коди
+vesc_c_fault/vesc_d_fault та (за наявності) cycle з completed/repeats/leg.
+Для cycle_interlock фіксується rejection_code з чинної перевірки.
+Невідомі виміри null; при fresh=false значення є історичними, не поточними.
+Причина означає першу зафіксовану умову STOP Backend, а не доведену фізичну
+першопричину. Поля не беруть участі в допусках або керуванні.
+
+Перший STOP має details.diagnostic у журналі stop та в структурованому
+експорті ZIP. Запис асинхронний, як інші події: за аварійної втрати
+живлення до commit або переповнення черги збереження не гарантоване
+(контроль log.lost). Тест перезапуску виконується після штатного запису.

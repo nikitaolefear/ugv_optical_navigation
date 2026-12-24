@@ -43,10 +43,10 @@ class DemoCycleController(Controller):
         self.cycle_event("READY")
         return dict(plan=plan, cycle=dict(self.cycle))
 
-    def halt(self, reason, actor="system"):
+    def halt(self, reason, actor="system", rejection_code=None):
         if self.cycle_active():
             self.cycle_event("STOPPED", reason)
-        return super().halt(reason, actor)
+        return super().halt(reason, actor, rejection_code)
 
     def command(self, action, actor):
         initial = self.cycle_active() and self.cycle["status"] == "READY" and action == "START"
@@ -88,8 +88,8 @@ class DemoCycleController(Controller):
                                 map_id=self.profile["map_id"], m=target,
                                 params=dict(cycle["params"])))
             super().command("START", "demo_cycle")
-        except Rejected:
-            self.halt("cycle_interlock")
+        except Rejected as exc:
+            self.halt("cycle_interlock", rejection_code=exc.args[0])
             return
         self.cycle_event("RUNNING")
 

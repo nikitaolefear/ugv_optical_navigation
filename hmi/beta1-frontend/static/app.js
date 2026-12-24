@@ -245,7 +245,42 @@ function renderCycle() {
     : 'Поточний стан не підтверджено';
 }
 
+const STOP_REASON_UK = {
+  STOP: 'Команда STOP', estop: 'Аварійний STOP', lost_permit: 'Втрачено дозвіл',
+  lost_position: 'Втрачено позицію', brake_interlock: 'Блокування гальм',
+  unsafe: 'Небезпечний стан', timeout: 'Таймаут підтвердження',
+  owner_restart: 'Перезапуск Owner', owner_stop: 'STOP від Owner',
+  owner_rejected: 'Owner відхилив команду', overshoot: 'Вихід за ціль',
+  outside_tolerance: 'Поза допуском', service_interlock: 'Блокування SERVICE',
+  engineering_client_timeout: 'Таймаут інженерного клієнта',
+  engineering_interlock: 'Інженерне блокування', engineering_rejected: 'Інженерну команду відхилено',
+  cycle_interlock: 'Блокування циклу', restart: 'Перезапуск Backend'
+};
+
+function stopDiagnosticText(d) {
+  const reason = Object.prototype.hasOwnProperty.call(STOP_REASON_UK, d.reason) ? STOP_REASON_UK[d.reason] : 'Невідома причина';
+  const parts = [reason + ' (' + d.reason + ')'];
+  if (Number.isFinite(d.age_ms)) parts.push('кадр ' + d.age_ms + ' мс');
+  if (d.fresh === false) parts.push('кадр неактуальний');
+  if (d.pending_action) parts.push('очікувалось ' + d.pending_action);
+  if (d.rejection_code) parts.push('відмова ' + d.rejection_code);
+  if (d.cycle) parts.push('цикли ' + d.cycle.completed + '/' + d.cycle.repeats);
+  return parts.join(' · ');
+}
+
+function renderStopDiagnostic() {
+  const current = state.stop && state.stop_diagnostic;
+  const last = state.last_stop_diagnostic;
+  const active = el('h-stop-diagnostic'), history = el('h-last-stop');
+  active.classList.toggle('hidden', !current);
+  active.textContent = current ? (online ? 'Причина STOP: ' : 'Збережена причина (без зв’язку): ') + stopDiagnosticText(current) : '';
+  const showLast = !!last && (!current || current.ts_ms !== last.ts_ms || current.reason !== last.reason);
+  history.classList.toggle('hidden', !showLast);
+  history.textContent = showLast ? 'Останній інцидент: ' + stopDiagnosticText(last) : '';
+}
+
 function renderHome() {
+  renderStopDiagnostic();
   renderCycle();
   const t = state.telemetry || {};
   const batt = powerSource('battery');

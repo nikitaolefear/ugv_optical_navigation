@@ -28,6 +28,7 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
         c = Controller(profile, journal.emit)
     eng = c.eng = Engineering(c, root)
     if restart:
+        c.last_stop_diagnostic = journal.last_stop()
         c.halt("restart")
     if library.get("map_id") == profile["map_id"]:
         c.defaults = c.params(library["defaults"])

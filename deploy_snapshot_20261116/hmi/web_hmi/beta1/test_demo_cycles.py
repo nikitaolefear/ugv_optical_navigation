@@ -97,11 +97,29 @@ class DemoCycles(unittest.TestCase):
         state = self.call("state")
         self.assertEqual(state["cycle"]["status"], "STOPPED")
         self.assertEqual(state["cycle"]["completed"], 0)
+        d = state["stop_diagnostic"]
+        self.assertEqual(d["reason"], "STOP")
+        self.assertEqual(d["pending_action"], "START")
+        self.assertEqual(d["cycle"], dict(completed=0, repeats=2, leg="RETURN"))
         self.assertTrue(state["stop"])
         self.cmd("START", 409)
         self.cmd("RESUME", 409)
         self.frame()
         self.assertIsNone(self.call("state")["pending"])
+
+    def test_cycle_interlock_records_rejection_code(self):
+        self.start()
+        self.frame(position_m=2.5)
+        p = self.call("state")["pending"]
+        self.assertEqual(p["action"], "COMPLETE")
+        self.frame(p, brake="APPLY", pwm_l_us=999, pwm_r_us=1000)
+        state = self.call("state")
+        self.assertTrue(state["stop"])
+        self.assertFalse(state["traction_allowed"])
+        d = state["stop_diagnostic"]
+        self.assertEqual(d["reason"], "cycle_interlock")
+        self.assertEqual(d["rejection_code"], "no_permit")
+        self.assertEqual((d["pwm_l_us"], d["pwm_r_us"]), (999, 1000))
 
     def test_invalid_plan_and_home_gate(self):
         self.frame()

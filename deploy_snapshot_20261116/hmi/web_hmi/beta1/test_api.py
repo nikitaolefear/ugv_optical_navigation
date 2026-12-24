@@ -186,6 +186,61 @@ class API(unittest.TestCase):
         self.assertEqual(state["ack"]["reason"],"timeout")
         self.assertIsNone(state["armed"])
 
+    def test_stop_diagnostic_first_cause_and_restart(self):
+        self.start()
+        self.t += 501
+        state = self.call("state")
+        d = state["stop_diagnostic"]
+        self.assertEqual(d["reason"], "lost_permit")
+        self.assertEqual(d["phase"], "RUNNING")
+        self.assertEqual(d["age_ms"], 501)
+        self.assertFalse(d["fresh"])
+        self.assertTrue(d["armed"])
+        self.assertTrue(d["admitted"])
+        self.assertFalse(state["traction_allowed"])
+        self.assertEqual(state["brake"], "APPLY")
+        self.cmd("STOP")
+        self.assertEqual(self.call("telemetry")["stop_diagnostic"], d)
+        self.j.queue.join()
+        stops = self.call("logs/operator?category=stop")
+        self.assertEqual(stops[0]["details"]["diagnostic"], d)
+        self.assertNotIn("diagnostic", stops[1]["details"])
+        z = zipfile.ZipFile(io.BytesIO(self.call("logs/engineering?format=zip", role="engineer")))
+        self.assertTrue(any(r.get("diagnostic") == d for r in
+                           map(json.loads, z.read("events.jsonl").splitlines())))
+        # Retained incident survives even after the original event rotates.
+        self.j.capacity = 1
+        self.frame()
+        self.j.queue.join()
+        self.assertEqual(self.call("logs/operator?category=stop"), [])
+        self.close()
+        self.open()
+        state = self.call("state")
+        self.assertEqual(state["stop_diagnostic"]["reason"], "restart")
+        self.assertEqual(state["last_stop_diagnostic"], d)
+        self.assertFalse(state["traction_allowed"])
+        self.close()
+        self.open()
+        self.assertEqual(self.call("state")["last_stop_diagnostic"], d)
+
+    def test_stop_diagnostic_timeout_and_new_incident(self):
+        self.frame()
+        self.cmd("ARM")
+        self.t += 2001
+        d = self.call("state")["stop_diagnostic"]
+        self.assertEqual((d["reason"], d["pending_action"], d["pending_age_ms"]),
+                         ("timeout", "ARM", 2001))
+        self.frame(self.call("state")["pending"], armed=False)
+        self.frame(self.cmd("ARM"), armed=True)
+        state = self.call("state")
+        self.assertIsNone(state["stop_diagnostic"])
+        self.assertEqual(state["last_stop_diagnostic"], d)
+        self.frame(estop=True)
+        state = self.call("state")
+        self.assertEqual(state["stop_diagnostic"]["reason"], "estop")
+        self.assertTrue(state["stop_diagnostic"]["estop"])
+        self.assertFalse(state["traction_allowed"])
+
     def test_access(self):
         self.call("state",status=401,role="")
         self.call("owner/request",status=403)

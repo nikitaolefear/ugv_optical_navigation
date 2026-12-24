@@ -34,6 +34,7 @@ class Journal:
             con.execute("CREATE TABLE IF NOT EXISTS events(n INTEGER PRIMARY KEY AUTOINCREMENT,"
                         "ts INTEGER, eng INTEGER, body TEXT)")
             con.execute("CREATE TABLE IF NOT EXISTS boots(id TEXT PRIMARY KEY, elapsed INTEGER)")
+            con.execute("CREATE TABLE IF NOT EXISTS last_stop(id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
             con.execute("INSERT INTO boots VALUES(?,0)", (self.boot,))
             con.execute("CREATE TABLE IF NOT EXISTS totals(count INTEGER, distance REAL, duration INTEGER)")
             if not con.execute("SELECT 1 FROM totals").fetchone():
@@ -62,6 +63,12 @@ class Journal:
                             (event["ts_ms"], eng, json.dumps(event))).lastrowid
                         con.execute("UPDATE boots SET elapsed=? WHERE id=?",
                                     (max(0, event["ts_ms"]-self.started), self.boot))
+                        if event["category"] == "stop":
+                            diagnostic = event["details"].get("diagnostic")
+                            if diagnostic and diagnostic["reason"] != "restart":
+                                # One retained non-restart incident, independent of log rotation.
+                                con.execute("INSERT OR REPLACE INTO last_stop VALUES(1,?)",
+                                            (json.dumps(diagnostic),))
                         if event["category"] == "mission":
                             d = event["details"]
                             con.execute("UPDATE totals SET count=count+1,distance=distance+?,"
@@ -80,6 +87,11 @@ class Journal:
             return
         self.queue.put(None)
         self.worker.join()
+
+    def last_stop(self):
+        with closing(sqlite3.connect(self.db)) as con:
+            row = con.execute("SELECT body FROM last_stop WHERE id=1").fetchone()
+        return json.loads(row[0]) if row else None
 
     def status(self):
         with closing(sqlite3.connect(self.db)) as con, con:
@@ -129,6 +141,9 @@ class Journal:
                         "start_m", "peak_mps", "confirmed_ms"):
                 if type(details.get(key)) in (int, float, bool):
                     entry[key] = details[key]
+            if r["category"] == "stop" and "diagnostic" in details:
+                # Snapshot was constructed by Controller from fixed fields, never raw Owner data.
+                entry["diagnostic"] = details["diagnostic"]
             for key in ("old", "new"):
                 if r["category"] == "settings":
                     entry[key] = numeric(details[key])

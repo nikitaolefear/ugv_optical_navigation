@@ -563,6 +563,49 @@ class IntegrationTests(unittest.TestCase):
               f"distance_m={sum(x['distance_m'] for x in missions):.6f} "
               f"final_m={final['telemetry']['position_m']:.6f} DISARMED APPLY", flush=True)
 
+    def test_15_stop_diagnostics_on_owner_link_loss(self):
+        current, _ = self.op.call("/api/beta1/state")
+        pos = current["telemetry"]["position_m"]
+        self.prepare({"name": "diagnostic-test", "map_id": "ugv1-demo-corridor-25m",
+                      "type": "GO_TO_DISTANCE", "m": 2.5 if pos < 1.25 else 0})
+        self.assertEqual(self.cmd("START")[1], 202)
+        self.wait_state(lambda s: s["phase"] == "RUNNING" and s["traction_allowed"], timeout=8)
+        def fault(enabled):
+            data = json.dumps({"name": "link_loss", "enabled": enabled}).encode()
+            req = urllib.request.Request(f"http://127.0.0.1:{self.ui_port}/demo/fault",
+                                         data=data, headers={"Content-Type": "application/json"},
+                                         method="POST")
+            with urllib.request.urlopen(req, timeout=2) as response:
+                self.assertEqual(response.status, 200)
+        try:
+            fault(True)
+            stopped = self.wait_state(lambda s: s["stop"] and not s["fresh"], timeout=8)
+            d = stopped["stop_diagnostic"]
+            self.assertEqual(d["reason"], "lost_permit")
+            self.assertEqual(d["phase"], "RUNNING")
+            self.assertGreater(d["age_ms"], 500)
+            self.assertFalse(d["fresh"])
+            self.assertFalse(stopped["traction_allowed"])
+            self.assertEqual(stopped["brake"], "APPLY")
+            self.assertEqual(self.cmd("STOP")[1], 202)
+            self.assertEqual(self.op.call("/api/beta1/state")[0]["stop_diagnostic"], d)
+        finally:
+            fault(False)
+        recovered = self.wait_state(lambda s: s["fresh"] and s["stop"] and not s["pending"], timeout=8)
+        self.assert_demo_hold(recovered)
+        self.assertEqual(recovered["stop_diagnostic"], d)
+        for command in ("START", "RESUME"):
+            self.assertEqual(self.cmd(command)[1], 409)
+        events, status = self.op.call("/api/beta1/logs/operator?category=stop")
+        self.assertEqual(status, 200)
+        self.assertTrue(any(e["details"].get("diagnostic") == d for e in events))
+        self.assertEqual(self.cmd("DISARM")[1], 202)
+        final = self.wait_state(lambda s: s["armed"] is False and not s["pending"], timeout=8)
+        self.assert_demo_hold(final)
+        self.assertTrue(final["stop"])
+        print(f"STOP DIAGNOSTICS PASS reason={d['reason']} age_ms={d['age_ms']} first_cause_retained "
+              "link_recovered START/RESUME=409 DISARMED APPLY", flush=True)
+
 
 if __name__ == "__main__":
     unittest.main()
