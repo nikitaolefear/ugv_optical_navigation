@@ -152,6 +152,27 @@ html[data-theme="light"] .demo-banner { background: #fff4d6; color: #7c4a03; }
 .metric { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
 .metric.unknown, .unknown { color: var(--warn); }
 .metric.stale, .stale { color: var(--danger); }
+.metric.ok, .ok-status { color: var(--ok); }
+.metric.active { color: var(--accent); }
+.metric.fault, .fault { color: #fff; }
+.card.fault-card { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+.fault-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--danger);
+  border-radius: var(--radius);
+  background: #4a1212;
+  color: #ffd4d4;
+  font-weight: 800;
+}
+html[data-theme="light"] .fault-banner { background: #fde8e8; color: #7f1d1d; }
+.metric.fault {
+  display: inline-block;
+  background: var(--danger);
+  color: #fff;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
 .sub { color: var(--muted); font-size: .9rem; margin-top: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .stack { display: flex; flex-direction: column; gap: 10px; }

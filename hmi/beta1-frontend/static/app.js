@@ -10,6 +10,7 @@ const PHASE_UK = {
 const ui = loadUi();
 const role = 'operator';
 let state = null;
+let telemetrySnap = null;
 let missions = [];
 let missionsSig = '';
 let editingId = null;
@@ -53,6 +54,80 @@ function val(item, key, digits, unit) {
   if (f.cls) return f.text;
   if (item[key] === null || item[key] === undefined) return 'НЕВІДОМО';
   return digits == null ? String(item[key]) : fmt(item[key], digits, unit);
+}
+
+const POWER_STATUS_UK = {
+  UNKNOWN: 'Невідомо',
+  STALE: 'Дані застаріли',
+  OK: 'OK',
+  FAULT: 'FAULT',
+  IDLE: 'IDLE',
+  ACTIVE: 'ACTIVE'
+};
+function ownSource(payload, name) {
+  if (!payload || !name) return {view: null, item: null};
+  const power = payload.power || (payload.telemetry && payload.telemetry.power) || null;
+  const data = (payload.telemetry && payload.telemetry.data) || payload.data || null;
+  const view = power && typeof power[name] === 'object' ? power[name] : null;
+  const item = data && typeof data[name] === 'object' ? data[name] : null;
+  return {view, item};
+}
+function powerSource(name) {
+  // Use one coherent response, never combine status from one frame with
+  // measurements from another. The state response is the authoritative
+  // snapshot for this render; telemetry is only a fallback.
+  const payload = state || telemetrySnap;
+  const {view, item} = ownSource(payload, name);
+  const raw = (view && view.status) || (item && item.status) || 'UNKNOWN';
+  const status = Object.prototype.hasOwnProperty.call(POWER_STATUS_UK, raw) ? raw : 'UNKNOWN';
+  const measurements = Object.assign({}, item || {}, view || {});
+  return {name, status, view: measurements, power: view, data: item};
+}
+function powerStatusText(status) {
+  return POWER_STATUS_UK[status] || 'Невідомо';
+}
+function powerStatusCls(status) {
+  if (status === 'FAULT') return 'fault';
+  if (status === 'STALE') return 'stale';
+  if (status === 'UNKNOWN' || !status) return 'unknown';
+  if (status === 'ACTIVE') return 'active';
+  if (status === 'OK' || status === 'IDLE') return 'ok';
+  return 'unknown';
+}
+function powerMeasure(src, key, digits, unit) {
+  if (!src) return 'Невідомо';
+  if (src.status === 'STALE') return 'Дані застаріли';
+  if (src.status === 'UNKNOWN') return 'Невідомо';
+  const item = src.view;
+  if (!item || item[key] === null || item[key] === undefined || item[key] === '') {
+    return src.status === 'UNKNOWN' ? 'Невідомо' : 'НЕВІДОМО';
+  }
+  if (typeof item[key] === 'number' && digits != null) return item[key].toFixed(digits) + (unit ? ' ' + unit : '');
+  return String(item[key]);
+}
+function powerFaultText(sources) {
+  const faults = sources.filter(s => s.status === 'FAULT').map(s => {
+    if (s.name === 'battery') return 'АКБ';
+    if (s.name === 'vesc_c') return 'VESC C';
+    return 'VESC D';
+  });
+  return faults.length ? ('УВАГА · FAULT: ' + faults.join(', ')) : '';
+}
+function applyFaultBanner(id, text) {
+  const node = el(id);
+  if (!node) return;
+  node.textContent = text || '';
+  node.classList.toggle('hidden', !text);
+}
+function applyPowerCard(cardId, metricId, src) {
+  const metric = el(metricId);
+  if (metric) {
+    metric.textContent = powerStatusText(src.status);
+    metric.className = 'metric ' + powerStatusCls(src.status);
+    metric.dataset.status = src.status;
+  }
+  const card = cardId ? el(cardId) : null;
+  if (card) card.classList.toggle('fault-card', src.status === 'FAULT');
 }
 function download(name, blob) {
   const a = document.createElement('a');
@@ -153,7 +228,9 @@ function drawCorridor(svg, profile, position, target) {
 
 function renderHome() {
   const t = state.telemetry || {};
-  const batt = t.data && t.data.battery;
+  const batt = powerSource('battery');
+  const vescC = powerSource('vesc_c');
+  const vescD = powerSource('vesc_d');
   const plan = state.plan;
   const mode = UgvAdapter.getMode();
   el('h-link').textContent = online ? 'Є ЗВ’ЯЗОК' : 'НЕМАЄ ЗВ’ЯЗКУ';
@@ -163,9 +240,20 @@ function renderHome() {
   el('h-phase').textContent = 'Фаза: ' + (state.phase || 'НЕВІДОМО') + (state.stop ? ' · STOP активний' : '') + (state.ack ? ' · ACK ' + (state.ack.ok ? 'OK' : 'ВІДМОВА') : '');
   el('h-speed').textContent = state.fresh ? fmt(t.speed_mps, 2, 'м/с') : (state.age_ms == null ? 'НЕВІДОМО' : 'ЗАСТАРІЛО');
   el('h-speed').className = 'metric ' + (state.fresh ? '' : 'stale');
-  el('h-batt').textContent = val(batt, 'soc_pct', 0, '%');
-  el('h-batt').className = 'metric ' + freshness(batt).cls;
-  el('h-batt-sub').textContent = val(batt, 'voltage_v', 2, 'В') + ' · ' + val(batt, 'current_a', 1, 'А');
+  if (batt.status === 'UNKNOWN' && (!batt.view || batt.view.soc_pct == null)) {
+    el('h-batt').textContent = 'Невідомо';
+  } else if (batt.status === 'STALE') {
+    el('h-batt').textContent = 'Дані застаріли';
+  } else {
+    el('h-batt').textContent = powerMeasure(batt, 'soc_pct', 0, '%');
+  }
+  el('h-batt').className = 'metric ' + powerStatusCls(batt.status);
+  el('h-batt-sub').textContent = powerMeasure(batt, 'voltage_v', 2, 'В') + ' · ' + powerMeasure(batt, 'current_a', 1, 'А');
+  el('h-batt-status').textContent = 'Статус: ' + powerStatusText(batt.status);
+  el('h-batt-card').classList.toggle('fault-card', batt.status === 'FAULT');
+  applyPowerCard('h-vesc-c-card', 'h-vesc-c', vescC);
+  applyPowerCard('h-vesc-d-card', 'h-vesc-d', vescD);
+  applyFaultBanner('power-fault', powerFaultText([batt, vescC, vescD]));
   el('h-pos').textContent = state.fresh ? fmt(t.position_m, 2, 'м') : (state.age_ms == null ? 'НЕВІДОМО' : 'ЗАСТАРІЛО');
   el('h-pos').className = 'metric ' + (state.fresh ? '' : 'stale');
   el('h-mission').textContent = plan && plan.mission ? plan.mission.name : 'Немає';
@@ -221,28 +309,35 @@ function metricGrid(pairs) {
   ).join('') + '</div>';
 }
 function renderTelemetry() {
-  const t = state.telemetry || {};
+  const payload = state || telemetrySnap || {};
+  const t = payload.telemetry || {};
   const d = t.data || {};
+  const batt = powerSource('battery');
+  const vescC = powerSource('vesc_c');
+  const vescD = powerSource('vesc_d');
+  applyFaultBanner('tel-power-fault', powerFaultText([batt, vescC, vescD]));
   el('tel-overview').innerHTML = metricGrid([
     ['Зв’язок кадру', state.fresh ? 'СВІЖИЙ' : 'ЗАСТАРІЛИЙ', state.fresh ? '' : 'stale'],
     ['Вік, мс', fmt(state.age_ms, 0), ''],
     ['Режим Pixhawk', val(d.pixhawk, 'mode'), freshness(d.pixhawk).cls],
     ['Позиція', fmt(t.position_m, 2, 'м'), ''],
     ['Швидкість', fmt(t.speed_mps, 2, 'м/с'), ''],
-    ['ARM', t.armed === true ? 'ARMED' : t.armed === false ? 'DISARMED' : 'НЕВІДОМО', '']
+    ['ARM', t.armed === true ? 'ARMED' : t.armed === false ? 'DISARMED' : 'НЕВІДОМО', ''],
+    ['АКБ', powerStatusText(batt.status), powerStatusCls(batt.status)],
+    ['VESC C', powerStatusText(vescC.status), powerStatusCls(vescC.status)],
+    ['VESC D', powerStatusText(vescD.status), powerStatusCls(vescD.status)]
   ]);
-  const b = d.battery;
   el('tel-battery').innerHTML = metricGrid([
-    ['Напруга', val(b, 'voltage_v', 2, 'В'), freshness(b).cls],
-    ['Струм', val(b, 'current_a', 2, 'А'), freshness(b).cls],
-    ['Потужність', val(b, 'power_w', 1, 'Вт'), freshness(b).cls],
-    ['Заряд', val(b, 'soc_pct', 0, '%'), freshness(b).cls],
-    ['Температура', val(b, 'temp_c', 1, '°C'), freshness(b).cls],
-    ['Свіжість', freshness(b).text, freshness(b).cls]
+    ['Статус АКБ', powerStatusText(batt.status), powerStatusCls(batt.status)],
+    ['Напруга', powerMeasure(batt, 'voltage_v', 2, 'В'), powerStatusCls(batt.status)],
+    ['Струм', powerMeasure(batt, 'current_a', 2, 'А'), powerStatusCls(batt.status)],
+    ['Потужність', powerMeasure(batt, 'power_w', 1, 'Вт'), powerStatusCls(batt.status)],
+    ['Заряд', powerMeasure(batt, 'soc_pct', 0, '%'), powerStatusCls(batt.status)],
+    ['Температура', powerMeasure(batt, 'temp_c', 1, '°C'), powerStatusCls(batt.status)],
+    ['Джерело', 'лише battery', '']
   ]);
-  const left = d.vesc_c, right = d.vesc_d;
   el('tel-vesc').innerHTML = '<div class="grid">' +
-    vescCard('C · лівий · ID 2', left) + vescCard('D · правий · ID 1', right) + '</div>';
+    vescCard('C · лівий · ID 2', vescC) + vescCard('D · правий · ID 1', vescD) + '</div>';
   const cam = d.camera, nav = d.externalnav;
   const markers = (cam && cam.markers) || (state.profile && state.profile.markers.map(m => m.id)) || [];
   el('camera-markers').innerHTML = markers.map(id => `<span class="mk">маркер ${id}</span>`).join('');
@@ -271,18 +366,20 @@ function renderTelemetry() {
     ['Безпека кадру', t.safe ? 'SAFE' : t.safe === false ? 'UNSAFE' : 'НЕВІДОМО', '']
   ]);
 }
-function vescCard(title, item) {
-  const f = freshness(item);
-  return `<article class="card"><h3>${title}</h3>
-    <div class="metric ${f.cls}">${f.text}</div>
-    <div class="sub">RPM: ${val(item, 'rpm', 1)}</div>
-    <div class="sub">Duty: ${val(item, 'duty', 3)}</div>
-    <div class="sub">Напруга: ${val(item, 'voltage_v', 2, 'В')}</div>
-    <div class="sub">Струм мотора: ${val(item, 'motor_a', 2, 'А')}</div>
-    <div class="sub">Струм батареї: ${val(item, 'battery_a', 2, 'А')}</div>
-    <div class="sub">Температура: ${val(item, 'temp_c', 1, '°C')}</div>
-    <div class="sub">Fault: ${val(item, 'fault')}</div>
-    <div class="sub">Вік: ${item && item.age_ms != null ? item.age_ms + ' мс' : 'НЕВІДОМО'}</div>
+function vescCard(title, src) {
+  const item = src && src.view;
+  const faultCls = src && src.status === 'FAULT' ? ' fault-card' : '';
+  return `<article class="card${faultCls}"><h3>${title}</h3>
+    <div class="metric ${powerStatusCls(src.status)}" data-status="${src.status}">${powerStatusText(src.status)}</div>
+    <div class="sub">RPM: ${powerMeasure(src, 'rpm', 1)}</div>
+    <div class="sub">Duty: ${powerMeasure(src, 'duty', 3)}</div>
+    <div class="sub">Напруга: ${powerMeasure(src, 'voltage_v', 2, 'В')}</div>
+    <div class="sub">Струм мотора: ${powerMeasure(src, 'motor_a', 2, 'А')}</div>
+    <div class="sub">Струм батареї: ${powerMeasure(src, 'battery_a', 2, 'А')}</div>
+    <div class="sub">Температура: ${powerMeasure(src, 'temp_c', 1, '°C')}</div>
+    <div class="sub">Fault: ${powerMeasure(src, 'fault')}</div>
+    <div class="sub">Вік: ${item && item.age_ms != null ? item.age_ms + ' мс' : 'Невідомо'}</div>
+    <div class="sub">Джерело: лише ${src.name}</div>
   </article>`;
 }
 
@@ -349,6 +446,9 @@ function renderChrome() {
 async function refresh() {
   try {
     state = await UgvAdapter.state();
+    // State already contains power and telemetry from the same Owner frame.
+    // Avoid a second asynchronous read that can mix different timestamps.
+    telemetrySnap = state;
     online = true;
     missions = await UgvAdapter.missions('');
     fillMarkers();
