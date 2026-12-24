@@ -227,7 +227,26 @@ function drawCorridor(svg, profile, position, target) {
   svg.innerHTML = `<line x1="30" y1="59" x2="610" y2="59" stroke="#3a4a5c" stroke-width="6"/>${marks}${pos}${tgt}<text x="30" y="114" fill="currentColor" font-size="11">HOME 0 м</text>`;
 }
 
+function renderCycle() {
+  const supported = state.transport === 'DEMO' && state.cycle_supported === true;
+  const cycle = supported && state.cycle;
+  el('m-cycle-card').classList.toggle('hidden', !supported);
+  el('h-cycle-card').classList.toggle('hidden', !cycle);
+  el('m-cycle-plan').disabled = !supported || !online || !state.fresh || state.stop ||
+      !!state.pending || !!state.service || !!state.engineering_active ||
+      ['RUNNING', 'PAUSED', 'STOPPING'].includes(state.phase);
+  if (supported && state.profile) el('m-cycle-target').max = state.profile.max_m;
+  if (!cycle) return;
+  el('h-cycle-count').textContent = online && state.fresh ? cycle.completed + ' / ' + cycle.repeats : 'Дані застаріли';
+  const labels = {READY: 'Готово', RUNNING: 'Виконується', COMPLETE: 'Завершено', STOPPED: 'STOP', CANCELLED: 'Скасовано'};
+  el('h-cycle-status').textContent = online && state.fresh
+    ? (state.phase === 'PAUSED' ? 'Пауза' : labels[cycle.status] || 'Невідомо') +
+      (cycle.status === 'RUNNING' ? ' · ' + (cycle.leg === 'OUTBOUND' ? 'до цілі' : 'до HOME') : '')
+    : 'Поточний стан не підтверджено';
+}
+
 function renderHome() {
+  renderCycle();
   const t = state.telemetry || {};
   const batt = powerSource('battery');
   const vescC = powerSource('vesc_c');
@@ -537,7 +556,13 @@ function bind() {
       'Кнопка зміниться лише після підтвердженого стану.',
       () => send(armed ? 'DISARM' : 'ARM'));
   };
-  el('btn-start').onclick = () => ask('Підтвердити START?', 'Місія стартує лише в DEMO або через наявний API.', () => send('START'));
+  el('btn-start').onclick = () => {
+    const cycle = state && state.transport === 'DEMO' && state.cycle_supported && state.cycle;
+    const text = cycle && cycle.status === 'READY'
+      ? 'DEMO: HOME → ' + fmt(cycle.target_m, 2, 'м') + ' → HOME, повторень: ' + cycle.repeats + '. Один START запускає всю серію.'
+      : 'Місія стартує лише в DEMO або через наявний API.';
+    ask('Підтвердити START?', text, () => send('START'));
+  };
   el('btn-pause').onclick = () => send('PAUSE');
   el('btn-resume').onclick = () => send('RESUME');
   el('btn-cancel').onclick = () => send('CANCEL');
@@ -556,6 +581,19 @@ function bind() {
       notice('Місію обрано. Автозапуск вимкнено — натисніть START на Головній.');
       await refresh();
     } catch (err) { notice('Неможливо обрати місію: ' + errText(err)); }
+  };
+  el('m-cycle-plan').onclick = async () => {
+    try {
+      if (!online || !state || state.transport !== 'DEMO' || state.cycle_supported !== true) return;
+      const repeats = Number(el('m-cycle-repeats').value);
+      const target = Number(el('m-cycle-target').value);
+      if (!Number.isInteger(repeats) || repeats < 1 || repeats > 20 || !Number.isFinite(target) || target <= 0) {
+        notice('Вкажіть коректну кінцеву точку та 1–20 повторень.'); return;
+      }
+      await UgvAdapter.cyclePlan({map_id: state.profile.map_id, target_m: target, repeats});
+      notice('Циклічну DEMO-місію обрано. Окремо підтвердьте START на Головній.');
+      await refresh();
+    } catch (err) { notice('Циклічну місію відхилено: ' + errText(err)); }
   };
   el('m-save').onclick = async () => {
     try {

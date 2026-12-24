@@ -8,7 +8,7 @@ const vm = require('node:vm');
 function harness() {
   const nodes = new Map();
   const el = id => {
-    if (!nodes.has(id)) nodes.set(id, {textContent: '', innerHTML: '', dataset: {}, classList: {toggle() {}}});
+    if (!nodes.has(id)) nodes.set(id, {textContent: '', innerHTML: '', dataset: {}, classList: {toggle(name, value) { this[name] = value; }}});
     return nodes.get(id);
   };
   const adapter = {getMode: () => 'API', errorText: e => e.message, missions: async () => []};
@@ -59,4 +59,30 @@ test('successful state, rejected refresh, then recovery', async () => {
   await h.refresh();
   assert.equal(h.el('h-batt').textContent, '86 %');
   assert.equal(h.el('h-vesc-c').dataset.status, 'IDLE');
+});
+
+test('DEMO cycle UI is opt-in and shows progress or stale status', async () => {
+  const h = harness();
+  const base = frame({status:'OK'}, {status:'IDLE'}, {status:'IDLE'});
+  h.adapter.state = async () => base;
+  await h.refresh();
+  assert.equal(h.el('m-cycle-card').classList.hidden, true);
+  assert.equal(h.el('m-cycle-plan').disabled, true);
+  const running = {...base, phase:'RUNNING', profile:{min_m:0,max_m:25,markers:[]}, cycle_supported:true,
+    cycle:{status:'RUNNING', completed:1, repeats:3, leg:'RETURN', target_m:2.5}};
+  h.adapter.state = async () => running;
+  await h.refresh();
+  assert.equal(h.el('m-cycle-card').classList.hidden, false);
+  assert.equal(h.el('h-cycle-card').classList.hidden, false);
+  assert.equal(h.el('h-cycle-count').textContent, '1 / 3');
+  assert.match(h.el('h-cycle-status').textContent, /до HOME/);
+  assert.equal(h.el('m-cycle-plan').disabled, true);
+  h.adapter.state = async () => { throw Error('offline'); };
+  await h.refresh();
+  assert.equal(h.el('h-cycle-count').textContent, 'Дані застаріли');
+  assert.equal(h.el('m-cycle-plan').disabled, true);
+  h.adapter.state = async () => ({...running, transport:'LIVE'});
+  await h.refresh();
+  assert.equal(h.el('m-cycle-card').classList.hidden, true);
+  assert.equal(h.el('h-cycle-card').classList.hidden, true);
 });

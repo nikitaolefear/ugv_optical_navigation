@@ -19,6 +19,9 @@ window.UgvAdapter = (() => {
     too_large: 'Запит завеликий.',
     invalid: 'Некоректні дані.',
     no_profile: 'Немає карти коридору.',
+    cycle_count: 'Кількість циклів має бути цілим числом від 1 до 20.',
+    cycle_home_required: 'Цикл дозволено лише з HOME за підтвердженого спокою і APPLY, без STOP.',
+    cycle_unavailable: 'Багатоциклова місія доступна лише в ізольованому DEMO.',
     http_401: 'Потрібен операторський токен.',
     http_403: 'Немає доступу для ролі оператора.',
     http_404: 'Запис не знайдено.',
@@ -117,6 +120,9 @@ window.UgvAdapter = (() => {
     },
     async plan(body) {
       return api('/plan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    },
+    async cyclePlan(body) {
+      return api('/cycle/plan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async defaultsPut(body) {
       return api('/defaults', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});

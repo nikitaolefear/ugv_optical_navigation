@@ -12,7 +12,7 @@ from .journal import Journal
 from .engineering import Engineering
 
 
-def install(app, profile, tokens, directory, transport="DEMO"):
+def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycles=False):
     check(set(tokens) == {"operator", "engineer", "simulator"} and len(set(tokens.values())) == 3
           and all(len(t) >= 16 and t.isascii() and not t.isspace() for t in tokens.values()))
     root = Path(directory)
@@ -21,7 +21,11 @@ def install(app, profile, tokens, directory, transport="DEMO"):
     library = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
     restart = (root / "events.sqlite").exists()
     journal = Journal(root)
-    c = Controller(profile, journal.emit)
+    if enable_demo_cycles and transport == "DEMO":
+        from .demo_cycles import DemoCycleController
+        c = DemoCycleController(profile, journal.emit)
+    else:
+        c = Controller(profile, journal.emit)
     eng = c.eng = Engineering(c, root)
     if restart:
         c.halt("restart")
@@ -135,6 +139,13 @@ def install(app, profile, tokens, directory, transport="DEMO"):
             selected = c.select(g.body)
             journal.emit(g.role, "plan", selected)
             return selected
+
+    @bp.post("/cycle/plan")
+    def cycle_plan():
+        with lock:
+            check(enable_demo_cycles and transport == "DEMO", "cycle_unavailable", 503)
+            c.guard()
+            return c.select_cycle(g.body)
 
     @bp.put("/defaults")
     def defaults():

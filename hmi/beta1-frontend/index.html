@@ -49,6 +49,7 @@
             <article class="card" id="h-vesc-d-card"><h3>VESC D</h3><div class="metric" id="h-vesc-d">—</div><div class="sub">Правий · ID 1 · лише data.vesc_d</div></article>
             <article class="card"><h3>Позиція від HOME</h3><div class="metric" id="h-pos">—</div><div class="sub">+м уперед вздовж коридору</div></article>
             <article class="card"><h3>Місія</h3><div class="metric" id="h-mission">Немає</div><div class="sub" id="h-mission-sub">—</div></article>
+            <article class="card hidden" id="h-cycle-card"><h3>Цикли DEMO</h3><div class="metric" id="h-cycle-count">—</div><div class="sub" id="h-cycle-status">—</div></article>
             <article class="card"><h3>Цільова позиція</h3><div class="metric" id="h-target">—</div><div class="sub" id="h-dir">—</div></article>
             <article class="card"><h3>Відстань</h3><div class="metric" id="h-dist">—</div><div class="sub">Пройдена / залишкова</div></article>
             <article class="card"><h3>Гальма</h3><div class="metric" id="h-brake">—</div><div class="sub" id="h-pwm">PWM: —</div></article>
@@ -97,6 +98,13 @@
                 <button class="btn" id="m-save" type="button">Зберегти</button>
                 <button class="btn" id="m-new" type="button">Нова чернетка</button>
               </div>
+            </article>
+            <article class="card stack hidden" id="m-cycle-card">
+              <h3>Багатоциклова місія · DEMO</h3>
+              <label class="field">Кінцева точка від HOME, м<input id="m-cycle-target" type="number" min="0.1" step="0.1" value="2.5"></label>
+              <label class="field">Кількість повторень<input id="m-cycle-repeats" type="number" min="1" max="20" step="1" value="3"></label>
+              <p class="sub">HOME → ціль → HOME. Початок лише з HOME. Використовує поточні налаштування руху. Після вибору — окремі ARM та START на Головній. STOP скасовує всю серію.</p>
+              <button class="btn btn-primary" id="m-cycle-plan" type="button">Обрати циклічну DEMO-місію</button>
             </article>
             <article class="card stack">
               <h3>Бібліотека</h3>

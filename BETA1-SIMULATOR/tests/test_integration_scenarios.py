@@ -390,6 +390,45 @@ class IntegrationTests(unittest.TestCase):
         self.assertTrue(final["stop"])
         print(f"STOP: position={pos:.3f} m; START/RESUME=409; DISARMED, APPLY, latched", flush=True)
 
+    def test_13_automatic_demo_round_trips(self):
+        state, _ = self.op.call("/api/beta1/state")
+        self.assertTrue(state["cycle_supported"])
+        self.assertEqual(state["transport"], "DEMO")
+        self.arm_ready()
+        state, _ = self.op.call("/api/beta1/state")
+        if abs(state["telemetry"]["position_m"]) > 0.05:
+            self.prepare({"name": "automatic-setup-home", "map_id": "ugv1-demo-corridor-25m", "type": "RETURN_HOME"})
+            self.assert_demo_hold(self.run_until(lambda s: s["phase"] == "COMPLETE" and not s["pending"]), 0)
+        data, status = self.op.call("/api/beta1/cycle/plan", "POST",
+            {"map_id": "ugv1-demo-corridor-25m", "target_m": 2.5, "repeats": 2})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["cycle"]["status"], "READY")
+        self.assertEqual(self.cmd("START")[1], 202)
+        done = self.wait_state(lambda s: s.get("cycle", {}).get("status") == "COMPLETE"
+                               and not s["pending"], timeout=75)
+        self.assertEqual(done["cycle"]["completed"], 2)
+        self.assert_demo_hold(done, 0)
+        print(f"AUTO CYCLE: 2/2, final={done['telemetry']['position_m']:.3f} m, one explicit START", flush=True)
+        self.assertEqual(self.cmd("START")[1], 409)
+        data, status = self.op.call("/api/beta1/cycle/plan", "POST",
+            {"map_id": "ugv1-demo-corridor-25m", "target_m": 2.5, "repeats": 2})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(self.cmd("START")[1], 202)
+        self.wait_state(lambda s: s["phase"] == "RUNNING" and abs(s["telemetry"]["speed_mps"]) > 0.05)
+        self.assertEqual(self.cmd("STOP")[1], 202)
+        halted = self.wait_state(lambda s: s["stop"] and not s["pending"])
+        self.assertEqual(halted["cycle"]["status"], "STOPPED")
+        self.assert_demo_hold(halted)
+        self.assertEqual(self.cmd("START")[1], 409)
+        self.assertEqual(self.cmd("RESUME")[1], 409)
+        time.sleep(1)
+        later, _ = self.op.call("/api/beta1/state")
+        self.assertEqual(later["telemetry"]["position_m"], halted["telemetry"]["position_m"])
+        self.assertEqual(self.cmd("DISARM")[1], 202)
+        final = self.wait_state(lambda s: s["armed"] is False and not s["pending"])
+        self.assert_demo_hold(final)
+        print("AUTO STOP: STOPPED, START/RESUME 409, final DISARMED", flush=True)
+
 
 if __name__ == "__main__":
     unittest.main()

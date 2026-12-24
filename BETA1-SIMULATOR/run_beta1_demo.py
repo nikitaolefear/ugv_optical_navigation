@@ -19,12 +19,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RUNTIME = HERE / "runtime"
+TOGETHER_BACKEND = HERE.parent / "deploy_snapshot_20261116" / "hmi" / "web_hmi"
+TOGETHER_FRONTEND = HERE.parent / "hmi" / "beta1-frontend"
 BACKEND_ROOT = Path(os.environ.get(
     "BETA1_BACKEND_ROOT",
+    str(TOGETHER_BACKEND) if (TOGETHER_BACKEND / "beta1").is_dir() else
     r"C:\Users\user\UGV-Day30\beta1-hmi-backend\deploy_snapshot_20261116\hmi\web_hmi",
 ))
 FRONTEND_ROOT = Path(os.environ.get(
     "BETA1_FRONTEND_ROOT",
+    str(TOGETHER_FRONTEND) if (TOGETHER_FRONTEND / "serve.py").is_file() else
     r"C:\Users\user\UGV-Day30\ugv-beta1-hmi-frontend\hmi\beta1-frontend",
 ))
 PYTHON = os.environ.get(
@@ -98,7 +102,7 @@ def main() -> int:
         "BETA1_BACKEND_ROOT": str(BACKEND_ROOT),
         "BETA1_PROFILE": str(HERE / "profile_corridor_25m.json"),
         "BETA1_DATA": str(RUNTIME / "backend-data"),
-        "BETA1_BIND": "0.0.0.0",
+        "BETA1_BIND": "127.0.0.1" if (BACKEND_ROOT / "beta1" / "demo_cycles.py").is_file() else "0.0.0.0",
         "BETA1_BACKEND_PORT": os.environ.get("BETA1_BACKEND_PORT", "5051"),
         "BETA1_UI_PORT": os.environ.get("BETA1_UI_PORT", "5062"),
         "BETA1_FRONTEND_PORT": os.environ.get("BETA1_FRONTEND_PORT", "8765"),
