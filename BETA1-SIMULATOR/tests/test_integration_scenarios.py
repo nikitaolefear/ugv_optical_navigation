@@ -298,6 +298,98 @@ class IntegrationTests(unittest.TestCase):
         req = urllib.request.Request(ui + "/demo/fault", data=json.dumps({"name": "clear"}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=2).read()
 
+    def assert_demo_hold(self, state, target=None):
+        self.assertEqual(state["transport"], "DEMO")
+        self.assertTrue(state["fresh"])
+        self.assertFalse(state["traction_allowed"])
+        self.assertEqual(state["velocity_mps"], 0)
+        self.assertIsNone(state["pending"])
+        self.assertTrue(state["telemetry"]["stopped"])
+        self.assertEqual(state["telemetry"]["speed_mps"], 0)
+        self.assertEqual(state["confirmed_brake"], "APPLY")
+        self.assertFalse(state["deployment"]["live_confirmed"])
+        if target is not None:
+            tolerance = state["plan"]["mission"]["params"]["tolerance_m"]
+            self.assertAlmostEqual(state["telemetry"]["position_m"], target, delta=tolerance)
+
+    def test_11_repeated_round_trips(self):
+        """Three separate DEMO round trips. Every leg requires its own START."""
+        state, status = self.op.call("/api/beta1/state")
+        self.assertEqual(status, 200)
+        self.assertEqual(state["transport"], "DEMO")
+        self.assertFalse(state["deployment"]["live_confirmed"])
+        # Make independent of previous tests, including a cancelled mission.
+        if abs(state["telemetry"]["position_m"]) > 0.05:
+            self.prepare({"name": "cycle-setup-home", "map_id": "ugv1-demo-corridor-25m", "type": "RETURN_HOME"})
+            self.assert_demo_hold(self.run_until(lambda s: s["phase"] == "COMPLETE" and not s["pending"]), 0)
+        for cycle in range(1, 4):
+            for target, direction, mission in (
+                (2.5, "FORWARD", {"type": "GO_TO_MARKER", "marker_id": 1}),
+                (0.0, "BACKWARD", {"type": "RETURN_HOME"}),
+            ):
+                with self.subTest(cycle=cycle, direction=direction):
+                    plan = self.prepare(dict(mission, name=f"cycle-{cycle}-{direction}",
+                                             map_id="ugv1-demo-corridor-25m"))
+                    self.assertEqual(plan["direction"], direction)
+                    ready, status = self.op.call("/api/beta1/state")
+                    self.assertEqual(status, 200)
+                    self.assertEqual(ready["phase"], "READY")
+                    self.assert_demo_hold(ready)
+                    ready_pos = ready["telemetry"]["position_m"]
+                    time.sleep(0.3)
+                    waiting, _ = self.op.call("/api/beta1/state")
+                    self.assertEqual(waiting["phase"], "READY")
+                    self.assert_demo_hold(waiting)
+                    self.assertEqual(waiting["telemetry"]["position_m"], ready_pos)
+                    self.assertEqual(self.cmd("START")[1], 202)
+                    sign = 1 if direction == "FORWARD" else -1
+                    self.wait_state(lambda s: s["phase"] == "RUNNING"
+                                    and sign * s["telemetry"]["speed_mps"] > 0.01, timeout=10)
+                    done = self.wait_state(lambda s: s["phase"] == "COMPLETE" and not s["pending"], timeout=35)
+                    self.assert_demo_hold(done, target)
+                    print(f"CYCLE {cycle} {direction}: target={target:.3f} "
+                          f"actual={done['telemetry']['position_m']:.3f} "
+                          f"error={abs(done['telemetry']['position_m']-target):.3f} m", flush=True)
+                    time.sleep(0.3)
+                    parked, _ = self.op.call("/api/beta1/state")
+                    self.assertEqual(parked["phase"], "COMPLETE")
+                    self.assert_demo_hold(parked, target)
+        self.assertEqual(self.cmd("DISARM")[1], 202)
+        idle = self.wait_state(lambda s: s["phase"] == "IDLE" and s["armed"] is False
+                               and not s["pending"])
+        self.assert_demo_hold(idle)
+
+    def test_12_cycle_stop_no_automatic_restart(self):
+        state, status = self.op.call("/api/beta1/state")
+        self.assertEqual(status, 200)
+        self.assertEqual(state["transport"], "DEMO")
+        target = 2.5 if state["telemetry"]["position_m"] < 1.25 else 0
+        self.prepare({"name": "cycle-stop", "map_id": "ugv1-demo-corridor-25m",
+                      "type": "GO_TO_DISTANCE", "m": target})
+        self.assertEqual(self.cmd("START")[1], 202)
+        self.wait_state(lambda s: s["phase"] == "RUNNING" and
+                        abs(s["telemetry"]["speed_mps"]) > 0.05, timeout=10)
+        self.assertEqual(self.cmd("STOP")[1], 202)
+        stopped = self.wait_state(lambda s: s["phase"] == "STOPPED" and s["stop"]
+                                  and not s["pending"], timeout=8)
+        self.assert_demo_hold(stopped)
+        pos = stopped["telemetry"]["position_m"]
+        for action in ("START", "RESUME"):
+            self.assertEqual(self.cmd(action)[1], 409)
+        for _ in range(5):
+            time.sleep(0.2)
+            held, _ = self.op.call("/api/beta1/state")
+            self.assertTrue(held["stop"])
+            self.assertEqual(held["phase"], "STOPPED")
+            self.assert_demo_hold(held)
+            self.assertEqual(held["telemetry"]["position_m"], pos)
+        self.assertEqual(self.cmd("DISARM")[1], 202)
+        final = self.wait_state(lambda s: s["phase"] == "IDLE" and s["armed"] is False
+                                and not s["pending"])
+        self.assert_demo_hold(final)
+        self.assertTrue(final["stop"])
+        print(f"STOP: position={pos:.3f} m; START/RESUME=409; DISARMED, APPLY, latched", flush=True)
+
 
 if __name__ == "__main__":
     unittest.main()
