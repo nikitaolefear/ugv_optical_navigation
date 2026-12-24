@@ -4,6 +4,7 @@
 База: `a6af0b2f8b3257260d18c4de28d3a4ef769480af`  
 Гілка підготовки: `integration/ugv-beta1-telemetry-demo`  
 Інтеграційна база телеметрії: `01bc970a56e019483e3088d8806c51d92fdb3db1`
+Контрольна точка ПЗ: `47b136d418d28eec0912fb0850be4d7c6b5872e6`
 
 Цей документ описує **майбутнє контрольоване встановлення**. У поточному завданні ПЗ на реальний RPi5 не ставилось, фізичний UGV не підключався, LIVE не активувався.
 
@@ -16,11 +17,27 @@
 - Не запускати другий LIVE Owner.
 - Не змінювати чинні `ugv-hmi`, nginx-сайт HMI, Lua, параметри Pixhawk/VESC.
 - Немає автоматичного ARM, START, RELEASE і переходу в LIVE після встановлення, запуску чи перезапуску.
-- Встановлення не змінює інтегрований API.md; перед встановленням звірити SHA-256 із MANIFEST.md та перевірити SHA256SUMS.
+- Встановлення не змінює інтегрований API.md; перед встановленням звірити SHA-256 із MANIFEST.md та перевірити повний PACKAGE-SHA256SUMS через build-package.py --verify.
 
 ## Склад
 
-Див. `BETA1-LINUX/MANIFEST.md` і `BETA1-LINUX/DEPENDENCIES.md`.
+Див. `BETA1-LINUX/MANIFEST.md`, `BETA1-LINUX/RELEASE-DEMO.md`
+і `BETA1-LINUX/DEPENDENCIES.md`.
+
+Підготувати один перевірений архів з актуального інтеграційного checkout
+(без обладнання, служб, runtime, токенів і старого checkout):
+
+```bash
+python3 BETA1-LINUX/bin/build-package.py --archive ugv-beta1-demo.tar.gz
+```
+
+В окремій порожній папці розпакувати архів і перевірити:
+```bash
+python3 BETA1-LINUX/bin/build-package.py --verify
+```
+
+Тільки після окремого допуску перейти до реальної інсталяції. Архів
+містить вихідні файли, не Python wheels; залежності потрібні окремо.
 
 На Pi після допуску:
 

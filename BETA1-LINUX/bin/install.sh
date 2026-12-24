@@ -1,7 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
 
 APPLY=0
 STAGING=""
@@ -16,6 +15,11 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+if [[ "$ENABLE_UNITS" -eq 1 ]]; then
+  echo "REFUSE_ENABLE: units stay disabled until a separate controlled start window." >&2
+  exit 2
+fi
+
 if [[ "$APPLY" -eq 1 && "$(uname -s)" != "Linux" ]]; then
   echo "REFUSE: --apply is Linux-only" >&2
   exit 2
@@ -27,6 +31,11 @@ if [[ "$APPLY" -eq 1 && -z "$STAGING" && ! -f /etc/ugv-beta1/CONTROLLED-INSTALL-
 fi
 
 if [[ -n "$STAGING" ]]; then
+  STAGING="$(realpath -m -- "$STAGING")"
+  if [[ "$STAGING" == "/" ]] || { [[ -e "$STAGING" ]] && { [[ ! -d "$STAGING" ]] || [[ -n "$(ls -A -- "$STAGING")" ]]; }; }; then
+    echo "REFUSE_STAGING: use a new or empty staging directory" >&2
+    exit 2
+  fi
   PREFIX="$STAGING/opt/ugv-beta1"
 else
   PREFIX="/opt/ugv-beta1"
@@ -50,20 +59,24 @@ if [[ "$APPLY" -eq 0 && -z "$STAGING" ]]; then
   exit 0
 fi
 
+# Verify and stage ONLY the checksum-locked release before modifying any destination.
+PAYLOAD="$(mktemp -d)"
+trap 'rm -rf "$PAYLOAD"' EXIT
+python3 "$HERE/build-package.py" --directory "$PAYLOAD"
 mkdir -p "$PREFIX" "$ETC" "$VAR/backend-data" "$UNITDIR" "$NGINXDIR"
-for tree in BETA1-LINUX BETA1-SIMULATOR hmi/beta1-frontend deploy_snapshot_20261116/hmi/web_hmi; do
+for tree in BETA1-LINUX BETA1-SIMULATOR hmi/beta1-frontend deploy_snapshot_20261116/hmi/web_hmi/beta1; do
   mkdir -p "$PREFIX/$(dirname "$tree")"
   rm -rf "$PREFIX/$tree"
-  cp -a "$ROOT/$tree" "$PREFIX/$tree"
+  cp -a "$PAYLOAD/$tree" "$PREFIX/$tree"
 done
-rm -rf "$PREFIX/BETA1-LINUX/runtime" "$PREFIX/BETA1-LINUX/.venv" "$PREFIX/BETA1-SIMULATOR/runtime"
+install -m 0644 "$PAYLOAD/DEPLOY-RPI5.md" "$PREFIX/DEPLOY-RPI5.md"
 
-install -m 0644 "$ROOT/BETA1-LINUX/config/demo.env.example" "$ETC/demo.env"
+install -m 0644 "$PAYLOAD/BETA1-LINUX/config/demo.env.example" "$ETC/demo.env"
 if [[ -z "$STAGING" ]]; then
   sed -i "s|^UGV_BETA1_ROOT=.*|UGV_BETA1_ROOT=$PREFIX|" "$ETC/demo.env"
 fi
 if [[ ! -f "$ETC/tokens.env" ]]; then
-  python3 "$ROOT/BETA1-LINUX/bin/generate_tokens.py" "$ETC/tokens.env"
+  python3 "$PAYLOAD/BETA1-LINUX/bin/generate_tokens.py" "$ETC/tokens.env"
 fi
 # Split role files. Frontend receives operator and engineer tokens in process
 # environment only. Simulator token stays with the isolated Owner.
@@ -85,11 +98,11 @@ simulator_path.chmod(0o600)
 src.chmod(0o600)
 PY
 
-install -m 0644 "$ROOT/BETA1-LINUX/systemd/ugv-beta1-backend.service" "$UNITDIR/"
-install -m 0644 "$ROOT/BETA1-LINUX/systemd/ugv-beta1-frontend.service" "$UNITDIR/"
-install -m 0644 "$ROOT/BETA1-LINUX/systemd/ugv-beta1-simulator-owner.service" "$UNITDIR/"
-install -m 0644 "$ROOT/BETA1-LINUX/systemd/ugv-beta1-demo.target" "$UNITDIR/"
-install -m 0644 "$ROOT/BETA1-LINUX/nginx/ugv-beta1-demo.conf.example" "$NGINXDIR/ugv-beta1-demo.conf"
+install -m 0644 "$PAYLOAD/BETA1-LINUX/systemd/ugv-beta1-backend.service" "$UNITDIR/"
+install -m 0644 "$PAYLOAD/BETA1-LINUX/systemd/ugv-beta1-frontend.service" "$UNITDIR/"
+install -m 0644 "$PAYLOAD/BETA1-LINUX/systemd/ugv-beta1-simulator-owner.service" "$UNITDIR/"
+install -m 0644 "$PAYLOAD/BETA1-LINUX/systemd/ugv-beta1-demo.target" "$UNITDIR/"
+install -m 0644 "$PAYLOAD/BETA1-LINUX/nginx/ugv-beta1-demo.conf.example" "$NGINXDIR/ugv-beta1-demo.conf"
 
 if [[ -z "$STAGING" ]]; then
   if ! id ugvbeta1 >/dev/null 2>&1; then
@@ -101,10 +114,6 @@ if [[ -z "$STAGING" ]]; then
   python3 -m venv "$PREFIX/BETA1-LINUX/.venv"
   "$PREFIX/BETA1-LINUX/.venv/bin/pip" install -r "$PREFIX/BETA1-LINUX/requirements.txt"
   systemctl daemon-reload
-  if [[ "$ENABLE_UNITS" -eq 1 ]]; then
-    echo "REFUSE_ENABLE: units stay disabled until a separate controlled start window." >&2
-    exit 2
-  fi
 fi
 
 echo "INSTALL_OK units copied, not started, nginx not reloaded, LIVE not activated"

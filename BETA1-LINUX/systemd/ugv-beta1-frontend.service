@@ -2,6 +2,7 @@
 # Engineer token is loaded only into the Frontend process for loopback login.
 # Simulator token is not given to Frontend. Forbids /owner/*.
 [Unit]
+PartOf=ugv-beta1-demo.target
 Description=UGV Web HMI Beta 1.0 DEMO Frontend
 After=ugv-beta1-backend.service
 Requires=ugv-beta1-backend.service

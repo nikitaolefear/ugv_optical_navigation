@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import sys
 from pathlib import Path
 
@@ -44,7 +45,12 @@ def main() -> None:
     port = int(os.environ.get("BETA1_BACKEND_PORT", "5051"))
     if host not in {"127.0.0.1", "::1"}:
         raise SystemExit("REFUSE_BIND: Pi DEMO Backend must stay on loopback")
-    app = create_app(profile, tokens, data_dir)
+    # Opt-in cycles are available only in this explicitly DEMO, loopback launcher.
+    app = create_app(profile, tokens, data_dir, transport="DEMO", enable_demo_cycles=True)
+    # Normal service termination drains the existing journal queue in finally.
+    def terminate(_signum, _frame):
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, terminate)
     try:
         app.run(host=host, port=port, use_reloader=False, threaded=True)
     finally:

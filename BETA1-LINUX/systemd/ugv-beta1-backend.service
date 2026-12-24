@@ -1,5 +1,6 @@
 # DEMO Backend only. Does not replace ugv-hmi.service. Does not open serial.
 [Unit]
+PartOf=ugv-beta1-demo.target
 Description=UGV Web HMI Beta 1.0 DEMO Backend
 After=network.target
 Conflicts=ugv-beta1-live.service

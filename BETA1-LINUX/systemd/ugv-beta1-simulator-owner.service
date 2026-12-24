@@ -1,6 +1,7 @@
 # Isolated DEMO Simulator Owner. Not the production serial Owner.
 # Must not share dialout, must not start a second LIVE Owner.
 [Unit]
+PartOf=ugv-beta1-demo.target
 Description=UGV Web HMI Beta 1.0 isolated DEMO Simulator Owner
 After=ugv-beta1-backend.service
 Requires=ugv-beta1-backend.service

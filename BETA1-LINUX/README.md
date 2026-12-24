@@ -5,6 +5,17 @@
 Інструкція: [`../DEPLOY-RPI5.md`](../DEPLOY-RPI5.md).  
 Інженерна авторизація: [`ENGINEERING-AUTH.md`](ENGINEERING-AUTH.md).
 
+## Єдиний інтегрований DEMO-пакет
+
+```bash
+python3 BETA1-LINUX/bin/build-package.py --archive ugv-beta1-demo.tar.gz
+```
+
+Архів містить тільки файли повного checksum-маніфесту. Докладніше
+[`RELEASE-DEMO.md`](RELEASE-DEMO.md). Для тесту підготовленого пакета
+(з Flask 3.1.3, Linux, вільними локальними портами) використати
+`python3 BETA1-LINUX/bin/verify-package.py`. Потрібен Python 3.12+.
+
 ## Швидкий лабораторний запуск у Linux
 
 Не виконувати на Pi без окремого допуску. Не використовувати Windows-шляхи.
