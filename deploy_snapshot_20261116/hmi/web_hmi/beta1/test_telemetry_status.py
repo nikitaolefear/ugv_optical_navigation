@@ -99,6 +99,30 @@ class TelemetryStatus(unittest.TestCase):
         self.assertEqual(state["power"]["vesc_c"]["status"], "STALE")
         self.assertEqual(state["telemetry"]["data"]["battery"]["voltage_v"], 47.6)
 
+    def test_independent_fault_stale_unknown_contract_on_both_endpoints(self):
+        ts = self.t + 50
+        state = self.frame({
+            "battery": {"ts_ms": ts, "voltage_v": 47.6, "fault": 1},
+            "vesc_c": {"ts_ms": ts, "rpm": 0, "duty": 0, "fault": 0},
+            "vesc_d": {"ts_ms": ts - 501, "rpm": 0, "duty": 0, "fault": 0},
+        })
+        telemetry = self.call("telemetry")
+        self.assertEqual(state["power"], telemetry["power"])
+        for view in (state, telemetry):
+            self.assertEqual(view["power"]["battery"]["status"], "FAULT")
+            self.assertEqual(view["power"]["vesc_c"]["status"], "IDLE")
+            self.assertEqual(view["power"]["vesc_d"]["status"], "STALE")
+        # A fresh frame with only VESC D must not preserve earlier data from
+        # battery or C and must not derive battery voltage from D.
+        self.frame({"vesc_d": {"ts_ms": self.t + 50, "voltage_v": 48.2,
+                               "rpm": 0, "duty": 0, "fault": 0}})
+        for endpoint in ("state", "telemetry"):
+            power = self.call(endpoint)["power"]
+            self.assertEqual(power["battery"]["status"], "UNKNOWN")
+            self.assertNotIn("voltage_v", power["battery"])
+            self.assertEqual(power["vesc_c"]["status"], "UNKNOWN")
+            self.assertEqual(power["vesc_d"]["status"], "IDLE")
+
     def test_frontend_measurement_fields_remain(self):
         ts = self.t + 50
         state = self.frame({

@@ -1,6 +1,6 @@
 # Linux-пакет Web HMI Beta 1.0
 
-Обгортка для подальшого контрольованого встановлення на Raspberry Pi 5. Репозиторій містить інтегровану DEMO-версію гальмівної системи: Web HMI, Backend, Simulator Owner і окремі PWM-канали.
+Обгортка для подальшого контрольованого встановлення на Raspberry Pi 5. Репозиторій містить інтегровану DEMO-версію гальмівної системи і статусів телеметрії АКБ/VESC: Web HMI, Backend, Simulator Owner і окремі PWM-канали.
 
 Інструкція: [`../DEPLOY-RPI5.md`](../DEPLOY-RPI5.md).  
 Інженерна авторизація: [`ENGINEERING-AUTH.md`](ENGINEERING-AUTH.md).

@@ -79,7 +79,8 @@ function powerSource(name) {
   const payload = state || telemetrySnap;
   const {view, item} = ownSource(payload, name);
   const raw = (view && view.status) || (item && item.status) || 'UNKNOWN';
-  const status = Object.prototype.hasOwnProperty.call(POWER_STATUS_UK, raw) ? raw : 'UNKNOWN';
+  const reported = Object.prototype.hasOwnProperty.call(POWER_STATUS_UK, raw) ? raw : 'UNKNOWN';
+  const status = !online && reported !== 'UNKNOWN' ? 'STALE' : reported;
   const measurements = Object.assign({}, item || {}, view || {});
   return {name, status, view: measurements, power: view, data: item};
 }
@@ -463,6 +464,13 @@ async function refresh() {
     if (window.UgvEngineering) UgvEngineering.onOperatorState(state, online);
   } catch (err) {
     online = false;
+    if (state) {
+      // A rejected refresh must not leave cached power values looking current.
+      state = {...state, fresh: false};
+      telemetrySnap = state;
+      renderHome();
+      renderTelemetry();
+    }
     renderChrome();
     notice(errText(err) + ' Дані можуть бути застарілими.');
     if (window.UgvEngineering) UgvEngineering.onOperatorState(state, online);

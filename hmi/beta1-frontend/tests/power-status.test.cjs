@@ -1,0 +1,62 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function harness() {
+  const nodes = new Map();
+  const el = id => {
+    if (!nodes.has(id)) nodes.set(id, {textContent: '', innerHTML: '', dataset: {}, classList: {toggle() {}}});
+    return nodes.get(id);
+  };
+  const adapter = {getMode: () => 'API', errorText: e => e.message, missions: async () => []};
+  const context = vm.createContext({document: {getElementById: el}, localStorage: {getItem: () => '{}'}, window: {}, UgvAdapter: adapter});
+  const script = fs.readFileSync(path.join(__dirname, '../static/app.js'), 'utf8');
+  assert.match(script, /boot\(\);\s*$/);
+  vm.runInContext(script.replace(/boot\(\);\s*$/, ''), context);
+  vm.runInContext('fillMarkers = renderService = renderSettings = renderLibrary = renderPlanPreview = () => {};', context);
+  return {adapter, el, context, refresh: () => vm.runInContext('refresh()', context)};
+}
+function frame(battery, c, d) {
+  return {transport: 'DEMO', fresh: true, armed: false, phase: 'IDLE', telemetry: {data: {}},
+    power: {battery, vesc_c: c, vesc_d: d}};
+}
+test('independent source: missing battery, VESC voltage never substitutes', async () => {
+  const h = harness();
+  h.adapter.state = async () => frame({status:'UNKNOWN'}, {status:'IDLE', voltage_v:48}, {status:'FAULT', fault:3});
+  await h.refresh();
+  assert.equal(h.el('h-batt').textContent, 'Невідомо');
+  assert.doesNotMatch(h.el('tel-battery').innerHTML, /48/);
+  assert.equal(h.el('h-vesc-c').dataset.status, 'IDLE');
+  assert.equal(h.el('h-vesc-d').dataset.status, 'FAULT');
+  assert.match(h.el('power-fault').textContent, /VESC D/);
+});
+test('STALE sources hide measurements; unknown remains unknown', async () => {
+  const h = harness();
+  h.adapter.state = async () => frame({status:'STALE', voltage_v:47.6}, {status:'STALE', rpm:5}, {status:'UNKNOWN'});
+  await h.refresh();
+  assert.equal(h.el('h-batt').textContent, 'Дані застаріли');
+  assert.doesNotMatch(h.el('tel-battery').innerHTML, /47\.6/);
+  assert.equal(h.el('h-vesc-c').dataset.status, 'STALE');
+  assert.equal(h.el('h-vesc-d').dataset.status, 'UNKNOWN');
+});
+test('successful state, rejected refresh, then recovery', async () => {
+  const h = harness();
+  const good = frame({status:'OK', soc_pct:86, voltage_v:47.92}, {status:'IDLE'}, {status:'UNKNOWN'});
+  h.adapter.state = async () => good;
+  await h.refresh();
+  assert.equal(h.el('h-batt').textContent, '86 %');
+  h.adapter.state = async () => { throw Error('offline'); };
+  await h.refresh();
+  assert.equal(h.el('h-link').textContent, 'НЕМАЄ ЗВ’ЯЗКУ');
+  assert.equal(h.el('h-batt').textContent, 'Дані застаріли');
+  assert.equal(h.el('h-vesc-c').dataset.status, 'STALE');
+  assert.equal(h.el('h-vesc-d').dataset.status, 'UNKNOWN');
+  assert.doesNotMatch(h.el('tel-battery').innerHTML, /47\.92/);
+  h.adapter.state = async () => good;
+  await h.refresh();
+  assert.equal(h.el('h-batt').textContent, '86 %');
+  assert.equal(h.el('h-vesc-c').dataset.status, 'IDLE');
+});
