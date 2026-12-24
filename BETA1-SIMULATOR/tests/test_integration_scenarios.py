@@ -429,6 +429,140 @@ class IntegrationTests(unittest.TestCase):
         self.assert_demo_hold(final)
         print("AUTO STOP: STOPPED, START/RESUME 409, final DISARMED", flush=True)
 
+    @unittest.skipUnless(os.environ.get("BETA1_RUN_ENDURANCE") == "1", "opt-in DEMO endurance test")
+    def test_14_endurance_twenty_cycles(self):
+        """Real-time loopback, 20 round trips, exactly one operator START."""
+        import sqlite3
+        import statistics
+        from contextlib import closing
+
+        state, status = self.op.call("/api/beta1/state")
+        self.assertEqual(status, 200)
+        self.assertEqual(state["transport"], "DEMO")
+        self.assertTrue(state["cycle_supported"])
+        self.assertFalse(state["deployment"]["live_confirmed"])
+        # Run independently on a new stack, not on an earlier scenario's state.
+        self.assertEqual(state["stats"]["missions"], 0)
+        self.assertAlmostEqual(state["telemetry"]["position_m"], 0.0, delta=0.05)
+        self.arm_ready()
+        data, code = self.op.call("/api/beta1/cycle/plan", "POST",
+            {"map_id": "ugv1-demo-corridor-25m", "target_m": 2.5, "repeats": 20})
+        self.assertEqual(code, 200, data)
+        tolerance = data["cycle"]["params"]["tolerance_m"]
+        started = time.monotonic()
+        self.assertEqual(self.cmd("START")[1], 202)
+        completed = 0
+        db = Path(self.tmp.name) / "data" / "events.sqlite"
+
+        def print_diagnostics():
+            # Preserve sanitized failure evidence before TemporaryDirectory cleanup.
+            with closing(sqlite3.connect(db)) as con:
+                rows = [json.loads(row[0]) for row in con.execute("SELECT body FROM events ORDER BY n")]
+            reasons = [row["details"].get("reason") for row in rows if row["category"] == "stop"]
+            results = [row["details"].get("result") for row in rows if row["category"] == "mission"]
+            rejects = [row["details"].get("code") for row in rows
+                       if row["category"] == "rejected"]
+            print(f"ENDURANCE DIAGNOSTICS stop_reasons={reasons} "
+                  f"mission_results={results} rejected_codes={rejects}", flush=True)
+
+        self.addCleanup(print_diagnostics)
+        while time.monotonic() - started < 420:
+            state, code = self.op.call("/api/beta1/state")
+            self.assertEqual(code, 200)
+            self.assertEqual(state["transport"], "DEMO")
+            self.assertFalse(state["deployment"]["live_confirmed"])
+            cycle = state["cycle"]
+            if state["stop"] or cycle["status"] == "STOPPED":
+                print(f"ENDURANCE ABORT completed={cycle['completed']} reason={cycle.get('reason')} "
+                      f"phase={state['phase']} fresh={state['fresh']} "
+                      f"traction={state['traction_allowed']} pending={(state['pending'] or {}).get('action')}",
+                      flush=True)
+                halted = self.wait_state(lambda s: s["stop"] and s["fresh"] and not s["pending"], timeout=12)
+                self.assert_demo_hold(halted)
+                self.assertEqual(self.cmd("START")[1], 409)
+                self.assertEqual(self.cmd("RESUME")[1], 409)
+                self.assertEqual(self.cmd("DISARM")[1], 202)
+                idle = self.wait_state(lambda s: s["armed"] is False and not s["pending"])
+                self.assert_demo_hold(idle)
+                self.assertTrue(idle["stop"])
+                self.fail(f"DEMO endurance stopped after {cycle['completed']} cycles: {cycle.get('reason')}; hold and DISARM confirmed")
+            self.assertTrue(state["fresh"])
+            self.assertFalse(state["stop"])
+            self.assertEqual(state["log"]["lost"], 0)
+            self.assertIn(cycle["status"], ("RUNNING", "COMPLETE"))
+            self.assertGreaterEqual(cycle["completed"], completed)
+            if cycle["completed"] > completed:
+                completed = cycle["completed"]
+                print(f"ENDURANCE {completed}/20 elapsed={time.monotonic()-started:.2f}s", flush=True)
+            if cycle["status"] == "COMPLETE" and not state["pending"]:
+                break
+            time.sleep(0.15)
+        else:
+            self.fail("endurance timeout")
+        elapsed = time.monotonic() - started
+        self.assertEqual(completed, 20)
+        self.assert_demo_hold(state, 0)
+        self.assertEqual(self.cmd("START")[1], 409)
+        self.assertEqual(self.cmd("DISARM")[1], 202)
+        final = self.wait_state(lambda s: s["armed"] is False and not s["pending"])
+        self.assert_demo_hold(final)
+        self.assertEqual(final["log"]["lost"], 0)
+        self.assertEqual(final["log"]["rotated"], 0)
+        self.assertEqual(final["cycle"]["completed"], 20)
+        self.assertEqual(final["cycle"]["status"], "COMPLETE")
+        # Verify acknowledgements and measured endpoint frames from the actual
+        # temporary Backend journal, not from a computed trajectory.
+        db = Path(self.tmp.name) / "data" / "events.sqlite"
+        deadline = time.monotonic() + 5
+        while True:
+            with closing(sqlite3.connect(db)) as con:
+                events = [json.loads(row[0]) for row in con.execute("SELECT body FROM events ORDER BY n")]
+            if any(x["category"] == "ack" and x["details"].get("action") == "DISARM" for x in events):
+                break
+            self.assertLess(time.monotonic(), deadline, "journal flush timeout")
+            time.sleep(0.05)
+        commands = [x for x in events if x["category"] == "command" and
+                    x["details"].get("action") in ("START", "COMPLETE")]
+        acks = [x for x in events if x["category"] == "ack" and
+                x["details"].get("action") in ("START", "COMPLETE")]
+        self.assertEqual(len(commands), 80)
+        self.assertEqual(len(acks), 80)
+        self.assertEqual([x["details"]["id"] for x in commands], [x["details"]["id"] for x in acks])
+        self.assertEqual(len({x["details"]["id"] for x in commands}), 80)
+        self.assertTrue(all(x["details"]["ok"] is True for x in acks))
+        starts = [x for x in commands if x["details"]["action"] == "START"]
+        self.assertEqual([x["actor"] for x in starts], ["operator"] + ["demo_cycle"] * 39)
+        self.assertFalse(any(x["category"] == "stop" for x in events))
+        missions = [x["details"] for x in events if x["category"] == "mission"]
+        self.assertEqual(len(missions), 40)
+        self.assertTrue(all(x["result"] == "COMPLETE" for x in missions))
+        end_acks = [x["details"] for x in acks if x["details"]["action"] == "COMPLETE"]
+        frame_by_ack = {}
+        for event in events:
+            if event["category"] == "frame":
+                frame = event["details"]["frame"]
+                if frame.get("ack"):
+                    frame_by_ack.setdefault(frame["ack"]["id"], frame)
+        errors = []
+        for index, (mission, ack) in enumerate(zip(missions, end_acks), 1):
+            target = 2.5 if index % 2 else 0.0
+            frame = frame_by_ack[ack["id"]]
+            self.assertEqual(mission["plan"]["target_m"], target)
+            self.assertEqual(mission["plan"]["direction"], "FORWARD" if index % 2 else "BACKWARD")
+            self.assertTrue(frame["stopped"])
+            self.assertEqual(frame["speed_mps"], 0)
+            self.assertEqual(frame["brake"], "APPLY")
+            error = abs(frame["position_m"] - target)
+            self.assertLessEqual(error, tolerance)
+            errors.append(error)
+            print(f"LEG {index:02d} target={target:.3f} actual={frame['position_m']:.6f} "
+                  f"error={error:.6f} duration_ms={mission['duration_ms']}", flush=True)
+        print(f"ENDURANCE PASS cycles=20 legs=40 acks=80 lost=0 rotated=0 "
+              f"max_error_m={max(errors):.6f} mean_error_m={statistics.mean(errors):.6f} "
+              f"elapsed_s={elapsed:.3f} mission_ms={sum(x['duration_ms'] for x in missions)} "
+              f"distance_m={sum(x['distance_m'] for x in missions):.6f} "
+              f"final_m={final['telemetry']['position_m']:.6f} DISARMED APPLY", flush=True)
+
 
 if __name__ == "__main__":
     unittest.main()
