@@ -29,8 +29,9 @@ FLAGS = "armed stopped safe localized oriented inhibit watchdog_ok estop".split(
 
 
 class Controller:
-    def __init__(self, profile, emit, clock=now):
+    def __init__(self, profile, emit, clock=now, transport="DEMO"):
         self.profile, self.emit, self.clock = profile, emit, clock
+        self.transport = transport
         self.lo, self.hi = profile["min_m"], profile["max_m"]
         check(number(self.lo) and number(self.hi) and self.lo <= 0 <= self.hi)
         self.markers = {}
@@ -195,6 +196,8 @@ class Controller:
         return self.issue("STOP", actor)
 
     def command(self, action, actor):
+        if self.transport == "LIVE_READONLY" and action != "STOP":
+            check(False, "readonly", 409)
         if action == "STOP":
             return self.halt("STOP", actor)
         if self.eng:
@@ -337,7 +340,7 @@ class Controller:
 
     def receive(self, f):
         self.guard()
-        check(f.get("transport") == "DEMO", "transport", 409)
+        check(f.get("transport") == self.transport, "transport", 409)
         ts = f.get("ts_ms")
         check(type(ts) is int and self.frame.get("ts_ms", 0) < ts
               and 0 <= self.clock()-ts <= 500, "stale", 409)
@@ -421,7 +424,7 @@ class Controller:
         data, power = attach_status(data, fresh)
         telemetry = dict(data=data, power=power,
                          **{k: f.get(k) for k in FLAGS + ["speed_mps", "position_m", "ts_ms"]})
-        result = dict(self.request(), transport="DEMO", phase=self.phase, fresh=fresh,
+        result = dict(self.request(), transport=self.transport, phase=self.phase, fresh=fresh,
                     age_ms=self.age(), armed=f["armed"] if fresh else None,
                     pwm_us=pwm, telemetry=telemetry, plan=self.plan(), ack=self.ack,
                     profile=self.profile, defaults=self.defaults,
@@ -430,7 +433,7 @@ class Controller:
         result["stop_diagnostic"] = self.stop_diagnostic
         result["last_stop_diagnostic"] = self.last_stop_diagnostic
         result["power"] = power
-        result["deployment"] = deployment_view()
+        result["deployment"] = deployment_view(self.transport)
         for key in ("ack", "pending"):
             if result[key]:
                 result[key] = {k:v for k,v in result[key].items()

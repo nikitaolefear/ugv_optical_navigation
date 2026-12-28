@@ -1,0 +1,126 @@
+{
+  "telemetry": {
+    "read_only": true,
+    "connection": "CONNECTED",
+    "armed": {"state": "FRESH", "value": "DISARMED"},
+    "flight_mode": {
+      "state": "FRESH",
+      "value": {"autopilot": 3, "vehicle_type": 10, "base_mode": 81, "custom_mode": 4}
+    },
+    "voltage_v": {"state": "FRESH", "value": 63.25},
+    "voltage_detail": {"source": "BATTERY_STATUS", "age_s": 0.2},
+    "yaw_deg": {"state": "FRESH", "value": 12.5},
+    "ekf": {
+      "EKF_STATUS_REPORT": {"state": "FRESH", "value": {"flags": 831}},
+      "ESTIMATOR_STATUS": {"state": "UNKNOWN", "value": null}
+    },
+    "messages": {
+      "HEARTBEAT": {"age_s": 0.12, "state": "FRESH"},
+      "SYS_STATUS": {"age_s": 0.18, "state": "FRESH"},
+      "BATTERY_STATUS": {"age_s": 0.2, "state": "FRESH"},
+      "ATTITUDE": {"age_s": 0.15, "state": "FRESH"},
+      "EKF_STATUS_REPORT": {"age_s": 0.21, "state": "FRESH"},
+      "ESTIMATOR_STATUS": {"age_s": null, "state": "UNKNOWN"}
+    },
+    "vesc_rtdata": {
+      "source": "vesc.RTData",
+      "sole_serial_owner": true,
+      "second_serial_owner": false,
+      "left": {
+        "state": "FRESH",
+        "side": "left",
+        "vesc_id": 2,
+        "duty": 0.0,
+        "rpm": 0.0,
+        "voltage_v": 63.25,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.02
+      },
+      "right": {
+        "state": "FRESH",
+        "side": "right",
+        "vesc_id": 1,
+        "duty": 0.0,
+        "rpm": 0.0,
+        "voltage_v": 63.5,
+        "motor_current_a": 0.0,
+        "battery_current_a": 0.0,
+        "fault_code": 0,
+        "age_s": 0.03
+      }
+    },
+    "telemetry_bridge": {"state": "OK"}
+  },
+  "production_stop": {
+    "blocking_reasons": [
+      "NATIVE_ELRS_INTERLOCK_UNVERIFIED",
+      "PHYSICAL_TRACTION_ISOLATION_UNCONFIRMED",
+      "TRUSTED_STATIONARY_HOLD_EVIDENCE_UNAVAILABLE",
+      "BRAKE_HOLD_ONLY"
+    ],
+    "brake_fault": null,
+    "brake_release": "HOLD",
+    "contacts": {
+      "FRONT": "RELEASED",
+      "LEFT": "NOT_INSTALLED",
+      "REAR": "NOT_INSTALLED",
+      "RIGHT": "NOT_INSTALLED"
+    },
+    "drive_control_activated": false,
+    "inhibit": true,
+    "motion_permitted": false,
+    "movement_allowed": false,
+    "native_elrs_interlock": "UNVERIFIED",
+    "physical_drive_interlocked": false,
+    "reasons": [],
+    "reset_available": false,
+    "stop_latch": true,
+    "test_only": false,
+    "traction_readiness": {"ready": false, "reason": "BRAKE_HOLD_ONLY"},
+    "web_brake": {
+      "apply_available": true,
+      "control_session": "8d681800756644f0ba767ae5c1fd6bed:0",
+      "mode": "INACTIVE",
+      "release_blocker": "BRAKE_SERVICE_REQUIRED"
+    }
+  },
+  "owner_diagnostics": {
+    "heartbeat_age_s": 0.12,
+    "pixhawk_disarmed": true,
+    "sys_status": {"age_s": 0.18, "enabled": 270631055, "health": 53575951, "present": 322034831},
+    "firmware": {"age_s": 12.0, "release_type": 255, "version": "4.7.2"},
+    "rc": {
+      "age_s": 0.25,
+      "rssi": 255,
+      "channels": {
+        "1": 1500, "2": 1500, "3": 1491, "4": 1500,
+        "5": 999, "6": 999, "7": 999, "8": 999
+      }
+    },
+    "brake_pwm": {
+      "brake_command": "APPLY",
+      "interval_request": "DISABLED",
+      "mechanical_brake_state": "UNCONFIRMED",
+      "rc8_us": 999,
+      "rc_age_s": 0.25,
+      "rc_state": "FRESH",
+      "servo5_raw_us": 999,
+      "servo6_raw_us": 999,
+      "servo_age_s": 0.25,
+      "servo_state": "FRESH",
+      "source": "PIXHAWK_REPORTED_PWM"
+    }
+  },
+  "externalnav": {
+    "tx_enabled": false,
+    "sent": 0,
+    "nav_bench_tx": false,
+    "pose_fresh": true,
+    "alignment_verified": true,
+    "marker": 24,
+    "reason": "VALID_POSE",
+    "pose_age_s": 0.08
+  }
+}

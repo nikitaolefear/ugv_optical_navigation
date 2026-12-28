@@ -4,6 +4,10 @@ HTTP /api/beta1, JSON, Authorization Bearer <token>. Локальний прок
 Ролі operator та engineer читають стан, керують місіями й сервісом. Лише engineer читає engineering.
 Лише simulator працює з /owner/*. DEMO окремий процес. LIVE зарезервовано,
 без підключеного Owner 503, жодної підстановки DEMO. Не передавати токени у URL.
+Окремий профіль LIVE_READONLY приймає кадри фізичного Owner лише для читання.
+У LIVE_READONLY команди крім STOP відхиляються кодом readonly, інженерні гальма 503,
+DEMO-цикли вимкнені. Кадр DEMO у цьому профілі відхиляється. LIVE_READONLY не є
+дозволом на ARM, тягу чи LIVE-керування.
 Помилка 400/401/403/404/409/503 {"error":{"code":"blocked"}}. Час Unix ms.
 
 * GET /state і /telemetry → {transport,phase,service,stop,armed,brake,pwm_us,fresh,age_ms,
@@ -52,6 +56,8 @@ HTTP /api/beta1, JSON, Authorization Bearer <token>. Локальний прок
   на наявних джерелах. Поля вимірів Frontend Beta 1.0 зберігаються.
   deployment.live_confirmed і live_drive_deployed лишаються false:
   наявність коду Backend і DEMO-кадрів не є LIVE-розгортанням.
+  У LIVE_READONLY додатково: deployment.readonly=true, commands_blocked=true,
+  live_owner_connected=true лише як ознака підключеного read-only адаптера.
 * GET /logs/operator або /logs/engineering → масив {ts_ms,actor,category,...}.
   Фільтри from_ms,to_ms,actor,category. format=csv або jsonl, для engineering також zip.
   CSV містить JSON деталей.

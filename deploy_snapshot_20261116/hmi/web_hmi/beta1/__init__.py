@@ -12,6 +12,9 @@ from .journal import Journal
 from .engineering import Engineering
 
 
+ALLOWED_TRANSPORTS = {"DEMO", "LIVE_READONLY"}
+
+
 def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycles=False):
     check(set(tokens) == {"operator", "engineer", "simulator"} and len(set(tokens.values())) == 3
           and all(len(t) >= 16 and t.isascii() and not t.isspace() for t in tokens.values()))
@@ -20,12 +23,12 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
     path = root / "library.json"
     library = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
     restart = (root / "events.sqlite").exists()
-    journal = Journal(root)
+    journal = Journal(root, transport=transport)
     if enable_demo_cycles and transport == "DEMO":
         from .demo_cycles import DemoCycleController
-        c = DemoCycleController(profile, journal.emit)
+        c = DemoCycleController(profile, journal.emit, transport=transport)
     else:
-        c = Controller(profile, journal.emit)
+        c = Controller(profile, journal.emit, transport=transport)
     eng = c.eng = Engineering(c, root)
     if restart:
         c.last_stop_diagnostic = journal.last_stop()
@@ -47,7 +50,7 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
 
     @bp.before_request
     def authorize():
-        check(transport == "DEMO", "transport_unavailable", 503)
+        check(transport in ALLOWED_TRANSPORTS, "transport_unavailable", 503)
         header = request.headers.get("Authorization", "").encode()
         g.role = next((r for r,t in tokens.items() if hmac.compare_digest(
                        header, ("Bearer "+t).encode())), None)
@@ -56,6 +59,11 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
               "forbidden", 403)
         if request.path.startswith("/api/beta1/engineering/"):
             check(g.role == "engineer", "forbidden", 403)
+            check(transport == "DEMO", "readonly", 503)
+        if transport == "LIVE_READONLY" and request.method != "GET":
+            owner = request.path.startswith("/api/beta1/owner/")
+            stop = request.path == "/api/beta1/commands"
+            check(owner or stop, "readonly", 409)
         if request.method in ("POST", "PUT", "PATCH"):
             g.body = request.get_json(silent=True) if request.data else {}
             check(type(g.body) is dict)
@@ -117,7 +125,10 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
     def command():
         with lock:
             c.guard()
-            return c.command(g.body.get("action"), g.role), 202
+            action = g.body.get("action")
+            if transport == "LIVE_READONLY" and action != "STOP":
+                check(False, "readonly", 409)
+            return c.command(action, g.role), 202
 
     @bp.post("/owner/frame")
     def receive():

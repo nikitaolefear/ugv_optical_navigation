@@ -20,10 +20,11 @@ SAFE = set(("ts_ms armed stopped safe localized oriented position_m speed_mps in
 
 
 class Journal:
-    def __init__(self, root, capacity=50000):
+    def __init__(self, root, capacity=50000, transport="DEMO"):
         self.root = root
         self.db = root / "events.sqlite"
         self.capacity = capacity
+        self.transport = transport
         self.boot = uuid4().hex
         self.started = now()
         self.queue = queue.Queue(1024)
@@ -46,7 +47,7 @@ class Journal:
     def emit(self, actor, category, details, engineering=False):
         try:
             self.queue.put_nowait((engineering, dict(ts_ms=now(), boot=self.boot,
-                version=VERSION, transport="DEMO", actor=actor, category=category, details=details)))
+                version=VERSION, transport=self.transport, actor=actor, category=category, details=details)))
         except queue.Full:
             self.lost += 1
 

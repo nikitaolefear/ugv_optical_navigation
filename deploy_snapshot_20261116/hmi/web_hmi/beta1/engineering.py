@@ -216,7 +216,7 @@ class Engineering:
             channels[k] = dict(target_us=want, reported_us=actual[k], mechanical_state="UNKNOWN",
                 mismatch=None if not fresh or want is None else
                 abs(want-actual[k]) > reference[k]["tolerance_us"])
-        return dict(transport="DEMO", active=self.active, fresh=fresh, ts_ms=c.frame.get("ts_ms"),
+        return dict(transport=c.transport, active=self.active, fresh=fresh, ts_ms=c.frame.get("ts_ms"),
                     lease_ms=max(0, self.deadline-c.clock()) if self.active else 0,
                     boot_id=c.frame.get("data", {}).get("owner", {}).get("boot_id"),
                     revision=self.profile["revision"],

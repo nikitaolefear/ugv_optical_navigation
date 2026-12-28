@@ -100,13 +100,16 @@ def project_power(data, frame_fresh):
     )
 
 
-def deployment_view():
+def deployment_view(transport="DEMO"):
+    readonly = transport == "LIVE_READONLY"
     return dict(
-        transport="DEMO",
+        transport=transport,
         backend_code_present=True,
-        live_owner_connected=False,
+        live_owner_connected=readonly,
         live_confirmed=False,
         live_drive_deployed=False,
+        readonly=readonly,
+        commands_blocked=readonly,
     )
 
 

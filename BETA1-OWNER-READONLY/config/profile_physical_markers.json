@@ -1,0 +1,24 @@
+{
+  "map_id": "ugv1-physical-markers-23-24-25",
+  "min_m": 0,
+  "max_m": 6,
+  "markers": [
+    {"id": 23, "m": 3.0, "name": "ID23"},
+    {"id": 24, "m": 4.04537, "name": "ID24"},
+    {"id": 25, "m": 5.08802, "name": "ID25"}
+  ],
+  "limits": {
+    "forward_mps": [0.01, 1],
+    "reverse_mps": [0.01, 1],
+    "accel_mps2": [0.01, 1],
+    "decel_mps2": [0.01, 1],
+    "tolerance_m": [0.01, 0.2]
+  },
+  "defaults": {
+    "forward_mps": 0.05,
+    "reverse_mps": 0.05,
+    "accel_mps2": 0.05,
+    "decel_mps2": 0.05,
+    "tolerance_m": 0.05
+  }
+}
