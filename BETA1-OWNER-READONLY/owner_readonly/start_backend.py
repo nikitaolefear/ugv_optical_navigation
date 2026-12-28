@@ -26,7 +26,7 @@ def require_readonly():
         raise SystemExit("REFUSE_PROFILE")
 
 
-def main():
+def create_readonly_app():
     require_readonly()
     backend_root = Path(os.environ.get(
         "BETA1_BACKEND_ROOT",
@@ -41,11 +41,15 @@ def main():
     )).read_text(encoding="utf-8-sig"))
     tokens = {role: os.environ["BETA_" + role.upper()] for role in ("operator", "engineer", "simulator")}
     data_dir = Path(os.environ.get("BETA1_DATA", str(PACKAGE / "runtime" / "backend-data")))
+    return create_app(profile, tokens, data_dir, transport="LIVE_READONLY", enable_demo_cycles=False)
+
+
+def main():
     host = os.environ.get("BETA1_BIND", "127.0.0.1")
     port = int(os.environ.get("BETA1_BACKEND_PORT", "5051"))
     if host not in {"127.0.0.1", "::1"}:
         raise SystemExit("REFUSE_BIND")
-    app = create_app(profile, tokens, data_dir, transport="LIVE_READONLY", enable_demo_cycles=False)
+    app = create_readonly_app()
 
     def terminate(_signum, _frame):
         raise SystemExit(0)

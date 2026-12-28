@@ -1,0 +1,24 @@
+[Unit]
+Description=UGV Beta LIVE_READONLY frontend
+PartOf=ugv-beta1-live-readonly.target
+After=ugv-beta1-readonly-backend.service
+
+[Service]
+User=ugvbeta1
+Group=ugvbeta1
+EnvironmentFile=/etc/ugv-beta1/operator.env
+WorkingDirectory=/opt/ugv-beta1-readonly/current
+ExecStart=/opt/ugv-beta1-readonly/venv/bin/python hmi/beta1-frontend/serve.py --host 127.0.0.1 --port 8766 --backend-port 5052 --profile LIVE_READONLY
+UMask=0077
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateDevices=yes
+DevicePolicy=closed
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=/etc/ugv-beta1
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost

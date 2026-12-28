@@ -1,0 +1,27 @@
+[Unit]
+Description=UGV Beta GET-only physical Owner adapter
+PartOf=ugv-beta1-live-readonly.target
+After=ugv-beta1-readonly-backend.service
+
+[Service]
+User=ugvbeta1
+Group=ugvbeta1
+EnvironmentFile=/etc/ugv-beta1/simulator.env
+Environment=UGV_BETA1_TRANSPORT=LIVE_READONLY UGV_BETA1_LIVE=0
+Environment=PYTHONPATH=/opt/ugv-beta1-readonly/current/BETA1-OWNER-READONLY
+Environment=BETA1_BACKEND_URL=http://127.0.0.1:5052/api/beta1
+WorkingDirectory=/opt/ugv-beta1-readonly/current
+ExecStart=/opt/ugv-beta1-readonly/venv/bin/python -m owner_readonly.start_adapter
+UMask=0077
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateDevices=yes
+DevicePolicy=closed
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=/etc/ugv-beta1
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
