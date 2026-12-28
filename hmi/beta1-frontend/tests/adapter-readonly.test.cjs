@@ -87,6 +87,38 @@ test('LIVE_READONLY fixture mode stays local and still blocks commands', async (
   assert.equal(h.posts.length, 0);
 });
 
+test('Backend LIVE_READONLY transport upgrades a default DEMO Frontend and still blocks STOP', async () => {
+  const posts = [];
+  const context = vm.createContext({
+    window: {location: {search: '', href: 'http://127.0.0.1/'}},
+    location: {search: '', href: 'http://127.0.0.1/'},
+    document: {documentElement: {dataset: {}}, body: {classList: {toggle() {}}}},
+    localStorage: {getItem: () => '{}', setItem() {}, removeItem() {}},
+    URLSearchParams,
+    fetch: async (url, options) => {
+      const method = ((options && options.method) || 'GET').toUpperCase();
+      if (method !== 'GET') posts.push({url, method});
+      if (String(url).includes('/hmi/profile')) {
+        return {ok: true, json: async () => ({profile: 'DEMO', data_source: 'LOCAL_DEMO_BACKEND'})};
+      }
+      if (String(url).includes('/api/beta1/state') || String(url).includes('/api/beta1/telemetry')) {
+        return {ok: true, status: 200, json: async () => backendState(), headers: {get: () => 'application/json'}, text: async () => ''};
+      }
+      return {ok: true, status: 200, json: async () => ({}), headers: {get: () => 'application/json'}, text: async () => ''};
+    }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/profile.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/adapter.js'), 'utf8'), context);
+  await context.window.UgvHmiProfile.init();
+  assert.equal(context.window.UgvHmiProfile.current().id, 'DEMO');
+  const state = await context.window.UgvAdapter.state();
+  assert.equal(state.transport, 'LIVE_READONLY');
+  assert.equal(context.window.UgvAdapter.isLiveReadonly(), true);
+  assert.equal(context.window.UgvHmiProfile.current().id, 'LIVE_READONLY');
+  await assert.rejects(() => context.window.UgvAdapter.command('STOP'), /readonly/);
+  assert.equal(posts.length, 0);
+});
+
 test('DEMO adapter still posts commands', async () => {
   const h = loadAdapter(false, false);
   await h.profile.init();

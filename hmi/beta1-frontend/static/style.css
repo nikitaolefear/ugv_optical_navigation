@@ -166,6 +166,7 @@ body.profile-live-readonly .stop-btn.status-only:active { transform: none; }
 .card h3 { margin: 0 0 8px; font-size: .95rem; color: var(--muted); font-weight: 700; }
 .metric { font-size: 1.35rem; font-weight: 800; overflow-wrap: anywhere; }
 .metric.unknown, .unknown { color: var(--warn); }
+.metric.unknown { color: var(--warn); }
 .metric.stale, .stale { color: var(--danger); }
 .metric.ok, .ok-status { color: var(--ok); }
 .metric.active { color: var(--accent); }

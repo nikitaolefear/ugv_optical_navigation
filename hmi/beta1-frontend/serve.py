@@ -34,6 +34,7 @@ SESSIONS = set()
 HMI_PROFILE = "DEMO"
 HMI_FIXTURE = "nominal"
 HMI_FIXTURES = False
+BACKEND_LIVE = False
 FIXTURE_NAMES = ("nominal", "unknown", "stale", "fault", "unavailable")
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
@@ -52,7 +53,32 @@ def engineer_token():
 
 
 def live_readonly():
-    return HMI_PROFILE == "LIVE_READONLY"
+    return HMI_PROFILE == "LIVE_READONLY" or BACKEND_LIVE
+
+
+def probe_backend_live():
+    """If the Frontend was started without --profile, follow Backend transport."""
+    global BACKEND_LIVE
+    if HMI_FIXTURES:
+        BACKEND_LIVE = False
+        return
+    headers = {}
+    token = operator_token()
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    try:
+        conn = http.client.HTTPConnection(BACKEND_HOST, BACKEND_PORT, timeout=2)
+        conn.request("GET", "/api/beta1/state", headers=headers)
+        resp = conn.getresponse()
+        payload = resp.read()
+        conn.close()
+        data = json.loads(payload.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        return
+    if isinstance(data, dict) and data.get("transport") == "LIVE_READONLY":
+        BACKEND_LIVE = True
+    elif isinstance(data, dict) and data.get("transport") == "DEMO":
+        BACKEND_LIVE = False
 
 
 def use_fixtures():
@@ -120,6 +146,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def _handle_hmi(self):
         path = urlsplit(self.path).path
         if path == "/hmi/profile" and self.command == "GET":
+            probe_backend_live()
             fixtures = use_fixtures()
             self._json(200, {
                 "profile": HMI_PROFILE,
