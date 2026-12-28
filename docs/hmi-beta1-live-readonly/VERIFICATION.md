@@ -1,8 +1,7 @@
 # Перевірки HMI LIVE_READONLY · UGV №1 Beta 1.0
 
-База: `d63a23040b67afbe507ecf47590cda24b78cc5d3`.
-Гілка: `feature/ugv-beta1-hmi-live-readonly`.
-Локальний worktree: `C:\Users\user\UGV-Day30\ugv-beta1-hmi-live-readonly`.
+Інтеграційна гілка: `integration/ugv-beta1-live-readonly`.
+Frontend LIVE_READONLY читає Backend `/api/beta1`. Fixtures лишаються для локальних перевірок.
 Raspberry Pi не змінювався. Merge в main не виконувався.
 
 ## Автотести

@@ -30,6 +30,9 @@ window.UgvAdapter = (() => {
     const apiProfile = profileApi();
     return apiProfile ? apiProfile.isLiveReadonly() : false;
   }
+  function useLocalFixtures() {
+    return isLiveReadonly() && hmi().dataSource === 'LOCAL_FIXTURE';
+  }
 
   const ERROR_UK = {
     forbidden: 'Немає доступу для ролі оператора.',
@@ -42,6 +45,8 @@ window.UgvAdapter = (() => {
     cycle_home_required: 'Цикл дозволено лише з HOME за підтвердженого спокою і APPLY, без STOP.',
     cycle_unavailable: 'Багатоциклова місія доступна лише в ізольованому DEMO.',
     live_readonly: 'LIVE_READONLY: фізичні команди заблоковано. Показано лише стан.',
+    readonly: 'LIVE_READONLY: команди, включно зі STOP, заблоковано профілем.',
+    unauthorized: 'Потрібна автентифікація. Обхід cookie чи токена заборонений.',
     demo_substitution_forbidden: 'LIVE_READONLY відхилив DEMO-кадр. Симуляційні значення не підставляються.',
     fixture_unavailable: 'Локальний fixture LIVE_READONLY недоступний.',
     http_401: 'Потрібен операторський токен.',
@@ -67,7 +72,7 @@ window.UgvAdapter = (() => {
 
   function rejectIfReadonly(action) {
     if (!isLiveReadonly()) return;
-    const err = fail('live_readonly', 403);
+    const err = fail('readonly', 409);
     err.action = action || '';
     throw err;
   }
@@ -115,7 +120,7 @@ window.UgvAdapter = (() => {
   async function api(path, options) {
     const method = ((options && options.method) || 'GET').toUpperCase();
     if (isLiveReadonly() && method !== 'GET') rejectIfReadonly(path);
-    if (isLiveReadonly()) {
+    if (useLocalFixtures()) {
       if (path === '/state' || path === '/telemetry') return loadFixture();
       if (path.indexOf('/missions') === 0) return [];
       if (path.indexOf('/logs/') === 0) return [];
@@ -145,11 +150,17 @@ window.UgvAdapter = (() => {
       const code = (data && data.error && data.error.code) || ('http_' + response.status);
       if (response.status === 401 || response.status === 403) {
         mode = 'API_AUTH';
-        lastError = 'Потрібен операторський токен. Інженерний і simulator токени в цей клієнт не передаються.';
+        lastError = 'Потрібна автентифікація. Обхід cookie чи токена заборонений.';
       }
       const err = fail(code, response.status);
       err.payload = data;
       throw err;
+    }
+    if (isLiveReadonly()) {
+      lastState = path === '/state' || path === '/telemetry' ? normalizeLiveState(data) : lastState;
+      mode = 'LIVE_READONLY';
+      lastError = '';
+      return path === '/state' || path === '/telemetry' ? lastState : data;
     }
     mode = 'API';
     lastError = '';
@@ -160,11 +171,11 @@ window.UgvAdapter = (() => {
     const apiProfile = profileApi();
     if (apiProfile) await apiProfile.init();
     try {
-      lastState = isLiveReadonly() ? await loadFixture() : await api('/state');
+      lastState = useLocalFixtures() ? await loadFixture() : await api('/state');
       return mode;
     } catch (err) {
       if (err.status === 401 || err.status === 403) mode = 'API_AUTH';
-      else if (err.status === 503 && mode !== 'API_UNAVAILABLE') mode = isLiveReadonly() ? 'FIXTURE_DOWN' : 'API_DOWN';
+      else if (err.status === 503 && mode !== 'API_UNAVAILABLE') mode = useLocalFixtures() ? 'FIXTURE_DOWN' : 'API_DOWN';
       return mode;
     }
   }
@@ -193,14 +204,15 @@ window.UgvAdapter = (() => {
     getError: () => lastError,
     hmiProfile: hmi,
     isLiveReadonly,
+    useLocalFixtures,
     commandsAllowed: () => !isLiveReadonly(),
     isPhysicalCommand: (action) => PHYSICAL_COMMANDS.includes(String(action || '').toUpperCase()),
     isDemo: () => !isLiveReadonly() && (!lastState || lastState.transport === 'DEMO'),
     async state() {
-      lastState = isLiveReadonly() ? await loadFixture() : await api('/state');
+      lastState = useLocalFixtures() ? await loadFixture() : await api('/state');
       return lastState;
     },
-    async telemetry() { return isLiveReadonly() ? loadFixture() : api('/telemetry'); },
+    async telemetry() { return useLocalFixtures() ? loadFixture() : api('/telemetry'); },
     async command(action) {
       rejectIfReadonly(action);
       return api('/commands', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action})});
@@ -218,7 +230,7 @@ window.UgvAdapter = (() => {
       return api('/defaults', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async missions(q) {
-      if (isLiveReadonly()) return [];
+      if (useLocalFixtures()) return [];
       const query = q ? ('?q=' + encodeURIComponent(q)) : '';
       return api('/missions' + query);
     },
@@ -240,7 +252,7 @@ window.UgvAdapter = (() => {
       return api('/missions/import', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async logs(level, query) {
-      if (isLiveReadonly()) return [];
+      if (useLocalFixtures()) return [];
       const params = new URLSearchParams();
       Object.entries(query || {}).forEach(([k, v]) => {
         if (k === 'event') return;

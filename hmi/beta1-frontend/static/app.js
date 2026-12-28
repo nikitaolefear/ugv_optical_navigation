@@ -383,7 +383,7 @@ function renderHome() {
   el('h-link').textContent = online ? 'Є ЗВ’ЯЗОК' : 'НЕМАЄ ЗВ’ЯЗКУ';
   el('h-link').className = 'metric ' + (online ? '' : 'stale');
   el('h-transport').textContent = (liveReadonly()
-    ? ('LIVE_READONLY · fixture · ' + (state.transport || 'LIVE_READONLY'))
+    ? ('LIVE_READONLY · ' + (UgvAdapter.useLocalFixtures && UgvAdapter.useLocalFixtures() ? 'fixture' : 'Backend') + ' · ' + (state.transport || 'LIVE_READONLY'))
     : ('API · ' + (state.transport || 'НЕВІДОМО'))) +
     (state.pending ? ' · pending ' + state.pending.action : '');
   el('h-mode').textContent = state.service ? 'SERVICE' : (PHASE_UK[state.phase] || state.phase || 'НЕВІДОМО');
@@ -398,6 +398,8 @@ function renderHome() {
     el('h-batt').textContent = 'Невідомо';
   } else if (batt.status === 'STALE') {
     el('h-batt').textContent = 'Дані застаріли';
+  } else if (liveReadonly() && (!batt.view || batt.view.soc_pct == null) && batt.view && batt.view.voltage_v != null) {
+    el('h-batt').textContent = powerMeasure(batt, 'voltage_v', 2, 'В');
   } else {
     el('h-batt').textContent = powerMeasure(batt, 'soc_pct', 0, '%');
   }
@@ -618,12 +620,16 @@ function renderSettings() {
     <p>Транспорт стану: <b>${state.transport || 'НЕВІДОМО'}</b></p>
     <p>Роль клієнта: <b>${liveReadonly() ? 'observer' : 'operator'}</b></p>
     <p>Джерело даних: <b>${hp.dataSourceUk || hp.dataSource}</b></p>
-    <p>${UgvAdapter.getError() || (liveReadonly() ? 'Дані читаються з локального fixture. Адаптер Cursor №2 ще не підключено.' : 'Дані читаються з локального Backend /api/beta1.')}</p>
+    <p>${UgvAdapter.getError() || (liveReadonly()
+      ? (hp.dataSource === 'LOCAL_FIXTURE'
+        ? 'Дані читаються з локального fixture. Цей режим лише для перевірок.'
+        : 'Дані читаються з Backend /api/beta1. Адаптер Owner публікує кадри LIVE_READONLY.')
+      : 'Дані читаються з локального Backend /api/beta1.')}</p>
     <p>Кадр: <b>${state.fresh ? 'СВІЖИЙ' : (state.age_ms == null ? 'НЕМАЄ КАДРІВ' : 'ЗАСТАРІЛИЙ')}</b></p>
-    <p>${hp.temporaryAssumption ? 'Тимчасове припущення Frontend: fixtures до готовності контракту Cursor №2.' : 'DEMO зберігає чинне локальне керування.'}</p>`;
+    <p>${hp.temporaryAssumption ? 'Локальні fixtures увімкнено лише для перевірок і не є LIVE-підключенням.' : (liveReadonly() ? 'STOP показано як фізичний стан Owner. Команди, включно зі STOP, не надсилаються.' : 'DEMO зберігає чинне локальне керування.')}</p>`;
   if (el('hmi-profile')) el('hmi-profile').value = hp.id;
   if (el('hmi-fixture')) el('hmi-fixture').value = hp.fixture || 'nominal';
-  if (el('hmi-fixture-wrap')) el('hmi-fixture-wrap').classList.toggle('hidden', hp.id !== 'LIVE_READONLY' && (!el('hmi-profile') || el('hmi-profile').value !== 'LIVE_READONLY'));
+  if (el('hmi-fixture-wrap')) el('hmi-fixture-wrap').classList.toggle('hidden', hp.dataSource !== 'LOCAL_FIXTURE');
 }
 
 function renderLibrary() {
@@ -673,7 +679,7 @@ function renderChrome() {
   }
   applyRole();
   el('link-status').textContent = 'Підключення: ' + (online ? 'є' : 'немає') + ' · ' + mode +
-    (liveReadonly() ? ' · fixture' : '');
+    (liveReadonly() ? (UgvAdapter.useLocalFixtures && UgvAdapter.useLocalFixtures() ? ' · fixture' : ' · Backend') : '');
   const stopLabel = liveReadonly()
     ? (state && state.stop === true ? 'STOP · АКТИВНИЙ' : state && state.stop === false ? 'STOP · СТАТУС' : 'STOP · UNKNOWN')
     : 'STOP';
@@ -903,7 +909,7 @@ function bind() {
     UgvHmiProfile.setProfile(el('hmi-profile').value, el('hmi-fixture').value);
   };
   el('hmi-profile').onchange = () => {
-    el('hmi-fixture-wrap').classList.toggle('hidden', el('hmi-profile').value !== 'LIVE_READONLY');
+    el('hmi-fixture-wrap').classList.toggle('hidden', hmiProfile().dataSource !== 'LOCAL_FIXTURE');
   };
   el('api-reconnect').onclick = async () => {
     UgvAdapter.setToken(el('api-token').value.trim());

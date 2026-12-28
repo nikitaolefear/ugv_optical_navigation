@@ -18,7 +18,8 @@
 | owner-diagnostics | `GET http://127.0.0.1:8084/api/owner-diagnostics` | SERVO5/6, RC, firmware |
 | externalnav | `GET http://127.0.0.1:8084/api/externalnav` | observe-only pose, TX |
 
-`8082` на чинному HMI вимагає сесію. Якщо cookie немає, адаптер не вигадує
+Власник раніше читав `8082/api/telemetry` без cookie. Знімок HMI вимагає сесію.
+Адаптер робить GET як є і не обходить 401. Якщо cookie немає, адаптер не вигадує
 телеметрію Pixhawk/АКБ. Без підтвердженого armed/heartbeat кадр не публікується.
 Cookie передається лише через `UGV_BETA1_HMI_COOKIE`, не через репозиторій.
 
@@ -29,8 +30,8 @@ Cookie передається лише через `UGV_BETA1_HMI_COOKIE`, не �
 
 - Транспорт кадрів лише `LIVE_READONLY`.
 - `LIVE` лишається зарезервованим і дає 503.
-- Команди ARM/START/RELEASE/SERVICE та інженерне PWM блокуються.
-- STOP у Beta лишається програмним latch і не пише в фізичний Owner.
+- Усі операторські команди, включно зі STOP, блокуються `409 readonly`.
+- STOP у UI є лише індикатором фізичного стану Owner і не пише в фізичний Owner.
 - Pending ARM/START/RELEASE отримують ACK `ok=false`, `reason=readonly`.
 - DEMO one-file installer не змінюється і не приймає цей профіль.
 - Встановлення на Pi заборонене до окремого допуску.

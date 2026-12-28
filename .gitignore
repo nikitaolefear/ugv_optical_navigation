@@ -50,3 +50,9 @@ BETA1-SIMULATOR/**/__pycache__/
 BETA1-LINUX/runtime/
 BETA1-LINUX/**/__pycache__/
 BETA1-LINUX/.venv/
+
+# Beta 1 LIVE_READONLY local runtime
+BETA1-OWNER-READONLY/runtime/
+BETA1-LIVE-READONLY/runtime/
+BETA1-OWNER-READONLY/**/__pycache__/
+BETA1-LIVE-READONLY/**/__pycache__/

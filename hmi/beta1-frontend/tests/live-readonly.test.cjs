@@ -39,8 +39,9 @@ function harness(profile) {
   const profileApi = {
     current: () => ({
       id: live ? 'LIVE_READONLY' : 'DEMO',
-      dataSourceUk: live ? 'локальний fixture' : 'локальний DEMO Backend /api/beta1',
-      temporaryAssumption: live,
+      dataSource: live ? 'BACKEND_LIVE_READONLY' : 'LOCAL_DEMO_BACKEND',
+      dataSourceUk: live ? 'фізичний Owner через Backend /api/beta1' : 'локальний DEMO Backend /api/beta1',
+      temporaryAssumption: false,
       fixture: live ? 'nominal' : null
     }),
     isLiveReadonly: () => live

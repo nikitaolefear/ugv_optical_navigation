@@ -1,8 +1,9 @@
 """Read physical Owner snapshots and publish LIVE_READONLY frames.
 
-The adapter never POSTs to Owner, never opens /dev/ttyACM*, and never executes
-ARM/START/RELEASE. Pending STOP is acknowledged only as a local Beta latch after
-Owner still reports stop_latch. Other pending actions are NACKed readonly.
+The adapter never POSTs to Owner, never opens serial, CAN, or GPIO, and never
+executes ARM/START/RELEASE. Operator STOP POST is blocked by Backend. Internal
+restart STOP may still be acknowledged only as a local Beta latch after Owner
+still reports stop_latch. Other pending actions are NACKed readonly.
 """
 from __future__ import annotations
 

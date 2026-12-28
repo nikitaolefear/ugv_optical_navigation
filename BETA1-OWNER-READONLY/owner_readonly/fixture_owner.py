@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -15,9 +16,10 @@ def load_fixture(path):
 
 
 class FixtureState:
-    def __init__(self, payload):
+    def __init__(self, payload, telemetry_auth=False):
         self.payload = payload
         self.writes = []
+        self.telemetry_auth = telemetry_auth
 
 
 def make_handler(state, routes):
@@ -50,6 +52,12 @@ def make_handler(state, routes):
                 self.send_response(404)
                 self.end_headers()
                 return
+            if state.telemetry_auth and key == "telemetry" and not self.headers.get("Cookie"):
+                self.send_response(401)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"error":"unauthorized"}')
+                return
             body = json.dumps(state.payload[key]).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -70,8 +78,10 @@ def main():
     parser.add_argument("--fixture", default=str(DEFAULT_FIXTURE))
     parser.add_argument("--telemetry-port", type=int, default=18082)
     parser.add_argument("--owner-port", type=int, default=18084)
+    parser.add_argument("--telemetry-auth", action="store_true",
+                        default=os.environ.get("UGV_BETA1_FIXTURE_TELEMETRY_AUTH", "").strip() in {"1", "true", "TRUE"})
     args = parser.parse_args()
-    state = FixtureState(load_fixture(args.fixture))
+    state = FixtureState(load_fixture(args.fixture), telemetry_auth=args.telemetry_auth)
     telemetry = serve("127.0.0.1", args.telemetry_port, {"/api/telemetry": "telemetry"}, state)
     owner = serve("127.0.0.1", args.owner_port, {
         "/api/production-stop": "production_stop",

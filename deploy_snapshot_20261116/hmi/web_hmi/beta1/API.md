@@ -5,9 +5,12 @@ HTTP /api/beta1, JSON, Authorization Bearer <token>. Локальний прок
 Лише simulator працює з /owner/*. DEMO окремий процес. LIVE зарезервовано,
 без підключеного Owner 503, жодної підстановки DEMO. Не передавати токени у URL.
 Окремий профіль LIVE_READONLY приймає кадри фізичного Owner лише для читання.
-У LIVE_READONLY команди крім STOP відхиляються кодом readonly, інженерні гальма 503,
+У LIVE_READONLY усі операторські командні POST, включно зі STOP, відхиляються
+кодом 409 readonly. Інженерні гальма 503 readonly. Внутрішній прийом кадрів
+адаптера `/owner/frame` і `/owner/request` лишається лише для ролі simulator.
 DEMO-цикли вимкнені. Кадр DEMO у цьому профілі відхиляється. LIVE_READONLY не є
-дозволом на ARM, тягу чи LIVE-керування.
+дозволом на ARM, тягу чи LIVE-керування. STOP у цьому профілі є лише
+відображенням фізичного стану Owner.
 Помилка 400/401/403/404/409/503 {"error":{"code":"blocked"}}. Час Unix ms.
 
 * GET /state і /telemetry → {transport,phase,service,stop,armed,brake,pwm_us,fresh,age_ms,

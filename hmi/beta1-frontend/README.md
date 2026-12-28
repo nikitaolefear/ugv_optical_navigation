@@ -3,22 +3,18 @@
 Сенсорний інтерфейс оператора зі збереженими розділами Beta 1.0 і окремим
 профілем перегляду фізичної телеметрії.
 
-База: DEMO release `d63a23040b67afbe507ecf47590cda24b78cc5d3`.
-Гілка `feature/ugv-beta1-hmi-live-readonly`. У main не зливалось.
-Raspberry Pi не змінювався, live install не виконувався.
+Інтеграційна гілка: `integration/ugv-beta1-live-readonly`.
+Бази: DEMO `d63a230`, installer `e5db153`, Frontend `2a20a6e`, адаптер `9805887`.
+У main не зливалось. Raspberry Pi не змінювався.
 
 ## Профілі
 
 | Профіль | Роль | Джерело даних | Команди |
 |---|---|---|---|
 | DEMO | ОПЕРАТОР | локальний Backend `/api/beta1` | як у чинному DEMO |
-| LIVE_READONLY | СПОСТЕРІГАЧ | локальні fixtures у `fixtures/` | усі фізичні команди заблоковано |
+| LIVE_READONLY | СПОСТЕРІГАЧ | Backend `/api/beta1` після адаптера Owner | усі фізичні команди, включно зі STOP, заблоковано |
 
-Перемикання: `?profile=DEMO` або `?profile=LIVE_READONLY&fixture=nominal`.
-Fixtures: `nominal`, `unknown`, `stale`, `fault`, `unavailable`.
-
-Остаточний адаптер Cursor №2 ще не підключено. Поточні JSON — тимчасові
-припущення Frontend. Див. `fixtures/ASSUMPTIONS.md`.
+Fixtures у `fixtures/` лишаються лише для локальних перевірок: `serve.py --fixtures`.
 
 ## LIVE_READONLY
 
@@ -26,23 +22,21 @@ Fixtures: `nominal`, `unknown`, `stale`, `fault`, `unavailable`.
 Статуси `UNKNOWN`, `UNAVAILABLE`, `STALE`, `FAULT` підписані явно.
 Симуляційні значення DEMO не підставляються.
 
-Заблоковано: RESET, ARM/DISARM, START, PAUSE, RESUME, CANCEL, RELEASE, APPLY,
-SERVICE, зміна PWM, інженерні гальма, вибір місії для руху.
-STOP лишається видимим як статус і на ровер не надсилається.
+STOP лишається видимим як фізичний статус і на ровер не надсилається.
 
-## DEMO
+## Запуск LIVE_READONLY проти локального Backend
 
-Повна працездатність DEMO збережена. Запуск як раніше через інтегрований стек
-або `serve.py` з проксі на `127.0.0.1:5051`.
-
-## Запуск LIVE_READONLY без Backend і без Pi
+Спочатку Backend LIVE_READONLY і адаптер, потім:
 
 ```powershell
-cd C:\Users\user\UGV-Day30\ugv-beta1-hmi-live-readonly\hmi\beta1-frontend
-python serve.py --host 127.0.0.1 --port 8766 --profile LIVE_READONLY --fixture nominal
+python serve.py --host 127.0.0.1 --port 8765 --profile LIVE_READONLY
 ```
 
-Відкрийте: [http://127.0.0.1:8766/?profile=LIVE_READONLY](http://127.0.0.1:8766/?profile=LIVE_READONLY)
+Локальна перевірка UI без Backend:
+
+```powershell
+python serve.py --host 127.0.0.1 --port 8766 --profile LIVE_READONLY --fixtures --fixture unknown
+```
 
 ## Перевірки
 
@@ -52,10 +46,8 @@ node --test hmi/beta1-frontend/tests/live-readonly.test.cjs
 node --test hmi/beta1-frontend/tests/adapter-readonly.test.cjs
 ```
 
-Скріншоти Sigma і запис перевірок: `docs/hmi-beta1-live-readonly/`.
-
 ## Межі
 
-- Лише Frontend і локальний serve/fixtures.
-- Backend, Owner, приводи, гальма і Pi не змінювались.
-- `/api/beta1/owner/*` з Frontend як і раніше заборонено.
+- Frontend не викликає `/api/beta1/owner/*`.
+- Автентифікацію Backend не обходити.
+- Fixtures не є LIVE-підключенням.

@@ -69,20 +69,66 @@ class LiveReadonly(unittest.TestCase):
             self.call("commands", {"action": action}, 409)
         self.call("plan", dict(name="x", map_id=self.profile["map_id"], type="RETURN_HOME"), 409)
 
-    def test_stop_remains_available_and_blocks_traction(self):
+    def test_operator_posts_including_stop_are_blocked(self):
         self.publish()
-        pending = self.call("commands", {"action": "STOP"}, 202)
-        self.assertEqual(pending["action"], "STOP")
-        self.publish(ack={"id": pending["id"], "ok": True})
+        for action in ("STOP", "ARM", "DISARM", "START", "PAUSE", "RESUME", "CANCEL",
+                       "RESET", "RELEASE", "APPLY", "SERVICE_ON", "SERVICE_OFF"):
+            body = self.call("commands", {"action": action}, 409)
+            self.assertEqual(body["error"]["code"], "readonly")
+        self.call("defaults", {"forward_mps": 0.3}, 409, method="PUT")
         state = self.call("state")
         self.assertTrue(state["stop"])
+        self.assertEqual(state["stop_source"], "physical_owner")
         self.assertFalse(state["traction_allowed"])
+
+    def test_owner_frame_intake_stays_internal(self):
+        self.publish(data={"safety": {"ts_ms": self.t, "stop": True}})
+        frame = self.call("owner/request", role="simulator")
+        self.assertIn("pending", frame)
+        self.call("owner/request", status=403, role="operator")
 
     def test_engineering_is_unavailable(self):
         self.publish()
         self.call("engineering/brakes/state", status=503, role="engineer")
         self.call("engineering/brakes/commands", {"request_id": "x", "revision": 1,
                   "channel": "BOTH", "action": "APPLY"}, 503, "engineer")
+
+    def test_unknown_stale_fault_and_no_demo_substitution(self):
+        empty = self.call("state")
+        self.assertEqual(empty["transport"], "LIVE_READONLY")
+        self.assertFalse(empty["fresh"])
+        self.assertIsNone(empty["stop"])
+        self.assertEqual(empty["power"]["battery"]["status"], "UNKNOWN")
+        self.assertIsNone(empty["power"]["battery"].get("voltage_v"))
+        self.publish(data={
+            "battery": {"ts_ms": self.t, "voltage_v": 63.25, "source": "owner"},
+            "vesc_c": {"ts_ms": self.t, "voltage_v": 63.25, "rpm": 0, "duty": 0, "fault": 0},
+            "vesc_d": {"ts_ms": self.t, "voltage_v": 63.5, "rpm": 0, "duty": 0, "fault": 0},
+            "safety": {"ts_ms": self.t, "stop": True},
+        })
+        fresh = self.call("state")
+        self.assertEqual(fresh["power"]["battery"]["voltage_v"], 63.25)
+        self.assertNotEqual(fresh["power"]["battery"]["voltage_v"], 48.2)
+        self.t += 600
+        stale = self.call("state")
+        self.assertFalse(stale["fresh"])
+        self.assertEqual(stale["power"]["battery"]["status"], "STALE")
+        self.assertIsNone(stale["stop"])
+        self.publish(data={
+            "battery": {"ts_ms": self.t, "voltage_v": 63.25, "fault": 1},
+            "vesc_c": {"ts_ms": self.t, "voltage_v": 63.25, "rpm": 0, "duty": 0, "fault": 12},
+            "vesc_d": {"ts_ms": self.t, "voltage_v": 63.5, "rpm": 0, "duty": 0, "fault": 0},
+            "safety": {"ts_ms": self.t, "stop": True},
+        })
+        fault = self.call("state")
+        self.assertEqual(fault["power"]["battery"]["status"], "FAULT")
+        self.assertEqual(fault["power"]["vesc_c"]["status"], "FAULT")
+        self.assertNotEqual(fault["power"]["vesc_c"].get("voltage_v"), None)
+
+    def test_unauthenticated_state_is_rejected(self):
+        response = self.client.get("/api/beta1/state")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json["error"]["code"], "unauthorized")
 
     def test_live_transport_still_reserved(self):
         app = create_app(self.profile, self.tokens, tempfile.mkdtemp(), "LIVE")

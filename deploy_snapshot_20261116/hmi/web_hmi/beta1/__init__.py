@@ -61,9 +61,7 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
             check(g.role == "engineer", "forbidden", 403)
             check(transport == "DEMO", "readonly", 503)
         if transport == "LIVE_READONLY" and request.method != "GET":
-            owner = request.path.startswith("/api/beta1/owner/")
-            stop = request.path == "/api/beta1/commands"
-            check(owner or stop, "readonly", 409)
+            check(request.path.startswith("/api/beta1/owner/"), "readonly", 409)
         if request.method in ("POST", "PUT", "PATCH"):
             g.body = request.get_json(silent=True) if request.data else {}
             check(type(g.body) is dict)
@@ -126,7 +124,7 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
         with lock:
             c.guard()
             action = g.body.get("action")
-            if transport == "LIVE_READONLY" and action != "STOP":
+            if transport == "LIVE_READONLY":
                 check(False, "readonly", 409)
             return c.command(action, g.role), 202
 

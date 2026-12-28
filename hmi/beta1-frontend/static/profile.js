@@ -17,11 +17,11 @@ window.UgvHmiProfile = (() => {
       id: 'LIVE_READONLY',
       role: 'observer',
       roleUk: 'СПОСТЕРІГАЧ',
-      dataSource: 'LOCAL_FIXTURE',
-      dataSourceUk: 'локальний fixture · адаптер Cursor №2 ще не підключено',
+      dataSource: 'BACKEND_LIVE_READONLY',
+      dataSourceUk: 'фізичний Owner через Backend /api/beta1',
       commandsAllowed: false,
       bannerUk: 'LIVE_READONLY · лише перегляд · команди заблоковано',
-      temporaryAssumption: true
+      temporaryAssumption: false
     }
   };
 
@@ -100,13 +100,24 @@ window.UgvHmiProfile = (() => {
     return apply(id, fixture, false);
   }
 
+  function fixturesEnabled() {
+    return currentId === 'LIVE_READONLY' && serverHint && serverHint.data_source === 'LOCAL_FIXTURE';
+  }
+
   function current() {
-    const base = CATALOG[currentId] || CATALOG.DEMO;
-    return Object.assign({}, base, {
-      fixture: currentId === 'LIVE_READONLY' ? fixtureName : null,
+    const base = Object.assign({}, CATALOG[currentId] || CATALOG.DEMO);
+    if (fixturesEnabled()) {
+      base.dataSource = 'LOCAL_FIXTURE';
+      base.dataSourceUk = 'локальний fixture · лише для перевірок';
+      base.temporaryAssumption = true;
+    }
+    return Object.assign(base, {
+      fixture: fixturesEnabled() ? fixtureName : null,
       serverProfile: serverHint && serverHint.profile ? serverHint.profile : null,
-      adapterReady: false,
-      cursor2Adapter: 'PENDING'
+      adapterReady: currentId === 'LIVE_READONLY' && !fixturesEnabled(),
+      cursor2Adapter: currentId === 'LIVE_READONLY'
+        ? (fixturesEnabled() ? 'LOCAL_FIXTURE' : 'READY')
+        : 'DEMO'
     });
   }
 
@@ -122,7 +133,7 @@ window.UgvHmiProfile = (() => {
     const next = apply(id, fixture || fixtureName, true);
     const url = new URL(window.location.href);
     url.searchParams.set('profile', next.id);
-    if (next.id === 'LIVE_READONLY') url.searchParams.set('fixture', next.fixture);
+    if (next.id === 'LIVE_READONLY' && fixturesEnabled()) url.searchParams.set('fixture', next.fixture);
     else url.searchParams.delete('fixture');
     window.location.assign(url.toString());
     return next;

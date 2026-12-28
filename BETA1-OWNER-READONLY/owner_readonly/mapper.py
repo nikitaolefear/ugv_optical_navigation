@@ -115,6 +115,17 @@ def _battery(telemetry, ts):
     return _sub(ts, voltage_v=voltage["value"], source=source)
 
 
+def _ekf3(telemetry):
+    ekf = telemetry.get("ekf") if isinstance(telemetry, dict) else None
+    report = ekf.get("EKF_STATUS_REPORT") if isinstance(ekf, dict) else None
+    if not _fresh_field(report) or not isinstance(report.get("value"), dict):
+        return None
+    flags = report["value"].get("flags")
+    if type(flags) is not int:
+        return None
+    return (flags & 0x1F) == 0x1F and (flags & 1024) == 0
+
+
 def _position(nav):
     if not isinstance(nav, dict):
         return None, False, False
@@ -175,6 +186,7 @@ def map_owner_snapshots(*, telemetry=None, production_stop=None, diagnostics=Non
             heartbeat=watchdog_ok,
             mode=mode_value.get("custom_mode") if type(mode_value.get("custom_mode")) is int else None,
             connection=telemetry.get("connection") if isinstance(telemetry.get("connection"), str) else None,
+            ekf3=_ekf3(telemetry),
         ),
         "safety": _sub(
             ts,

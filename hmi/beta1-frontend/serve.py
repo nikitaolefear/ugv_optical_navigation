@@ -6,6 +6,10 @@ Serves this directory and proxies /api/beta1 to the existing Backend on
 The engineer token stays in process environment and is injected only after
 a separate local engineering login. Tokens are never written to JavaScript,
 URLs, or logs.
+
+LIVE_READONLY by default reads the real Backend. Local fixtures are used
+only when --fixtures is set. Operator writes, including STOP, are forwarded
+to Backend and rejected there as 409 readonly. Owner routes stay hidden.
 """
 from __future__ import annotations
 
@@ -23,12 +27,13 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 BACKEND_HOST = "127.0.0.1"
-BACKEND_PORT = 5051
+BACKEND_PORT = int(os.environ.get("BETA1_BACKEND_PORT") or "5051")
 TOKEN_FILE = Path(os.environ.get("LOCALAPPDATA", str(ROOT))) / "UGV-Beta1-Frontend" / "operator.token"
 SESSION_COOKIE = "ugv_beta1_eng"
 SESSIONS = set()
 HMI_PROFILE = "DEMO"
 HMI_FIXTURE = "nominal"
+HMI_FIXTURES = False
 FIXTURE_NAMES = ("nominal", "unknown", "stale", "fault", "unavailable")
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
@@ -48,6 +53,10 @@ def engineer_token():
 
 def live_readonly():
     return HMI_PROFILE == "LIVE_READONLY"
+
+
+def use_fixtures():
+    return live_readonly() and HMI_FIXTURES
 
 
 def fixture_path(name=None):
@@ -111,14 +120,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def _handle_hmi(self):
         path = urlsplit(self.path).path
         if path == "/hmi/profile" and self.command == "GET":
+            fixtures = use_fixtures()
             self._json(200, {
                 "profile": HMI_PROFILE,
-                "fixture": HMI_FIXTURE if live_readonly() else None,
+                "fixture": HMI_FIXTURE if fixtures else None,
                 "role": "observer" if live_readonly() else "operator",
                 "commands_allowed": not live_readonly(),
-                "data_source": "LOCAL_FIXTURE" if live_readonly() else "LOCAL_DEMO_BACKEND",
-                "cursor2_adapter": "PENDING",
-                "temporary_assumption": live_readonly()
+                "data_source": (
+                    "LOCAL_FIXTURE" if fixtures
+                    else "BACKEND_LIVE_READONLY" if live_readonly()
+                    else "LOCAL_DEMO_BACKEND"
+                ),
+                "cursor2_adapter": "READY" if live_readonly() and not fixtures else (
+                    "LOCAL_FIXTURE" if fixtures else "DEMO"
+                ),
+                "temporary_assumption": fixtures,
+                "backend": "127.0.0.1:%s" % BACKEND_PORT if not fixtures else None,
             })
             return True
         if path == "/hmi/engineering/session" and self.command == "GET":
@@ -130,7 +147,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return True
         if path == "/hmi/engineering/login" and self.command == "POST":
             if live_readonly() or not self._loopback():
-                self._json(403, {"error": {"code": "live_readonly" if live_readonly() else "forbidden"}})
+                self._json(503 if live_readonly() else 403, {
+                    "error": {"code": "readonly" if live_readonly() else "forbidden"}
+                })
                 return True
             body = self._read_json()
             secret = ""
@@ -163,7 +182,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.path.startswith("/api/beta1/owner"):
                 self.send_error(403, "Forbidden")
                 return
-            if live_readonly():
+            if use_fixtures():
                 self.serve_readonly()
                 return
             self.proxy()
@@ -193,8 +212,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.path.startswith("/api/beta1/owner"):
                 self.send_error(403, "Forbidden")
                 return
-            if live_readonly():
-                self._json(403, {"error": {"code": "live_readonly"}})
+            if use_fixtures():
+                if urlsplit(self.path).path.startswith("/api/beta1/engineering"):
+                    self._json(503, {"error": {"code": "readonly"}})
+                    return
+                self._json(409, {"error": {"code": "readonly"}})
                 return
             self.proxy()
             return
@@ -203,10 +225,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def serve_readonly(self):
         parsed = urlsplit(self.path)
         if self.command in WRITE_METHODS:
-            self._json(403, {"error": {"code": "live_readonly"}})
+            self._json(409, {"error": {"code": "readonly"}})
             return
         if parsed.path.startswith("/api/beta1/engineering"):
-            self._json(403, {"error": {"code": "live_readonly"}})
+            self._json(503, {"error": {"code": "readonly"}})
             return
         if parsed.path in ("/api/beta1/state", "/api/beta1/telemetry"):
             path = fixture_path()
@@ -222,7 +244,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if parsed.path.startswith("/api/beta1/missions") or parsed.path.startswith("/api/beta1/logs/"):
             self._json(200, [])
             return
-        self._json(403, {"error": {"code": "live_readonly"}})
+        self._json(409, {"error": {"code": "readonly"}})
 
     def proxy(self):
         parsed = urlsplit(self.path)
@@ -251,6 +273,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'{"error":{"code":"backend_unavailable"}}')
             return
+        if live_readonly() and payload:
+            try:
+                data = json.loads(payload.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                data = None
+            if isinstance(data, dict) and (data.get("transport") == "DEMO" or data.get("demo") is True):
+                self._json(503, {"error": {"code": "demo_substitution_forbidden"}})
+                conn.close()
+                return
         self.send_response(resp.status)
         for key, value in resp.getheaders():
             if key.lower() not in ("transfer-encoding", "connection"):
@@ -274,15 +305,27 @@ def main():
                         choices=["DEMO", "LIVE_READONLY", "live-readonly", "demo"])
     parser.add_argument("--fixture", default=os.environ.get("UGV_HMI_FIXTURE", "nominal"),
                         choices=list(FIXTURE_NAMES))
+    parser.add_argument("--fixtures", action="store_true",
+                        default=os.environ.get("UGV_HMI_FIXTURES", "").strip() in {"1", "true", "TRUE", "yes"},
+                        help="Serve local LIVE_READONLY fixtures instead of Backend")
+    parser.add_argument("--backend-port", type=int, default=None)
     args = parser.parse_args()
-    global HMI_PROFILE, HMI_FIXTURE
+    global HMI_PROFILE, HMI_FIXTURE, HMI_FIXTURES, BACKEND_PORT
     HMI_PROFILE = "LIVE_READONLY" if str(args.profile).upper().replace("-", "_") == "LIVE_READONLY" else "DEMO"
     HMI_FIXTURE = args.fixture
+    HMI_FIXTURES = bool(args.fixtures)
+    if args.backend_port:
+        BACKEND_PORT = args.backend_port
+    elif os.environ.get("BETA1_BACKEND_PORT"):
+        BACKEND_PORT = int(os.environ["BETA1_BACKEND_PORT"])
     os.chdir(ROOT)
     with ReuseServer((args.host, args.port), Handler) as httpd:
         print("UGV HMI Beta 1.0: http://%s:%s/" % (args.host, args.port), flush=True)
-        if live_readonly():
-            print("Profile LIVE_READONLY: local fixtures, commands blocked, Pi not used", flush=True)
+        if use_fixtures():
+            print("Profile LIVE_READONLY: local fixtures only, commands blocked, Pi not used", flush=True)
+        elif live_readonly():
+            print("Profile LIVE_READONLY: proxy /api/beta1 -> http://%s:%s/api/beta1, commands blocked" % (
+                BACKEND_HOST, BACKEND_PORT), flush=True)
         else:
             print("Proxy /api/beta1 -> http://%s:%s/api/beta1 (operator role; engineer after local login)" % (BACKEND_HOST, BACKEND_PORT), flush=True)
         httpd.serve_forever()

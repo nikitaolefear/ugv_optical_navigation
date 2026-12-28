@@ -196,7 +196,7 @@ class Controller:
         return self.issue("STOP", actor)
 
     def command(self, action, actor):
-        if self.transport == "LIVE_READONLY" and action != "STOP":
+        if self.transport == "LIVE_READONLY":
             check(False, "readonly", 409)
         if action == "STOP":
             return self.halt("STOP", actor)
@@ -429,6 +429,16 @@ class Controller:
                     pwm_us=pwm, telemetry=telemetry, plan=self.plan(), ack=self.ack,
                     profile=self.profile, defaults=self.defaults,
                     confirmed_brake=f.get("brake") if fresh else None)
+        if self.transport == "LIVE_READONLY":
+            physical_stop = None
+            if fresh:
+                safety = f.get("data", {}).get("safety") if isinstance(f.get("data"), dict) else None
+                if isinstance(safety, dict) and type(safety.get("stop")) is bool:
+                    physical_stop = safety["stop"]
+                elif type(f.get("stopped")) is bool:
+                    physical_stop = f["stopped"]
+            result["stop"] = physical_stop
+            result["stop_source"] = "physical_owner"
         result["engineering_active"] = bool(self.eng and self.eng.active)
         result["stop_diagnostic"] = self.stop_diagnostic
         result["last_stop_diagnostic"] = self.last_stop_diagnostic

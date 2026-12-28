@@ -131,7 +131,15 @@ def main():
             "vesc_d": state["power"]["vesc_d"].get("voltage_v") == 63.5,
         }
         arm_status, arm_body = api(base, "/commands", TOKENS["BETA_OPERATOR"], {"action": "ARM"})
+        stop_status, stop_body = api(base, "/commands", TOKENS["BETA_OPERATOR"], {"action": "STOP"})
         checks["arm_blocked"] = arm_status == 409 and arm_body.get("error", {}).get("code") == "readonly"
+        checks["stop_blocked"] = stop_status == 409 and stop_body.get("error", {}).get("code") == "readonly"
+        unauth = urllib.request.Request(base + "/state", method="GET")
+        try:
+            urllib.request.urlopen(unauth, timeout=1)
+            checks["auth_required"] = False
+        except urllib.error.HTTPError as exc:
+            checks["auth_required"] = exc.code == 401
         eng_status, _ = api(base, "/engineering/brakes/state", TOKENS["BETA_ENGINEER"])
         checks["engineering_blocked"] = eng_status == 503
         owner_status, _ = api(base, "/owner/request", TOKENS["BETA_OPERATOR"])
