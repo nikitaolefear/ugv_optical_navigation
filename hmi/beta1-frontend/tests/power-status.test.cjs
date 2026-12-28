@@ -12,7 +12,10 @@ function harness() {
     return nodes.get(id);
   };
   const adapter = {getMode: () => 'API', errorText: e => e.message, missions: async () => []};
-  const context = vm.createContext({document: {getElementById: el}, localStorage: {getItem: () => '{}'}, window: {}, UgvAdapter: adapter});
+  const context = vm.createContext({
+    document: {getElementById: el, querySelectorAll: () => [], body: {classList: {remove() {}, add() {}, toggle() {}}}},
+    localStorage: {getItem: () => '{}'}, window: {}, UgvAdapter: adapter
+  });
   const script = fs.readFileSync(path.join(__dirname, '../static/app.js'), 'utf8');
   assert.match(script, /boot\(\);\s*$/);
   vm.runInContext(script.replace(/boot\(\);\s*$/, ''), context);

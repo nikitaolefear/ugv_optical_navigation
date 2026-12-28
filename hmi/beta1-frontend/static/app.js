@@ -58,6 +58,7 @@ function val(item, key, digits, unit) {
 
 const POWER_STATUS_UK = {
   UNKNOWN: 'Невідомо',
+  UNAVAILABLE: 'Недоступно',
   STALE: 'Дані застаріли',
   OK: 'OK',
   FAULT: 'FAULT',
@@ -80,27 +81,31 @@ function powerSource(name) {
   const {view, item} = ownSource(payload, name);
   const raw = (view && view.status) || (item && item.status) || 'UNKNOWN';
   const reported = Object.prototype.hasOwnProperty.call(POWER_STATUS_UK, raw) ? raw : 'UNKNOWN';
-  const status = !online && reported !== 'UNKNOWN' ? 'STALE' : reported;
+  const status = !online && reported !== 'UNKNOWN' && reported !== 'UNAVAILABLE' ? 'STALE' : reported;
   const measurements = Object.assign({}, item || {}, view || {});
   return {name, status, view: measurements, power: view, data: item};
 }
 function powerStatusText(status) {
+  if (liveReadonly()) return SOURCE_STATUS_UK[status] || 'UNKNOWN · Невідомо';
   return POWER_STATUS_UK[status] || 'Невідомо';
 }
 function powerStatusCls(status) {
   if (status === 'FAULT') return 'fault';
   if (status === 'STALE') return 'stale';
+  if (status === 'UNAVAILABLE') return 'unavailable';
   if (status === 'UNKNOWN' || !status) return 'unknown';
   if (status === 'ACTIVE') return 'active';
   if (status === 'OK' || status === 'IDLE') return 'ok';
   return 'unknown';
 }
 function powerMeasure(src, key, digits, unit) {
-  if (!src) return 'Невідомо';
-  if (src.status === 'STALE') return 'Дані застаріли';
-  if (src.status === 'UNKNOWN') return 'Невідомо';
+  if (!src) return liveReadonly() ? 'UNKNOWN · Невідомо' : 'Невідомо';
+  if (src.status === 'STALE') return liveReadonly() ? 'STALE · Дані застаріли' : 'Дані застаріли';
+  if (src.status === 'UNAVAILABLE') return liveReadonly() ? 'UNAVAILABLE · Недоступно' : 'Недоступно';
+  if (src.status === 'UNKNOWN') return liveReadonly() ? 'UNKNOWN · Невідомо' : 'Невідомо';
   const item = src.view;
   if (!item || item[key] === null || item[key] === undefined || item[key] === '') {
+    if (liveReadonly()) return 'UNKNOWN · Невідомо';
     return src.status === 'UNKNOWN' ? 'Невідомо' : 'НЕВІДОМО';
   }
   if (typeof item[key] === 'number' && digits != null) return item[key].toFixed(digits) + (unit ? ' ' + unit : '');
@@ -148,10 +153,97 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   saveUi({theme});
 }
+function adapterApi() {
+  if (typeof UgvAdapter !== 'undefined') return UgvAdapter;
+  return window.UgvAdapter || null;
+}
+function profileApi() {
+  if (typeof UgvHmiProfile !== 'undefined') return UgvHmiProfile;
+  return window.UgvHmiProfile || null;
+}
+function liveReadonly() {
+  const adapter = adapterApi();
+  if (adapter && typeof adapter.isLiveReadonly === 'function') return adapter.isLiveReadonly();
+  const profile = profileApi();
+  return !!(profile && profile.isLiveReadonly && profile.isLiveReadonly());
+}
+function hmiProfile() {
+  const profile = profileApi();
+  return profile ? profile.current() : {id: 'DEMO', roleUk: 'ОПЕРАТОР', dataSourceUk: 'локальний DEMO Backend /api/beta1', bannerUk: 'DEMO · Backend'};
+}
 function applyRole() {
-  document.body.classList.remove('role-engineer');
-  document.body.classList.add('role-operator');
-  el('role-badge').textContent = 'ОПЕРАТОР';
+  if (document.body && document.body.classList) {
+    document.body.classList.remove('role-engineer');
+    document.body.classList.add('role-operator');
+  }
+  const p = hmiProfile();
+  el('role-badge').textContent = liveReadonly() ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР';
+  if (el('source-badge')) el('source-badge').textContent = 'джерело: ' + (p.dataSourceUk || p.dataSource || 'НЕВІДОМО');
+}
+function lockPhysicalControls() {
+  const locked = liveReadonly();
+  if (typeof document.querySelectorAll === 'function') {
+    document.querySelectorAll('[data-physical-command]').forEach(node => {
+      if (node.id === 'stop-top' || node.id === 'stop-bottom') return;
+      if (locked) node.disabled = true;
+    });
+  }
+  ['m-save', 'm-cycle-plan', 'lib-import', 'set-save-motion', 's-toggle', 's-apply', 's-release',
+    'arm-toggle', 'btn-start', 'btn-pause', 'btn-resume', 'btn-cancel', 'btn-reset', 'm-plan-btn'].forEach(id => {
+    const node = el(id);
+    if (node && locked) node.disabled = true;
+  });
+  const reset = el('btn-reset');
+  if (reset && reset.classList) reset.classList.toggle('hidden', !locked);
+  if (el('live-lock-note') && el('live-lock-note').classList) {
+    el('live-lock-note').classList.toggle('hidden', !locked);
+  }
+  ['stop-top', 'stop-bottom'].forEach(id => {
+    const node = el(id);
+    if (!node) return;
+    if (node.classList) node.classList.toggle('status-only', locked);
+    if (node.setAttribute) node.setAttribute('aria-disabled', locked ? 'true' : 'false');
+  });
+}
+const SOURCE_STATUS_UK = {
+  UNKNOWN: 'UNKNOWN · Невідомо',
+  UNAVAILABLE: 'UNAVAILABLE · Недоступно',
+  STALE: 'STALE · Дані застаріли',
+  FAULT: 'FAULT',
+  OK: 'OK',
+  IDLE: 'IDLE',
+  ACTIVE: 'ACTIVE'
+};
+function sourceStatus(item, frameFresh) {
+  if (!item) return 'UNKNOWN';
+  if (item.available === false || item.status === 'UNAVAILABLE') return 'UNAVAILABLE';
+  if (item.status === 'FAULT' || (typeof item.fault === 'number' && item.fault !== 0)) return 'FAULT';
+  if (item.status === 'STALE' || item.fresh === false || frameFresh === false ||
+      (typeof item.age_ms === 'number' && item.age_ms > 500)) return 'STALE';
+  if (item.status && SOURCE_STATUS_UK[item.status]) return item.status;
+  return 'OK';
+}
+function sourceStatusText(status, live) {
+  if (live) return SOURCE_STATUS_UK[status] || 'UNKNOWN · Невідомо';
+  if (status === 'STALE') return 'ЗАСТАРІЛО';
+  if (status === 'UNKNOWN' || status === 'UNAVAILABLE') return 'НЕВІДОМО';
+  return status;
+}
+function sourceStatusCls(status) {
+  if (status === 'FAULT') return 'fault';
+  if (status === 'STALE') return 'stale';
+  if (status === 'UNAVAILABLE') return 'unavailable';
+  if (status === 'UNKNOWN' || !status) return 'unknown';
+  if (status === 'ACTIVE') return 'active';
+  if (status === 'OK' || status === 'IDLE') return 'ok';
+  return 'unknown';
+}
+function inhibitValue() {
+  const t = (state && state.telemetry) || {};
+  const safety = t.data && t.data.safety;
+  if (typeof t.inhibit === 'boolean') return t.inhibit;
+  if (safety && typeof safety.inhibit === 'boolean') return safety.inhibit;
+  return null;
 }
 function showSection(name) {
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'section-' + name));
@@ -290,12 +382,19 @@ function renderHome() {
   const mode = UgvAdapter.getMode();
   el('h-link').textContent = online ? 'Є ЗВ’ЯЗОК' : 'НЕМАЄ ЗВ’ЯЗКУ';
   el('h-link').className = 'metric ' + (online ? '' : 'stale');
-  el('h-transport').textContent = 'API · ' + (state.transport || 'НЕВІДОМО') + (state.pending ? ' · pending ' + state.pending.action : '');
+  el('h-transport').textContent = (liveReadonly()
+    ? ('LIVE_READONLY · fixture · ' + (state.transport || 'LIVE_READONLY'))
+    : ('API · ' + (state.transport || 'НЕВІДОМО'))) +
+    (state.pending ? ' · pending ' + state.pending.action : '');
   el('h-mode').textContent = state.service ? 'SERVICE' : (PHASE_UK[state.phase] || state.phase || 'НЕВІДОМО');
   el('h-phase').textContent = 'Фаза: ' + (state.phase || 'НЕВІДОМО') + (state.stop ? ' · STOP активний' : '') + (state.ack ? ' · ACK ' + (state.ack.ok ? 'OK' : 'ВІДМОВА') : '');
-  el('h-speed').textContent = state.fresh ? fmt(t.speed_mps, 2, 'м/с') : (state.age_ms == null ? 'НЕВІДОМО' : 'ЗАСТАРІЛО');
+  el('h-speed').textContent = state.fresh ? fmt(t.speed_mps, 2, 'м/с') : (state.age_ms == null ? (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО') : (liveReadonly() ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО'));
   el('h-speed').className = 'metric ' + (state.fresh ? '' : 'stale');
-  if (batt.status === 'UNKNOWN' && (!batt.view || batt.view.soc_pct == null)) {
+  if (liveReadonly() && (batt.status === 'UNKNOWN' || batt.status === 'UNAVAILABLE' || batt.status === 'STALE' || batt.status === 'FAULT')) {
+    el('h-batt').textContent = batt.status === 'FAULT' && batt.view && batt.view.soc_pct != null
+      ? powerMeasure(batt, 'soc_pct', 0, '%')
+      : powerStatusText(batt.status);
+  } else if (batt.status === 'UNKNOWN' && (!batt.view || batt.view.soc_pct == null)) {
     el('h-batt').textContent = 'Невідомо';
   } else if (batt.status === 'STALE') {
     el('h-batt').textContent = 'Дані застаріли';
@@ -317,19 +416,70 @@ function renderHome() {
   el('h-dir').textContent = plan ? ('Напрямок: ' + ({FORWARD: 'вперед', BACKWARD: 'назад', HERE: 'на місці'}[plan.direction] || 'НЕВІДОМО')) : '—';
   const remain = plan && plan.distance_m;
   el('h-dist').textContent = 'НЕВІДОМО / ' + (remain == null ? 'НЕВІДОМО' : fmt(remain, 2, 'м'));
-  el('h-brake').textContent = state.confirmed_brake || 'НЕВІДОМО';
-  el('h-pwm').textContent = state.pwm_us === 'MISMATCH' ? 'PWM: РОЗБІЖНІСТЬ КАНАЛІВ' : ('PWM: ' + (state.pwm_us == null ? 'НЕВІДОМО' : state.pwm_us + ' мкс'));
+  el('h-brake').textContent = state.confirmed_brake || (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО');
+  el('h-pwm').textContent = state.pwm_us === 'MISMATCH' ? 'PWM: РОЗБІЖНІСТЬ КАНАЛІВ' : ('PWM: ' + (state.pwm_us == null ? (liveReadonly() ? 'UNKNOWN' : 'НЕВІДОМО') : state.pwm_us + ' мкс'));
   const armed = state.armed;
-  el('h-armed').textContent = armed === true ? 'ARMED' : armed === false ? 'DISARMED' : 'НЕВІДОМО';
+  el('h-armed').textContent = armed === true ? 'ARMED' : armed === false ? 'DISARMED' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО');
+  const d = t.data || {};
+  const px = d.pixhawk;
+  const pxStatus = sourceStatus(px, state.fresh);
+  if (el('h-pixhawk')) {
+    el('h-pixhawk').textContent = pxStatus !== 'OK' && pxStatus !== 'IDLE' && pxStatus !== 'ACTIVE'
+      ? sourceStatusText(pxStatus, liveReadonly())
+      : ((px && px.mode) || (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'));
+    el('h-pixhawk').className = 'metric ' + sourceStatusCls(pxStatus);
+  }
+  if (el('h-pixhawk-sub')) {
+    el('h-pixhawk-sub').textContent = 'heartbeat: ' + yn(px && px.heartbeat) + ' · статус ' + sourceStatusText(pxStatus, liveReadonly());
+  }
+  const ekfStatus = !px ? 'UNKNOWN' : (pxStatus === 'OK' || pxStatus === 'IDLE' || pxStatus === 'ACTIVE'
+    ? (px.ekf3 === true ? 'OK' : px.ekf3 === false ? 'FAULT' : 'UNKNOWN')
+    : pxStatus);
+  if (el('h-ekf')) {
+    el('h-ekf').textContent = px && px.ekf3 === true && ekfStatus === 'OK' ? 'EKF OK' :
+      px && px.ekf3 === false ? (liveReadonly() ? 'FAULT' : 'EKF FAULT') :
+      sourceStatusText(ekfStatus, liveReadonly());
+    el('h-ekf').className = 'metric ' + sourceStatusCls(ekfStatus);
+  }
+  if (el('h-stop')) {
+    const stopKnown = state.stop === true || state.stop === false;
+    el('h-stop').textContent = state.stop === true ? 'STOP АКТИВНИЙ' : state.stop === false ? 'STOP НЕ АКТИВНИЙ' :
+      (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО');
+    el('h-stop').className = 'metric ' + (state.stop === true ? 'stale' : stopKnown ? '' : 'unknown');
+  }
+  if (el('h-stop-sub')) {
+    el('h-stop-sub').textContent = liveReadonly()
+      ? 'лише статус, команда на ровер не надсилається'
+      : 'стан STOP · кнопка STOP надсилає команду DEMO';
+  }
+  const inhibit = inhibitValue();
+  if (el('h-inhibit')) {
+    el('h-inhibit').textContent = inhibit === true ? 'ТАК' : inhibit === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО');
+    el('h-inhibit').className = 'metric ' + (inhibit === true ? 'stale' : inhibit == null ? 'unknown' : '');
+  }
+  const nav = d.externalnav;
+  const navStatus = sourceStatus(nav, state.fresh);
+  if (el('h-optnav')) {
+    el('h-optnav').textContent = navStatus !== 'OK' ? sourceStatusText(navStatus, liveReadonly()) :
+      (nav && nav.localized === true ? 'ЛОКАЛІЗОВАНО' : nav && nav.localized === false ? 'НЕМАЄ ФІКСАЦІЇ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'));
+    el('h-optnav').className = 'metric ' + sourceStatusCls(navStatus === 'OK' && nav && nav.localized === false ? 'FAULT' : navStatus);
+  }
+  if (el('h-optnav-sub')) {
+    const cam = d.camera;
+    const marks = cam && Array.isArray(cam.markers) ? cam.markers.join(', ') : null;
+    el('h-optnav-sub').textContent = 'маркери: ' + (marks || (liveReadonly() ? 'UNKNOWN' : 'НЕВІДОМО'));
+  }
   const btn = el('arm-toggle');
   btn.textContent = armed === true ? 'DISARM' : 'ARM';
   btn.className = 'btn arm-btn ' + (armed === true ? 'btn-danger' : 'btn-ok');
   const pending = !!state.pending;
-  btn.disabled = !!state.service || !!state.engineering_active || !online || pending || (armed !== true && !state.fresh);
-  el('btn-start').disabled = state.phase !== 'READY' || !online || pending || !state.fresh;
-  el('btn-pause').disabled = state.phase !== 'RUNNING' || !online || pending;
-  el('btn-resume').disabled = state.phase !== 'PAUSED' || !online || pending || !state.fresh;
-  el('btn-cancel').disabled = !['READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(state.phase) || !online || pending;
+  btn.disabled = liveReadonly() || !!state.service || !!state.engineering_active || !online || pending || (armed !== true && !state.fresh);
+  el('btn-start').disabled = liveReadonly() || state.phase !== 'READY' || !online || pending || !state.fresh;
+  el('btn-pause').disabled = liveReadonly() || state.phase !== 'RUNNING' || !online || pending;
+  el('btn-resume').disabled = liveReadonly() || state.phase !== 'PAUSED' || !online || pending || !state.fresh;
+  el('btn-cancel').disabled = liveReadonly() || !['READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(state.phase) || !online || pending;
+  if (el('btn-reset')) el('btn-reset').disabled = true;
+  lockPhysicalControls();
 }
 
 function renderService() {
@@ -353,9 +503,9 @@ function renderService() {
   el('s-traction-sub').textContent = state.traction_allowed === true
     ? 'Моторна тяга зараз дозволена. Інженерне PWM оператору недоступне.'
     : 'Моторна тяга з цього екрана недоступна. Інженерне PWM оператору недоступне.';
-  el('s-toggle').disabled = !online || !!state.pending;
-  el('s-apply').disabled = !state.service || !!state.pending;
-  el('s-release').disabled = !state.service || !!state.pending;
+  el('s-toggle').disabled = liveReadonly() || !online || !!state.pending;
+  el('s-apply').disabled = liveReadonly() || !state.service || !!state.pending;
+  el('s-release').disabled = liveReadonly() || !state.service || !!state.pending;
 }
 
 function metricGrid(pairs) {
@@ -371,16 +521,21 @@ function renderTelemetry() {
   const vescC = powerSource('vesc_c');
   const vescD = powerSource('vesc_d');
   applyFaultBanner('tel-power-fault', powerFaultText([batt, vescC, vescD]));
+  const pxStatus = sourceStatus(d.pixhawk, state.fresh);
+  const navStatus = sourceStatus(d.externalnav, state.fresh);
   el('tel-overview').innerHTML = metricGrid([
-    ['Зв’язок кадру', state.fresh ? 'СВІЖИЙ' : 'ЗАСТАРІЛИЙ', state.fresh ? '' : 'stale'],
+    ['Профіль', liveReadonly() ? 'LIVE_READONLY' : (state.transport || 'DEMO'), ''],
+    ['Зв’язок кадру', state.fresh ? 'СВІЖИЙ' : (liveReadonly() ? 'STALE · ЗАСТАРІЛИЙ' : 'ЗАСТАРІЛИЙ'), state.fresh ? '' : 'stale'],
     ['Вік, мс', fmt(state.age_ms, 0), ''],
-    ['Режим Pixhawk', val(d.pixhawk, 'mode'), freshness(d.pixhawk).cls],
-    ['Позиція', fmt(t.position_m, 2, 'м'), ''],
-    ['Швидкість', fmt(t.speed_mps, 2, 'м/с'), ''],
-    ['ARM', t.armed === true ? 'ARMED' : t.armed === false ? 'DISARMED' : 'НЕВІДОМО', ''],
+    ['Режим Pixhawk', liveReadonly() && pxStatus !== 'OK' ? sourceStatusText(pxStatus, true) : val(d.pixhawk, 'mode'), liveReadonly() ? sourceStatusCls(pxStatus) : freshness(d.pixhawk).cls],
+    ['EKF', d.pixhawk && d.pixhawk.ekf3 === true ? 'OK' : d.pixhawk && d.pixhawk.ekf3 === false ? 'FAULT' : (liveReadonly() ? sourceStatusText(pxStatus === 'OK' ? 'UNKNOWN' : pxStatus, true) : 'НЕВІДОМО'), d.pixhawk && d.pixhawk.ekf3 === false ? 'fault' : ''],
+    ['Позиція', state.fresh ? fmt(t.position_m, 2, 'м') : (liveReadonly() ? 'STALE · Дані застаріли' : fmt(t.position_m, 2, 'м')), ''],
+    ['Швидкість', state.fresh ? fmt(t.speed_mps, 2, 'м/с') : (liveReadonly() ? 'STALE · Дані застаріли' : fmt(t.speed_mps, 2, 'м/с')), ''],
+    ['ARM', t.armed === true ? 'ARMED' : t.armed === false ? 'DISARMED' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
     ['АКБ', powerStatusText(batt.status), powerStatusCls(batt.status)],
     ['VESC C', powerStatusText(vescC.status), powerStatusCls(vescC.status)],
-    ['VESC D', powerStatusText(vescD.status), powerStatusCls(vescD.status)]
+    ['VESC D', powerStatusText(vescD.status), powerStatusCls(vescD.status)],
+    ['Оптична навігація', liveReadonly() ? sourceStatusText(navStatus, true) : (d.externalnav && d.externalnav.localized ? 'ТАК' : 'НЕВІДОМО'), sourceStatusCls(navStatus)]
   ]);
   el('tel-battery').innerHTML = metricGrid([
     ['Статус АКБ', powerStatusText(batt.status), powerStatusCls(batt.status)],
@@ -396,12 +551,14 @@ function renderTelemetry() {
   const cam = d.camera, nav = d.externalnav;
   const markers = (cam && cam.markers) || (state.profile && state.profile.markers.map(m => m.id)) || [];
   el('camera-markers').innerHTML = markers.map(id => `<span class="mk">маркер ${id}</span>`).join('');
-  el('camera-placeholder').textContent = cam && cam.stream ? 'Стрім камери' : 'Плейсхолдер камери · стрім недоступний у цьому DEMO';
+  el('camera-placeholder').textContent = cam && cam.stream ? 'Стрім камери' :
+    (liveReadonly() ? 'Плейсхолдер камери · стрім не підтверджено у LIVE_READONLY' : 'Плейсхолдер камери · стрім недоступний у цьому DEMO');
   el('nav-metrics').innerHTML = metricGrid([
-    ['Позиція', val(nav, 'position_m', 2, 'м'), freshness(nav).cls],
-    ['Курс', val(nav, 'yaw_deg', 1, '°'), freshness(nav).cls],
-    ['Локалізація', nav && nav.localized ? 'ТАК' : 'НЕВІДОМО', freshness(nav).cls],
-    ['Маркери камери', markers.length ? markers.join(', ') : 'НЕВІДОМО', freshness(cam).cls]
+    ['Статус навігації', sourceStatusText(navStatus, liveReadonly()), sourceStatusCls(navStatus)],
+    ['Позиція', liveReadonly() && navStatus !== 'OK' ? sourceStatusText(navStatus, true) : val(nav, 'position_m', 2, 'м'), liveReadonly() ? sourceStatusCls(navStatus) : freshness(nav).cls],
+    ['Курс', liveReadonly() && navStatus !== 'OK' ? sourceStatusText(navStatus, true) : val(nav, 'yaw_deg', 1, '°'), liveReadonly() ? sourceStatusCls(navStatus) : freshness(nav).cls],
+    ['Локалізація', nav && nav.localized === true ? 'ТАК' : nav && nav.localized === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), freshness(nav).cls],
+    ['Маркери камери', markers.length ? markers.join(', ') : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), freshness(cam).cls]
   ]);
   drawCorridor(el('nav-corridor'), state.profile, t.position_m, state.plan && state.plan.target_m);
   el('tel-system').innerHTML = metricGrid([
@@ -412,13 +569,16 @@ function renderTelemetry() {
     ['Wi-Fi RSSI', val(d.wifi, 'rssi', 0, 'дБм'), freshness(d.wifi).cls],
     ['Транспорт', state.transport || 'НЕВІДОМО', '']
   ]);
+  const safetyStatus = sourceStatus(d.safety, state.fresh);
+  const brakeStatus = sourceStatus(d.brakes, state.fresh);
   el('tel-safety').innerHTML = metricGrid([
-    ['E-STOP', t.estop ? 'АКТИВНИЙ' : t.estop === false ? 'НІ' : 'НЕВІДОМО', t.estop ? 'stale' : ''],
-    ['Inhibit', t.inhibit ? 'ТАК' : t.inhibit === false ? 'НІ' : 'НЕВІДОМО', ''],
-    ['Watchdog', t.watchdog_ok ? 'OK' : 'НЕВІДОМО', ''],
-    ['STOP HMI', state.stop ? 'АКТИВНИЙ' : 'НІ', state.stop ? 'stale' : ''],
-    ['Гальма', state.confirmed_brake || 'НЕВІДОМО', ''],
-    ['Безпека кадру', t.safe ? 'SAFE' : t.safe === false ? 'UNSAFE' : 'НЕВІДОМО', '']
+    ['E-STOP', t.estop ? 'АКТИВНИЙ' : t.estop === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), t.estop ? 'stale' : ''],
+    ['Inhibit', inhibitValue() === true ? 'ТАК' : inhibitValue() === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
+    ['Watchdog', t.watchdog_ok === true ? 'OK' : t.watchdog_ok === false ? 'FAULT' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
+    ['STOP', state.stop === true ? 'АКТИВНИЙ' : state.stop === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НІ'), state.stop ? 'stale' : ''],
+    ['Гальма', state.confirmed_brake || (liveReadonly() ? sourceStatusText(brakeStatus, true) : 'НЕВІДОМО'), liveReadonly() ? sourceStatusCls(brakeStatus) : ''],
+    ['Безпека кадру', t.safe ? 'SAFE' : t.safe === false ? 'UNSAFE' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
+    ['Статус safety', liveReadonly() ? sourceStatusText(safetyStatus, true) : sourceStatusText(safetyStatus, false), sourceStatusCls(safetyStatus)]
   ]);
 }
 function vescCard(title, src) {
@@ -452,11 +612,18 @@ function renderSettings() {
   el('set-nav-info').innerHTML = `<p>Карта: <b>${p.map_id || 'НЕВІДОМО'}</b></p>
     <p>Коридор: ${fmt(p.min_m, 1, 'м')} … ${fmt(p.max_m, 1, 'м')}, HOME = 0, крок маркерів 2.5 м.</p>
     <p>Маркери: ${(p.markers || []).map(m => m.id + '@' + m.m + 'м').join(', ')}</p>`;
-  el('set-sys-info').innerHTML = `<p>Режим адаптера: <b>${UgvAdapter.getMode()}</b></p>
+  const hp = hmiProfile();
+  el('set-sys-info').innerHTML = `<p>Профіль HMI: <b>${hp.id}</b></p>
+    <p>Режим адаптера: <b>${UgvAdapter.getMode()}</b></p>
     <p>Транспорт стану: <b>${state.transport || 'НЕВІДОМО'}</b></p>
-    <p>Роль клієнта: <b>operator</b></p>
-    <p>${UgvAdapter.getError() || 'Дані читаються з локального Backend /api/beta1.'}</p>
-    <p>Кадр Owner: <b>${state.fresh ? 'СВІЖИЙ' : (state.age_ms == null ? 'НЕМАЄ КАДРІВ' : 'ЗАСТАРІЛИЙ')}</b></p>`;
+    <p>Роль клієнта: <b>${liveReadonly() ? 'observer' : 'operator'}</b></p>
+    <p>Джерело даних: <b>${hp.dataSourceUk || hp.dataSource}</b></p>
+    <p>${UgvAdapter.getError() || (liveReadonly() ? 'Дані читаються з локального fixture. Адаптер Cursor №2 ще не підключено.' : 'Дані читаються з локального Backend /api/beta1.')}</p>
+    <p>Кадр: <b>${state.fresh ? 'СВІЖИЙ' : (state.age_ms == null ? 'НЕМАЄ КАДРІВ' : 'ЗАСТАРІЛИЙ')}</b></p>
+    <p>${hp.temporaryAssumption ? 'Тимчасове припущення Frontend: fixtures до готовності контракту Cursor №2.' : 'DEMO зберігає чинне локальне керування.'}</p>`;
+  if (el('hmi-profile')) el('hmi-profile').value = hp.id;
+  if (el('hmi-fixture')) el('hmi-fixture').value = hp.fixture || 'nominal';
+  if (el('hmi-fixture-wrap')) el('hmi-fixture-wrap').classList.toggle('hidden', hp.id !== 'LIVE_READONLY' && (!el('hmi-profile') || el('hmi-profile').value !== 'LIVE_READONLY'));
 }
 
 function renderLibrary() {
@@ -494,8 +661,25 @@ function renderPlanPreview() {
 function renderChrome() {
   const mode = UgvAdapter.getMode();
   const transport = (state && state.transport) || 'НЕВІДОМО';
-  el('demo-banner').textContent = transport === 'DEMO' ? 'DEMO · Backend' : ('API · ' + transport);
-  el('link-status').textContent = 'Підключення: ' + (online ? 'є' : 'немає') + ' · ' + mode;
+  const banner = el('demo-banner');
+  if (liveReadonly()) {
+    banner.textContent = 'LIVE_READONLY · лише перегляд · команди заблоковано';
+    if (banner.classList && banner.classList.add) banner.classList.add('live-readonly');
+    else if (banner.classList && banner.classList.toggle) banner.classList.toggle('live-readonly', true);
+  } else {
+    banner.textContent = transport === 'DEMO' ? 'DEMO · Backend' : ('API · ' + transport);
+    if (banner.classList && banner.classList.remove) banner.classList.remove('live-readonly');
+    else if (banner.classList && banner.classList.toggle) banner.classList.toggle('live-readonly', false);
+  }
+  applyRole();
+  el('link-status').textContent = 'Підключення: ' + (online ? 'є' : 'немає') + ' · ' + mode +
+    (liveReadonly() ? ' · fixture' : '');
+  const stopLabel = liveReadonly()
+    ? (state && state.stop === true ? 'STOP · АКТИВНИЙ' : state && state.stop === false ? 'STOP · СТАТУС' : 'STOP · UNKNOWN')
+    : 'STOP';
+  if (el('stop-top')) el('stop-top').textContent = stopLabel;
+  if (el('stop-bottom')) el('stop-bottom').textContent = stopLabel;
+  lockPhysicalControls();
 }
 
 async function refresh() {
@@ -532,6 +716,10 @@ async function refresh() {
 }
 
 async function send(action) {
+  if (liveReadonly()) {
+    notice('LIVE_READONLY: команду ' + action + ' не надіслано. Показано лише стан.');
+    return;
+  }
   try {
     await UgvAdapter.command(action);
     notice('Команду ' + action + ' надіслано. Відображається підтверджений стан.');
@@ -582,16 +770,27 @@ function bind() {
   el('theme-toggle').onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
   el('ui-dark').onclick = () => applyTheme('dark');
   el('ui-light').onclick = () => applyTheme('light');
-  const stop = () => send('STOP');
+  const stop = () => {
+    if (liveReadonly()) {
+      notice('LIVE_READONLY: STOP показано як статус. Фізичний STOP на ровер не надсилається.');
+      return;
+    }
+    send('STOP');
+  };
   el('stop-top').onclick = stop;
   el('stop-bottom').onclick = stop;
+  el('btn-reset').onclick = () => {
+    notice('RESET у LIVE_READONLY заблоковано. Команда не надсилається.');
+  };
   el('arm-toggle').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: ARM/DISARM заблоковано.'); return; }
     const armed = state && state.armed === true;
     ask(armed ? 'Підтвердити DISARM?' : 'Підтвердити ARM?',
       'Кнопка зміниться лише після підтвердженого стану.',
       () => send(armed ? 'DISARM' : 'ARM'));
   };
   el('btn-start').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: START заблоковано.'); return; }
     const cycle = state && state.transport === 'DEMO' && state.cycle_supported && state.cycle;
     const text = cycle && cycle.status === 'READY'
       ? 'DEMO: HOME → ' + fmt(cycle.target_m, 2, 'м') + ' → HOME, повторень: ' + cycle.repeats + '. Один START запускає всю серію.'
@@ -603,12 +802,16 @@ function bind() {
   el('btn-cancel').onclick = () => send('CANCEL');
   el('s-toggle').onclick = () => send(state.service ? 'SERVICE_OFF' : 'SERVICE_ON');
   el('s-apply').onclick = () => send('APPLY');
-  el('s-release').onclick = () => ask('Підтвердити RELEASE?', 'Гальма відпускаються лише в SERVICE і лише в DEMO/API.', () => send('RELEASE'));
+  el('s-release').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: RELEASE заблоковано.'); return; }
+    ask('Підтвердити RELEASE?', 'Гальма відпускаються лише в SERVICE і лише в DEMO/API.', () => send('RELEASE'));
+  };
   ['m-name','m-type','m-marker','m-distance','m-fwd','m-rev','m-acc','m-dec','m-tol','m-fav'].forEach(id => {
     el(id).addEventListener('input', () => { saveDraft(); syncTypeFields(); renderPlanPreview(); });
     el(id).addEventListener('change', () => { saveDraft(); syncTypeFields(); renderPlanPreview(); });
   });
   el('m-plan-btn').onclick = async () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: вибір місії для руху заблоковано.'); return; }
     try {
       const body = draftFromForm();
       if (editingId) body.id = editingId;
@@ -695,6 +898,13 @@ function bind() {
     } catch (err) { notice('Межі параметрів порушено.'); }
   };
   el('api-token').value = UgvAdapter.token();
+  el('hmi-profile-apply').onclick = () => {
+    if (!window.UgvHmiProfile) return;
+    UgvHmiProfile.setProfile(el('hmi-profile').value, el('hmi-fixture').value);
+  };
+  el('hmi-profile').onchange = () => {
+    el('hmi-fixture-wrap').classList.toggle('hidden', el('hmi-profile').value !== 'LIVE_READONLY');
+  };
   el('api-reconnect').onclick = async () => {
     UgvAdapter.setToken(el('api-token').value.trim());
     await UgvAdapter.probe();
@@ -719,8 +929,10 @@ function fillMarkers() {
 }
 
 async function boot() {
+  if (window.UgvHmiProfile) await UgvHmiProfile.init();
   applyTheme(ui.theme || 'dark');
   applyRole();
+  lockPhysicalControls();
   fillDraft(ui.draft || {name: '', type: 'GO_TO_DISTANCE', m: 2.5, favorite: false});
   bind();
   showSection(ui.section || 'home');

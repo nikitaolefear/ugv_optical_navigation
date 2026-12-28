@@ -150,7 +150,13 @@ window.UgvEngineering = (() => {
     return reasons;
   }
 
+  function liveReadonly() {
+    const adapter = (typeof UgvAdapter !== 'undefined') ? UgvAdapter : window.UgvAdapter;
+    return !!(adapter && typeof adapter.isLiveReadonly === 'function' && adapter.isLiveReadonly());
+  }
+
   function canCommand(channel, action) {
+    if (liveReadonly()) return false;
     if (!authorized || localPending || finishing) return false;
     if (!brakeState || brakeState.pending) return false;
     if (brakeState.stop && action !== 'STOP') return false;
@@ -159,6 +165,7 @@ window.UgvEngineering = (() => {
   }
 
   function canSave() {
+    if (liveReadonly()) return false;
     if (!authorized || localPending || finishing) return false;
     if (!brakeState || brakeState.pending) return false;
     return brakeState.available === true && brakeState.fresh === true && brakeState.stop === false;
@@ -263,7 +270,9 @@ window.UgvEngineering = (() => {
     el('eng-login-hint').textContent = loginAvailable
       ? 'Введіть інженерний код локального DEMO. Код не зберігається в браузері.'
       : 'Інженерний код зараз недоступний у проксі. Операторський токен інженерних прав не дає.';
-    el('eng-login-btn').disabled = !loginAvailable;
+    el('eng-login-btn').disabled = !loginAvailable || liveReadonly();
+    if (el('eng-open-brakes')) el('eng-open-brakes').disabled = liveReadonly();
+    if (el('eng-live-lock')) el('eng-live-lock').classList.toggle('hidden', !liveReadonly());
 
     const role = authorized && visible ? 'ІНЖЕНЕР' : 'ОПЕРАТОР';
     if (visible) el('role-badge').textContent = role;
@@ -516,6 +525,11 @@ window.UgvEngineering = (() => {
 
   function bind() {
     el('eng-open-brakes').onclick = () => {
+      if (liveReadonly()) {
+        lastError = 'LIVE_READONLY: інженерне керування PWM закрите.';
+        render();
+        return;
+      }
       document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'section-brakes'));
       document.querySelectorAll('.nav-btn').forEach(b => b.setAttribute('aria-current', b.dataset.section === 'settings' ? 'page' : 'false'));
       onSection('brakes');
@@ -524,6 +538,11 @@ window.UgvEngineering = (() => {
       document.querySelector('.nav-btn[data-section="settings"]').click();
     };
     el('eng-login-btn').onclick = async () => {
+      if (liveReadonly()) {
+        lastError = 'LIVE_READONLY: інженерний вхід і PWM заблоковано.';
+        render();
+        return;
+      }
       const field = el('eng-secret');
       const secret = field.value;
       field.value = '';

@@ -1,0 +1,95 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Тимчасовий локальний знімок до адаптера Cursor №2. Не є підключенням до фізичного UGV чи Raspberry Pi.",
+  "transport": "LIVE_READONLY",
+  "phase": "IDLE",
+  "service": false,
+  "stop": false,
+  "armed": false,
+  "brake": "APPLY",
+  "confirmed_brake": "APPLY",
+  "pwm_us": 1500,
+  "fresh": true,
+  "age_ms": 42,
+  "traction_allowed": false,
+  "engineering_active": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "profile": {
+    "map_id": "physical-corridor-readonly",
+    "min_m": 0,
+    "max_m": 15,
+    "markers": [
+      {"id": 71, "m": 0},
+      {"id": 12, "m": 2.5},
+      {"id": 54, "m": 5},
+      {"id": 90, "m": 7.5},
+      {"id": 3, "m": 10},
+      {"id": 8, "m": 12.5},
+      {"id": 29, "m": 15}
+    ],
+    "limits": {
+      "forward_mps": [0.01, 1],
+      "reverse_mps": [0.01, 0.6],
+      "accel_mps2": [0.01, 0.5],
+      "decel_mps2": [0.01, 0.5],
+      "tolerance_m": [0.01, 0.2]
+    },
+    "defaults": {
+      "forward_mps": 0.25,
+      "reverse_mps": 0.15,
+      "accel_mps2": 0.1,
+      "decel_mps2": 0.1,
+      "tolerance_m": 0.05
+    }
+  },
+  "defaults": {
+    "forward_mps": 0.25,
+    "reverse_mps": 0.15,
+    "accel_mps2": 0.1,
+    "decel_mps2": 0.1,
+    "tolerance_m": 0.05
+  },
+  "plan": null,
+  "stats": {},
+  "log": {"enabled": true, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "OK", "voltage_v": 47.18, "current_a": 1.4, "power_w": 66.1, "soc_pct": 73, "temp_c": 27.6, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE"},
+    "vesc_c": {"status": "IDLE", "voltage_v": 47.05, "duty": 0, "rpm": 0, "motor_a": 0.02, "battery_a": 0.04, "temp_c": 31.2, "fault": 0, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE"},
+    "vesc_d": {"status": "IDLE", "voltage_v": 47.02, "duty": 0, "rpm": 0, "motor_a": 0.01, "battery_a": 0.03, "temp_c": 30.8, "fault": 0, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE"}
+  },
+  "telemetry": {
+    "position_m": 0.04,
+    "speed_mps": 0.0,
+    "armed": false,
+    "stopped": true,
+    "safe": true,
+    "localized": true,
+    "oriented": true,
+    "inhibit": false,
+    "watchdog_ok": true,
+    "estop": false,
+    "brake": "APPLY",
+    "pwm_l_us": 1500,
+    "pwm_r_us": 1500,
+    "data": {
+      "battery": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "voltage_v": 47.18, "current_a": 1.4, "power_w": 66.1, "soc_pct": 73, "temp_c": 27.6, "fault": 0},
+      "vesc_c": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "IDLE", "voltage_v": 47.05, "duty": 0, "rpm": 0, "motor_a": 0.02, "battery_a": 0.04, "temp_c": 31.2, "fault": 0},
+      "vesc_d": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "IDLE", "voltage_v": 47.02, "duty": 0, "rpm": 0, "motor_a": 0.01, "battery_a": 0.03, "temp_c": 30.8, "fault": 0},
+      "externalnav": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "hz": 18.4, "yaw_deg": 1.2, "markers": 2, "localized": true, "position_m": 0.04},
+      "camera": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "hz": 14.0, "markers": [71, 12], "aruco": true, "stream": false},
+      "pi": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "temp_c": 54.1, "heartbeat": true, "cpu_pct": 22.0},
+      "pixhawk": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "heartbeat": true, "mode": "HOLD", "ekf3": true, "command_ack": true, "statustext": "PHYSICAL_FIXTURE"},
+      "can": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "rx": 84, "tx": 80, "hz": 48.0},
+      "mavlink": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "rx": 61, "tx": 28, "hz": 9.5, "command_ack": true},
+      "elrs": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "traction_allowed": false, "failsafe": false, "rx": 140, "tx": 0},
+      "wifi": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "rssi": -57, "rssi_dbm": -57, "heartbeat": true},
+      "owner": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "heartbeat": true, "watchdog_ok": true},
+      "safety": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "failsafe": false, "gpio17": true, "inhibit": false, "stop": false},
+      "traction": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "duty": 0, "allowed": false},
+      "brakes": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "PHYSICAL_FIXTURE", "status": "OK", "command": "APPLY", "pwm_l_us": 1500, "pwm_r_us": 1500, "pwm_is_proof": false, "mechanical_state": "UNKNOWN"}
+    }
+  }
+}

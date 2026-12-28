@@ -1,0 +1,56 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Тимчасовий fixture: джерела присутні частково, виміри не підтверджені. DEMO-значення не підставляються.",
+  "transport": "LIVE_READONLY",
+  "phase": "IDLE",
+  "service": false,
+  "stop": false,
+  "armed": null,
+  "brake": null,
+  "confirmed_brake": null,
+  "pwm_us": null,
+  "fresh": true,
+  "age_ms": 60,
+  "traction_allowed": null,
+  "engineering_active": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "profile": {
+    "map_id": "physical-corridor-readonly",
+    "min_m": 0,
+    "max_m": 15,
+    "markers": [{"id": 71, "m": 0}, {"id": 12, "m": 2.5}],
+    "defaults": {}
+  },
+  "defaults": {},
+  "plan": null,
+  "log": {"enabled": true, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "UNKNOWN", "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE"},
+    "vesc_c": {"status": "UNKNOWN", "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE"},
+    "vesc_d": {"status": "UNKNOWN", "voltage_v": 46.9, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE"}
+  },
+  "telemetry": {
+    "position_m": null,
+    "speed_mps": null,
+    "armed": null,
+    "stopped": null,
+    "safe": null,
+    "localized": null,
+    "inhibit": null,
+    "watchdog_ok": null,
+    "estop": null,
+    "data": {
+      "battery": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN"},
+      "vesc_c": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN"},
+      "vesc_d": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "voltage_v": 46.9},
+      "pixhawk": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "heartbeat": null, "mode": null, "ekf3": null},
+      "externalnav": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "localized": null, "position_m": null, "yaw_deg": null},
+      "camera": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "markers": null},
+      "safety": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "inhibit": null, "stop": null},
+      "brakes": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "mechanical_state": "UNKNOWN"}
+    }
+  }
+}
