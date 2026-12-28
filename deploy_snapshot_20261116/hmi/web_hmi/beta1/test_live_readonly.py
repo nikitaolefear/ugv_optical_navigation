@@ -41,6 +41,15 @@ class LiveReadonly(unittest.TestCase):
         self.call("owner/frame", payload, role="simulator")
         return payload
 
+    def test_unknown_speed_keeps_telemetry(self):
+        self.publish(speed_mps=None, stopped=False,
+                     data={"pixhawk": {"ts_ms": self.t, "heartbeat": True}})
+        state = self.call("state")
+        self.assertTrue(state["fresh"])
+        self.assertIsNone(state["telemetry"]["speed_mps"])
+        self.assertTrue(state["telemetry"]["data"]["pixhawk"]["heartbeat"])
+        self.assertFalse(state["traction_allowed"])
+
     def test_state_is_readonly_and_not_live_drive(self):
         self.publish()
         state = self.call("state")

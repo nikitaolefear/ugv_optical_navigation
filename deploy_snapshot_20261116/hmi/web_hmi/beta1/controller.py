@@ -362,7 +362,10 @@ class Controller:
         check(type(ts) is int and self.frame.get("ts_ms", 0) < ts
               and 0 <= self.clock()-ts <= 500, "stale", 409)
         check(all(type(f.get(k)) is bool for k in FLAGS))
-        check(number(f.get("speed_mps")) and (not f["stopped"] or f["speed_mps"] == 0))
+        speed = f.get("speed_mps")
+        check((number(speed) and (not f["stopped"] or speed == 0))
+              or (self.transport == "LIVE_READONLY" and "speed_mps" in f
+                  and speed is None and not f["stopped"]))
         check("position_m" in f and (f["position_m"] is None or number(f["position_m"])))
         check(f.get("brake") in ("APPLY", "RELEASE", None))
         check(all(f.get(k) is None or type(f[k]) is int for k in ("pwm_l_us", "pwm_r_us")))
@@ -392,7 +395,8 @@ class Controller:
         self.guard()
         if self.run and self.located():
             self.run["distance_m"] += abs(f["position_m"]-prev["position_m"])
-            self.run["peak_mps"] = max(self.run["peak_mps"], abs(f["speed_mps"]))
+            if speed is not None:
+                self.run["peak_mps"] = max(self.run["peak_mps"], abs(speed))
         if ack:
             self.confirm(ack)
         self.guard()

@@ -162,10 +162,13 @@ def map_owner_snapshots(*, telemetry=None, production_stop=None, diagnostics=Non
     contacts = production_stop.get("contacts") if isinstance(production_stop.get("contacts"), dict) else {}
     estop = contacts.get("FRONT") == "PRESSED"
     pwm_l, pwm_r, brake = _pwm(diagnostics, telemetry)
-    stopped = stop_latch or (movement is False and armed is False)
-    speed = 0 if stopped else None
-    if speed is None:
-        raise FrameRejected("speed_unconfirmed")
+    measurement = telemetry.get("speed_mps")
+    speed = None
+    if isinstance(measurement, dict) and _fresh_field(measurement):
+        value = measurement.get("value")
+        if _number(value):
+            speed = value
+    stopped = speed == 0
     position, localized, oriented = _position(externalnav)
     safe = (not stop_latch) and (not inhibit) and movement and (not estop) and watchdog_ok
     ts = int(ts_ms if ts_ms is not None else time.time_ns() // 1_000_000)
@@ -205,6 +208,30 @@ def map_owner_snapshots(*, telemetry=None, production_stop=None, diagnostics=Non
     }
     if battery:
         data["battery"] = battery
+    esc = telemetry.get("esc_diagnostics")
+    groups = esc.get("groups") if isinstance(esc, dict) else None
+    if isinstance(groups, list):
+        channels = []
+        for group in groups:
+            if not isinstance(group, dict) or group.get("matches_current_autopilot") is not True:
+                continue
+            source = group.get("message_type")
+            age = group.get("age_s")
+            controllers = group.get("controllers")
+            if (not isinstance(source, str) or not source.startswith("ESC_TELEMETRY_")
+                    or not _number(age) or age < 0 or not isinstance(controllers, list)):
+                continue
+            fresh = group.get("state") == "FRESH"
+            for item in controllers:
+                if not isinstance(item, dict):
+                    continue
+                esc_id, voltage = item.get("esc_number"), item.get("voltage_v")
+                if type(esc_id) is int and esc_id > 0 and _number(voltage) and voltage > 0:
+                    channels.append(dict(id=esc_id, source=source, unit="V",
+                                         voltage_v=voltage if fresh else None,
+                                         age_ms=round(age * 1000), fresh=fresh))
+        if channels:
+            data["esc"] = _sub(ts, channels=channels)
     if vesc_c:
         data["vesc_c"] = vesc_c
     if vesc_d:

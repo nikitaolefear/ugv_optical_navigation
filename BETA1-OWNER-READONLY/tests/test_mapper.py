@@ -18,12 +18,12 @@ class Mapper(unittest.TestCase):
         )
         self.assertEqual(frame["transport"], "LIVE_READONLY")
         self.assertFalse(frame["armed"])
-        self.assertTrue(frame["stopped"])
+        self.assertFalse(frame["stopped"])
         self.assertFalse(frame["safe"])
         self.assertTrue(frame["inhibit"])
         self.assertEqual(frame["brake"], "APPLY")
         self.assertEqual((frame["pwm_l_us"], frame["pwm_r_us"]), (999, 999))
-        self.assertEqual(frame["speed_mps"], 0)
+        self.assertIsNone(frame["speed_mps"])
         self.assertIsNone(frame["position_m"])
         self.assertFalse(frame["localized"])
         self.assertEqual(frame["data"]["battery"]["voltage_v"], 63.25)
@@ -64,6 +64,20 @@ class Mapper(unittest.TestCase):
         del stop["stop_latch"]
         with self.assertRaises(FrameRejected):
             map_owner_snapshots(telemetry=FIXTURE["telemetry"], production_stop=stop, ts_ms=1)
+
+    def test_explicit_speed_and_esc_freshness(self):
+        telemetry = dict(FIXTURE["telemetry"], speed_mps={"state": "FRESH", "value": 0})
+        group = dict(matches_current_autopilot=True, message_type="ESC_TELEMETRY_1_TO_4",
+                     age_s=0.1, state="FRESH", controllers=[dict(esc_number=2, voltage_v=68.31)])
+        telemetry["esc_diagnostics"] = {"groups": [group]}
+        def frame():
+            return map_owner_snapshots(telemetry=telemetry, production_stop=FIXTURE["production_stop"])
+        self.assertEqual(frame()["speed_mps"], 0)
+        self.assertTrue(frame()["stopped"])
+        self.assertEqual(frame()["data"]["esc"]["channels"][0]["voltage_v"], 68.31)
+        group["state"] = telemetry["speed_mps"]["state"] = "STALE"
+        self.assertIsNone(frame()["speed_mps"])
+        self.assertIsNone(frame()["data"]["esc"]["channels"][0]["voltage_v"])
 
 
 if __name__ == "__main__":
