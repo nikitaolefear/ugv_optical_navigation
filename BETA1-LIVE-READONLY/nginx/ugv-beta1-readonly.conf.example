@@ -1,5 +1,5 @@
 server {
-    listen 8444 ssl;
+    listen 192.168.110.60:8444 ssl;
     server_name 192.168.110.60;
     ssl_certificate /REPLACE/WITH/APPROVED/fullchain.pem;
     ssl_certificate_key /REPLACE/WITH/APPROVED/privkey.pem;

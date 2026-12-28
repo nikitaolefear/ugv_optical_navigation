@@ -79,7 +79,7 @@ class LiveReadonly(unittest.TestCase):
         self.call("plan", dict(name="x", map_id=self.profile["map_id"], type="RETURN_HOME"), 409)
 
     def test_operator_posts_including_stop_are_blocked(self):
-        self.publish()
+        self.publish(data={"safety": {"ts_ms": self.t, "stop": True}})
         for action in ("STOP", "ARM", "DISARM", "START", "PAUSE", "RESUME", "CANCEL",
                        "RESET", "RELEASE", "APPLY", "SERVICE_ON", "SERVICE_OFF"):
             body = self.call("commands", {"action": action}, 409)
@@ -93,8 +93,23 @@ class LiveReadonly(unittest.TestCase):
     def test_owner_frame_intake_stays_internal(self):
         self.publish(data={"safety": {"ts_ms": self.t, "stop": True}})
         frame = self.call("owner/request", role="simulator")
-        self.assertIn("pending", frame)
+        self.assertIsNone(frame["pending"])
         self.call("owner/request", status=403, role="operator")
+
+    def test_restart_and_nack_do_not_create_control_commands(self):
+        self.c.halt("restart")
+        for stop in (True, True, False):
+            self.publish(speed_mps=None, stopped=False,
+                         data={"safety": {"ts_ms": self.t, "stop": stop}},
+                         ack={"id": "old-stop-id", "ok": False})
+            state = self.call("state")
+            self.assertIsNone(state["pending"])
+            self.assertIsNone(state["ack"])
+            self.assertIsNone(state["velocity_mps"])
+            self.assertIs(state["stop"], stop)
+            self.assertIs(state["stop_diagnostic"] is not None, stop)
+        self.t += 501
+        self.assertIsNone(self.call("state")["stop"])
 
     def test_engineering_is_unavailable(self):
         self.publish()

@@ -125,6 +125,7 @@ class Controller:
         return self.plan()
 
     def issue(self, action, actor):
+        check(self.transport != "LIVE_READONLY", "readonly", 409)
         self.pending = dict(id=uuid4().hex, action=action, actor=actor, ts_ms=self.clock())
         if action in ("SERVICE_ON", "RELEASE"):
             self.pending["brake"] = "RELEASE"
@@ -170,6 +171,10 @@ class Controller:
         return snapshot
 
     def halt(self, reason, actor="system", rejection_code=None):
+        if self.transport == "LIVE_READONLY":
+            # Observer incidents must never enter the Owner command channel.
+            self.last_stop_diagnostic = self.stop_snapshot(reason, actor, rejection_code)
+            return None
         diagnostic = None
         if not self.stop or self.stop_diagnostic is None:
             diagnostic = self.stop_diagnostic = self.stop_snapshot(reason, actor, rejection_code)
@@ -308,6 +313,8 @@ class Controller:
             self.brake = a
 
     def guard(self):
+        if self.transport == "LIVE_READONLY":
+            return
         action = self.pending and self.pending["action"]
         if action == "STOP":
             return
@@ -382,7 +389,8 @@ class Controller:
             self.service = False
             self.service_since = None
             self.halt("owner_restart")
-        elif local_stop and not self.stop:
+        elif local_stop and (not self.stop if self.transport != "LIVE_READONLY"
+                             else prev.get("data", {}).get("safety", {}).get("stop") is not True):
             self.halt("owner_stop")
         keys = ("estop", "watchdog_ok", "inhibit", "safe", "localized", "oriented")
         if any(prev.get(k) != f[k] for k in keys):
@@ -397,7 +405,7 @@ class Controller:
             self.run["distance_m"] += abs(f["position_m"]-prev["position_m"])
             if speed is not None:
                 self.run["peak_mps"] = max(self.run["peak_mps"], abs(speed))
-        if ack:
+        if ack and self.transport != "LIVE_READONLY":
             self.confirm(ack)
         self.guard()
         if self.phase == "RUNNING" and not self.pending:
@@ -419,6 +427,9 @@ class Controller:
                   stop=self.stop, request=self.request(), mission_id=self.run and self.run["id"]), True)
 
     def request(self):
+        if self.transport == "LIVE_READONLY":
+            return dict(pending=None, service=False, stop=None, brake=None,
+                        traction_allowed=False, velocity_mps=None)
         allowed = (self.phase == "RUNNING" and not self.pending and self.admitted
                    and self.safe() and self.located() and not self.service and not self.stop)
         return dict(pending=self.pending, service=self.service, stop=self.stop,
@@ -454,15 +465,20 @@ class Controller:
             physical_stop = None
             if fresh:
                 safety = f.get("data", {}).get("safety") if isinstance(f.get("data"), dict) else None
-                if isinstance(safety, dict) and type(safety.get("stop")) is bool:
+                if (isinstance(safety, dict) and type(safety.get("stop")) is bool
+                        and 0 <= self.clock() - safety["ts_ms"] <= 500):
                     physical_stop = safety["stop"]
-                elif type(f.get("stopped")) is bool:
-                    physical_stop = f["stopped"]
             result["stop"] = physical_stop
             result["stop_source"] = "physical_owner"
         result["engineering_active"] = bool(self.eng and self.eng.active)
         result["stop_diagnostic"] = self.stop_diagnostic
         result["last_stop_diagnostic"] = self.last_stop_diagnostic
+        if self.transport == "LIVE_READONLY":
+            result["phase"] = "STOPPED" if physical_stop is True else "OBSERVING"
+            result["brake"] = result["confirmed_brake"]
+            result["velocity_mps"] = f.get("speed_mps") if fresh else None
+            result["stop_diagnostic"] = (self.stop_snapshot("owner_stop", "physical_owner")
+                                         if physical_stop is True else None)
         result["power"] = power
         result["deployment"] = deployment_view(self.transport)
         for key in ("ack", "pending"):
