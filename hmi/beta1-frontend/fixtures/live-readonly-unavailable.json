@@ -1,0 +1,52 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Тимчасовий fixture: фізичні джерела UNAVAILABLE. Симуляційні значення DEMO не підставляються.",
+  "transport": "LIVE_READONLY",
+  "phase": "IDLE",
+  "service": false,
+  "stop": null,
+  "armed": null,
+  "brake": null,
+  "confirmed_brake": null,
+  "pwm_us": null,
+  "fresh": false,
+  "age_ms": null,
+  "traction_allowed": null,
+  "engineering_active": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "profile": {
+    "map_id": "physical-corridor-readonly",
+    "min_m": 0,
+    "max_m": 15,
+    "markers": [],
+    "defaults": {}
+  },
+  "defaults": {},
+  "plan": null,
+  "log": {"enabled": false, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "UNAVAILABLE", "fresh": false, "age_ms": null, "source": "PHYSICAL_FIXTURE"},
+    "vesc_c": {"status": "UNAVAILABLE", "fresh": false, "age_ms": null, "source": "PHYSICAL_FIXTURE"},
+    "vesc_d": {"status": "UNAVAILABLE", "fresh": false, "age_ms": null, "source": "PHYSICAL_FIXTURE"}
+  },
+  "telemetry": {
+    "position_m": null,
+    "speed_mps": null,
+    "armed": null,
+    "inhibit": null,
+    "estop": null,
+    "data": {
+      "battery": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"},
+      "vesc_c": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"},
+      "vesc_d": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"},
+      "pixhawk": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"},
+      "externalnav": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"},
+      "camera": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"},
+      "safety": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"},
+      "brakes": {"status": "UNAVAILABLE", "available": false, "fresh": false, "source": "PHYSICAL_FIXTURE"}
+    }
+  }
+}

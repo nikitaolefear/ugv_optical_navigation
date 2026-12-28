@@ -1,0 +1,54 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Тимчасовий fixture з FAULT АКБ, VESC і EKF. Не є живим читанням ровера.",
+  "transport": "LIVE_READONLY",
+  "phase": "STOPPED",
+  "service": false,
+  "stop": true,
+  "armed": false,
+  "brake": "APPLY",
+  "confirmed_brake": "APPLY",
+  "pwm_us": 1500,
+  "fresh": true,
+  "age_ms": 35,
+  "traction_allowed": false,
+  "engineering_active": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "stop_diagnostic": {"reason": "unsafe", "ts_ms": 1, "fresh": true, "age_ms": 35},
+  "profile": {
+    "map_id": "physical-corridor-readonly",
+    "min_m": 0,
+    "max_m": 15,
+    "markers": [{"id": 71, "m": 0}],
+    "defaults": {}
+  },
+  "defaults": {},
+  "plan": null,
+  "log": {"enabled": true, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "FAULT", "voltage_v": 41.2, "current_a": 0.2, "soc_pct": 11, "fault": 4, "fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE"},
+    "vesc_c": {"status": "FAULT", "fault": 3, "rpm": 0, "duty": 0, "fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE"},
+    "vesc_d": {"status": "IDLE", "fault": 0, "rpm": 0, "duty": 0, "fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE"}
+  },
+  "telemetry": {
+    "position_m": 0.02,
+    "speed_mps": 0.0,
+    "armed": false,
+    "inhibit": true,
+    "estop": false,
+    "safe": false,
+    "data": {
+      "battery": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "FAULT", "voltage_v": 41.2, "soc_pct": 11, "fault": 4},
+      "vesc_c": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "FAULT", "fault": 3, "rpm": 0, "duty": 0},
+      "vesc_d": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "IDLE", "fault": 0, "rpm": 0, "duty": 0},
+      "pixhawk": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "FAULT", "heartbeat": true, "mode": "HOLD", "ekf3": false, "statustext": "EKF FAULT"},
+      "externalnav": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "FAULT", "localized": false, "position_m": null},
+      "camera": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "OK", "markers": []},
+      "safety": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "FAULT", "inhibit": true, "stop": true},
+      "brakes": {"fresh": true, "age_ms": 35, "source": "PHYSICAL_FIXTURE", "status": "OK", "command": "APPLY", "mechanical_state": "UNKNOWN"}
+    }
+  }
+}

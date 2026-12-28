@@ -1,0 +1,53 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Тимчасовий fixture: кадр застарів. Історичні виміри не показуються як поточні.",
+  "transport": "LIVE_READONLY",
+  "phase": "IDLE",
+  "service": false,
+  "stop": true,
+  "armed": false,
+  "brake": "APPLY",
+  "confirmed_brake": "APPLY",
+  "pwm_us": 1500,
+  "fresh": false,
+  "age_ms": 2400,
+  "traction_allowed": false,
+  "engineering_active": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "stop_diagnostic": {"reason": "timeout", "ts_ms": 1, "fresh": false, "age_ms": 2400},
+  "profile": {
+    "map_id": "physical-corridor-readonly",
+    "min_m": 0,
+    "max_m": 15,
+    "markers": [{"id": 71, "m": 0}],
+    "defaults": {}
+  },
+  "defaults": {},
+  "plan": null,
+  "log": {"enabled": true, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "STALE", "voltage_v": 47.18, "soc_pct": 73, "fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE"},
+    "vesc_c": {"status": "STALE", "rpm": 0, "fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE"},
+    "vesc_d": {"status": "STALE", "rpm": 0, "fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE"}
+  },
+  "telemetry": {
+    "position_m": 0.04,
+    "speed_mps": 0.0,
+    "armed": false,
+    "inhibit": false,
+    "estop": false,
+    "data": {
+      "battery": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "voltage_v": 47.18, "soc_pct": 73},
+      "vesc_c": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "rpm": 0},
+      "vesc_d": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "rpm": 0},
+      "pixhawk": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "mode": "HOLD", "ekf3": true, "heartbeat": true},
+      "externalnav": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "localized": true, "position_m": 0.04},
+      "camera": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "markers": [71]},
+      "safety": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "inhibit": false, "stop": true},
+      "brakes": {"fresh": false, "age_ms": 2400, "source": "PHYSICAL_FIXTURE", "status": "STALE", "command": "APPLY", "pwm_l_us": 1500, "pwm_r_us": 1500}
+    }
+  }
+}

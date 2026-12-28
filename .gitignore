@@ -9,6 +9,7 @@ __pycache__/
 *.jpeg
 *.png
 !docs/hmi-beta1-brake-engineering/*.png
+!docs/hmi-beta1-live-readonly/*.png
 
 # Local backups
 *.bak.*

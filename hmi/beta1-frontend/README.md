@@ -1,81 +1,61 @@
-# UGV №1 — Web HMI Beta 1.0 · статуси телеметрії
+# UGV №1 — Web HMI Beta 1.0 · DEMO і LIVE_READONLY
 
-Сенсорний інтерфейс оператора, інженерна сторінка гальм і відображення статусів АКБ / VESC.
-Гілка `feature/ugv-beta1-hmi-frontend-telemetry-status`. База `a6af0b2`. У main не зливалось, live install не виконувався.
+Сенсорний інтерфейс оператора зі збереженими розділами Beta 1.0 і окремим
+профілем перегляду фізичної телеметрії.
 
-Frontend читає і керує лише через існуючий Backend:
-`http://127.0.0.1:5051/api/beta1`.
-Альтернативний API і власний симулятор не створювались.
+База: DEMO release `d63a23040b67afbe507ecf47590cda24b78cc5d3`.
+Гілка `feature/ugv-beta1-hmi-live-readonly`. У main не зливалось.
+Raspberry Pi не змінювався, live install не виконувався.
 
-Статуси беруться з `GET /api/beta1/state` і `GET /api/beta1/telemetry`:
-`power.battery.status`, `power.vesc_c.status`, `power.vesc_d.status`.
-АКБ, VESC C і VESC D незалежні. Напруга VESC не підставляється замість невідомої АКБ.
+## Профілі
 
-| Статус API | Показ |
-|---|---|
-| UNKNOWN | Невідомо |
-| STALE | Дані застаріли |
-| OK | OK |
-| IDLE | IDLE |
-| ACTIVE | ACTIVE |
-| FAULT | FAULT і помітне попередження |
+| Профіль | Роль | Джерело даних | Команди |
+|---|---|---|---|
+| DEMO | ОПЕРАТОР | локальний Backend `/api/beta1` | як у чинному DEMO |
+| LIVE_READONLY | СПОСТЕРІГАЧ | локальні fixtures у `fixtures/` | усі фізичні команди заблоковано |
 
-## Запуск на Windows
+Перемикання: `?profile=DEMO` або `?profile=LIVE_READONLY&fixture=nominal`.
+Fixtures: `nominal`, `unknown`, `stale`, `fault`, `unavailable`.
 
-Потрібні процеси Backend DEMO і Frontend. PowerShell, без `&&`.
-Не запускайте другий Backend, якщо `127.0.0.1:5051` уже слухає.
+Остаточний адаптер Cursor №2 ще не підключено. Поточні JSON — тимчасові
+припущення Frontend. Див. `fixtures/ASSUMPTIONS.md`.
 
-### 1. Backend статусів телеметрії (лише якщо 5051 вільний)
+## LIVE_READONLY
 
-Використовуйте існуючий worktree Backend, без його редагування:
+Показуються Pixhawk, EKF, АКБ, VESC, гальма, STOP, Inhibit, оптична навігація.
+Статуси `UNKNOWN`, `UNAVAILABLE`, `STALE`, `FAULT` підписані явно.
+Симуляційні значення DEMO не підставляються.
+
+Заблоковано: RESET, ARM/DISARM, START, PAUSE, RESUME, CANCEL, RELEASE, APPLY,
+SERVICE, зміна PWM, інженерні гальма, вибір місії для руху.
+STOP лишається видимим як статус і на ровер не надсилається.
+
+## DEMO
+
+Повна працездатність DEMO збережена. Запуск як раніше через інтегрований стек
+або `serve.py` з проксі на `127.0.0.1:5051`.
+
+## Запуск LIVE_READONLY без Backend і без Pi
 
 ```powershell
-cd C:\Users\user\UGV-Day30\beta1-hmi-backend-telemetry
+cd C:\Users\user\UGV-Day30\ugv-beta1-hmi-live-readonly\hmi\beta1-frontend
+python serve.py --host 127.0.0.1 --port 8766 --profile LIVE_READONLY --fixture nominal
 ```
 
-Якщо порт зайнятий іншим DEMO-стеком, спочатку зупиніть той стек, потім підніміть Backend цієї гілки.
-Не LIVE, не ARM, не фізичний рух.
+Відкрийте: [http://127.0.0.1:8766/?profile=LIVE_READONLY](http://127.0.0.1:8766/?profile=LIVE_READONLY)
 
-### 2. Frontend
+## Перевірки
 
 ```powershell
-cd C:\Users\user\UGV-Day30\ugv-beta1-hmi-frontend-telemetry-status\hmi\beta1-frontend
-$env:BETA_OPERATOR = '<операторський токен Backend>'
-python serve.py --host 127.0.0.1 --port 8765
+node --test hmi/beta1-frontend/tests/power-status.test.cjs
+node --test hmi/beta1-frontend/tests/live-readonly.test.cjs
+node --test hmi/beta1-frontend/tests/adapter-readonly.test.cjs
 ```
 
-`serve.py` проксує `/api/beta1` на `http://127.0.0.1:5051/api/beta1`.
-Інженерний токен лишається в середовищі проксі і не потрапляє в JavaScript, URL чи localStorage.
-
-Відкрийте: [http://127.0.0.1:8765/](http://127.0.0.1:8765/)
+Скріншоти Sigma і запис перевірок: `docs/hmi-beta1-live-readonly/`.
 
 ## Межі
 
-- Немає live install на Raspberry Pi.
-- Backend, Lua, Owner, керування приводами і гальмами не змінювались.
-- `/api/beta1/owner/*` з Frontend заборонено.
-- Шість розділів, ролі оператора і постійний STOP збережено.
-
-## Розділи UI
-
-1. **Головна** — стан з `GET /state`, статуси АКБ / VESC C / VESC D, ARM/DISARM, START/PAUSE/RESUME/CANCEL, постійний STOP.
-2. **Місії** — конструктор і бібліотека через `/plan` і `/missions`.
-3. **Service Mode** — SERVICE_ON/OFF, APPLY/RELEASE, PWM, журнал.
-4. **Телеметрія** — вкладки з `telemetry.data` і статусами `power.*`.
-5. **Налаштування** — `PUT /defaults`, карта профілю, тема. Вкладка **Інженерні** відкриває сторінку **Гальмівна система**.
-6. **Журнал** — `GET /logs/operator`, фільтри, CSV і JSONL.
-7. **Гальмівна система** — DEMO, SERVO5/SERVO6, BOTH, калібрування, лише чинні `/engineering/brakes/*`.
-
-
-## Регресійна перевірка статусів (OFFLINE)
-
-```bash
-node --test hmi/beta1-frontend/tests/power-status.test.cjs
-```
-
-Команда з кореня репозиторію, Node.js із вбудованим модулем `node:test`.
-Перевіряються UNKNOWN без підміни АКБ напругою VESC, FAULT, STALE,
-втрата зв'язку після успішного опитування та відновлення. При помилці
-оновлення раніше відомі статуси живлення показуються як STALE, а UNKNOWN
-не змінюється. Це тест логіки DOM із підставними відповідями API, не фізичне
-приймання планшета.
+- Лише Frontend і локальний serve/fixtures.
+- Backend, Owner, приводи, гальма і Pi не змінювались.
+- `/api/beta1/owner/*` з Frontend як і раніше заборонено.
