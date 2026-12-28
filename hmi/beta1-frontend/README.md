@@ -12,13 +12,15 @@
 | Профіль | Роль | Джерело даних | Команди |
 |---|---|---|---|
 | DEMO | ОПЕРАТОР | локальний Backend `/api/beta1` | як у чинному DEMO; після STOP SERVICE дає `stop_latched`, скидання лише підтвердженим RESET |
-| LIVE_READONLY | СПОСТЕРІГАЧ | Backend `/api/beta1` після адаптера Owner | усі фізичні команди, включно зі STOP, заблоковано |
+| LIVE_READONLY | СПОСТЕРІГАЧ | фізичне live-джерело · Owner через Backend `/api/beta1` | усі фізичні команди, включно зі STOP, заблоковано |
 
 Fixtures у `fixtures/` лишаються лише для локальних перевірок: `serve.py --fixtures`.
 
 ## LIVE_READONLY
 
-Показуються Pixhawk, EKF, АКБ, VESC, гальма, STOP, Inhibit, оптична навігація.
+Показуються Pixhawk CONNECTED окремо від режиму FC, EKF, АКБ, VESC, ESC Telemetry, гальма, STOP, Inhibit, оптична навігація.
+`telemetry.speed_mps=null` відображається як «Невідомо»; достовірний нуль — як `0.00 м/с`.
+Канали `telemetry.data.esc.channels` не ототожнюються з VESC C/D або АКБ.
 Статуси `UNKNOWN`, `UNAVAILABLE`, `STALE`, `FAULT` підписані явно.
 Симуляційні значення DEMO не підставляються.
 

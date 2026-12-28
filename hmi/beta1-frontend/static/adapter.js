@@ -26,9 +26,21 @@ window.UgvAdapter = (() => {
       id: 'DEMO', role: 'operator', commandsAllowed: true, dataSource: 'LOCAL_DEMO_BACKEND'
     };
   }
+  function backendLooksLive(data) {
+    return !!(data && (data.transport === 'LIVE_READONLY' || data.hmi_profile === 'LIVE_READONLY' ||
+      (data.deployment && data.deployment.readonly === true && data.transport === 'LIVE_READONLY')));
+  }
+  function adoptLive(data) {
+    if (!backendLooksLive(data)) return;
+    const apiProfile = profileApi();
+    if (apiProfile && typeof apiProfile.adoptBackendTransport === 'function') {
+      apiProfile.adoptBackendTransport('LIVE_READONLY');
+    }
+  }
   function isLiveReadonly() {
     const apiProfile = profileApi();
-    return apiProfile ? apiProfile.isLiveReadonly() : false;
+    if (apiProfile && apiProfile.isLiveReadonly()) return true;
+    return backendLooksLive(lastState);
   }
   function useLocalFixtures() {
     return isLiveReadonly() && hmi().dataSource === 'LOCAL_FIXTURE';
@@ -158,6 +170,7 @@ window.UgvAdapter = (() => {
       err.payload = data;
       throw err;
     }
+    if (path === '/state' || path === '/telemetry') adoptLive(data);
     if (isLiveReadonly()) {
       lastState = path === '/state' || path === '/telemetry' ? normalizeLiveState(data) : lastState;
       mode = 'LIVE_READONLY';
@@ -174,6 +187,7 @@ window.UgvAdapter = (() => {
     if (apiProfile) await apiProfile.init();
     try {
       lastState = useLocalFixtures() ? await loadFixture() : await api('/state');
+      adoptLive(lastState);
       return mode;
     } catch (err) {
       if (err.status === 401 || err.status === 403) mode = 'API_AUTH';
@@ -212,6 +226,7 @@ window.UgvAdapter = (() => {
     isDemo: () => !isLiveReadonly() && (!lastState || lastState.transport === 'DEMO'),
     async state() {
       lastState = useLocalFixtures() ? await loadFixture() : await api('/state');
+      adoptLive(lastState);
       return lastState;
     },
     async telemetry() { return useLocalFixtures() ? loadFixture() : api('/telemetry'); },

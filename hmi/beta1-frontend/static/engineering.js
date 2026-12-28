@@ -267,19 +267,23 @@ window.UgvEngineering = (() => {
     const panel = el('eng-panel');
     login.classList.toggle('hidden', authorized);
     panel.classList.toggle('hidden', !authorized);
-    el('eng-login-hint').textContent = loginAvailable
-      ? 'Введіть інженерний код локального DEMO. Код не зберігається в браузері.'
-      : 'Інженерний код зараз недоступний у проксі. Операторський токен інженерних прав не дає.';
+    el('eng-login-hint').textContent = liveReadonly()
+      ? 'LIVE_READONLY: інженерний вхід заблоковано. Показано лише стан.'
+      : (loginAvailable
+        ? 'Введіть інженерний код локального DEMO. Код не зберігається в браузері.'
+        : 'Інженерний код зараз недоступний у проксі. Операторський токен інженерних прав не дає.');
     el('eng-login-btn').disabled = !loginAvailable || liveReadonly();
     if (el('eng-open-brakes')) el('eng-open-brakes').disabled = liveReadonly();
     if (el('eng-live-lock')) el('eng-live-lock').classList.toggle('hidden', !liveReadonly());
 
-    const role = authorized && visible ? 'ІНЖЕНЕР' : 'ОПЕРАТОР';
+    const observer = liveReadonly();
+    const role = authorized && visible ? 'ІНЖЕНЕР' : (observer ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР');
     if (visible) el('role-badge').textContent = role;
 
     const st = operatorState || {};
-    el('eng-demo').textContent = (st.transport === 'DEMO' || (brakeState && brakeState.transport === 'DEMO')) ? 'DEMO' : (st.transport || 'НЕВІДОМО');
-    el('eng-role').textContent = authorized ? 'ІНЖЕНЕР' : 'ОПЕРАТОР';
+    el('eng-demo').textContent = observer ? 'LIVE_READONLY' :
+      ((st.transport === 'DEMO' || (brakeState && brakeState.transport === 'DEMO')) ? 'DEMO' : (st.transport || 'НЕВІДОМО'));
+    el('eng-role').textContent = authorized ? 'ІНЖЕНЕР' : (observer ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР');
     el('eng-arm').textContent = st.armed === true ? 'ARMED' : st.armed === false ? 'DISARMED' : 'НЕВІДОМО';
     el('eng-owner').textContent = brakeState ? (brakeState.fresh ? 'OWNER ДОСТУПНИЙ' : 'OWNER НЕДОСТУПНИЙ') : (st.fresh ? 'OWNER ДОСТУПНИЙ' : 'НЕВІДОМО');
     el('eng-fresh').textContent = brakeState ? (brakeState.fresh ? 'СВІЖА' : 'ЗАСТАРІЛА') : (st.fresh ? 'СВІЖА' : 'НЕВІДОМО');
@@ -598,7 +602,7 @@ window.UgvEngineering = (() => {
     if (!visible) {
       stopLease();
       lastRequestId = '';
-      if (el('role-badge')) el('role-badge').textContent = 'ОПЕРАТОР';
+      if (el('role-badge')) el('role-badge').textContent = liveReadonly() ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР';
     } else {
       refreshSession().then(() => {
         if (authorized) startLease();

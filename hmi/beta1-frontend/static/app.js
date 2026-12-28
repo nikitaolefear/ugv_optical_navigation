@@ -162,10 +162,40 @@ function profileApi() {
   return window.UgvHmiProfile || null;
 }
 function liveReadonly() {
+  if (state && (state.transport === 'LIVE_READONLY' || state.hmi_profile === 'LIVE_READONLY' ||
+      (state.deployment && state.deployment.readonly === true))) return true;
   const adapter = adapterApi();
-  if (adapter && typeof adapter.isLiveReadonly === 'function') return adapter.isLiveReadonly();
+  if (adapter && typeof adapter.isLiveReadonly === 'function' && adapter.isLiveReadonly()) return true;
   const profile = profileApi();
   return !!(profile && profile.isLiveReadonly && profile.isLiveReadonly());
+}
+function physicalStop() {
+  const safety = state && state.telemetry && state.telemetry.data && state.telemetry.data.safety;
+  if (safety && typeof safety.stop === 'boolean') return safety.stop;
+  if (state && (state.stop === true || state.stop === false)) return state.stop;
+  return null;
+}
+const ROVER_MODE_UK = {
+  0: 'MANUAL', 1: 'ACRO', 3: 'STEERING', 4: 'HOLD', 5: 'LOITER', 6: 'FOLLOW',
+  7: 'SIMPLE', 10: 'AUTO', 11: 'RTL', 12: 'SMART_RTL', 15: 'GUIDED', 16: 'INITIALISING'
+};
+function pixhawkModeText(mode) {
+  if (mode === null || mode === undefined || mode === '') return null;
+  if (typeof mode === 'string') return mode;
+  if (typeof mode === 'number' && Object.prototype.hasOwnProperty.call(ROVER_MODE_UK, mode)) return ROVER_MODE_UK[mode];
+  return 'MODE ' + mode;
+}
+function speedView() {
+  const t = (state && state.telemetry) || {};
+  const live = liveReadonly();
+  if (!state || !state.fresh) {
+    if (!state || state.age_ms == null) return {text: live ? 'Невідомо' : 'НЕВІДОМО', cls: 'unknown'};
+    return {text: live ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО', cls: 'stale'};
+  }
+  if (typeof t.speed_mps === 'number' && Number.isFinite(t.speed_mps)) {
+    return {text: t.speed_mps.toFixed(2) + ' м/с', cls: ''};
+  }
+  return {text: live ? 'Невідомо' : fmt(t.speed_mps, 2, 'м/с'), cls: 'unknown'};
 }
 function hmiProfile() {
   const profile = profileApi();
@@ -177,30 +207,35 @@ function applyRole() {
     document.body.classList.add('role-operator');
   }
   const p = hmiProfile();
-  el('role-badge').textContent = liveReadonly() ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР';
-  if (el('source-badge')) el('source-badge').textContent = 'джерело: ' + (p.dataSourceUk || p.dataSource || 'НЕВІДОМО');
+  const live = liveReadonly();
+  el('role-badge').textContent = live ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР';
+  const source = live
+    ? (p.dataSource === 'LOCAL_FIXTURE' ? (p.dataSourceUk || 'локальний fixture · лише для перевірок') : 'фізичне live-джерело · Owner через Backend /api/beta1')
+    : (p.dataSourceUk || p.dataSource || 'локальний DEMO Backend /api/beta1');
+  if (el('source-badge')) el('source-badge').textContent = 'джерело: ' + source;
 }
 function lockPhysicalControls() {
   const locked = liveReadonly();
   if (typeof document.querySelectorAll === 'function') {
     document.querySelectorAll('[data-physical-command]').forEach(node => {
-      if (node.id === 'stop-top' || node.id === 'stop-bottom') return;
       if (locked) node.disabled = true;
     });
   }
   ['m-save', 'm-cycle-plan', 'lib-import', 'set-save-motion', 's-toggle', 's-apply', 's-release',
-    'arm-toggle', 'btn-start', 'btn-pause', 'btn-resume', 'btn-cancel', 'btn-reset', 'm-plan-btn'].forEach(id => {
+    'arm-toggle', 'btn-start', 'btn-pause', 'btn-resume', 'btn-cancel', 'btn-reset', 'm-plan-btn',
+    'stop-top', 'stop-bottom', 'eng-open-brakes'].forEach(id => {
     const node = el(id);
     if (node && locked) node.disabled = true;
   });
   const reset = el('btn-reset');
-  if (reset && reset.classList) reset.classList.toggle('hidden', locked ? false : !(state && state.stop));
+  if (reset && reset.classList) reset.classList.toggle('hidden', locked ? false : !(state && physicalStop()));
   if (el('live-lock-note') && el('live-lock-note').classList) {
     el('live-lock-note').classList.toggle('hidden', !locked);
   }
   ['stop-top', 'stop-bottom'].forEach(id => {
     const node = el(id);
     if (!node) return;
+    if (locked) node.disabled = true;
     if (node.classList) node.classList.toggle('status-only', locked);
     if (node.setAttribute) node.setAttribute('aria-disabled', locked ? 'true' : 'false');
   });
@@ -221,6 +256,11 @@ function sourceStatus(item, frameFresh) {
   if (item.status === 'STALE' || item.fresh === false || frameFresh === false ||
       (typeof item.age_ms === 'number' && item.age_ms > 500)) return 'STALE';
   if (item.status && SOURCE_STATUS_UK[item.status]) return item.status;
+  if (item.connection === 'DISCONNECTED') return 'UNAVAILABLE';
+  if (item.connection === 'STALE') return 'STALE';
+  if (item.connection === 'UNKNOWN') return 'UNKNOWN';
+  if (item.connection === 'CONNECTED' || item.heartbeat === true) return 'OK';
+  if (liveReadonly() && !item.status) return 'UNKNOWN';
   return 'OK';
 }
 function sourceStatusText(status, live) {
@@ -388,8 +428,9 @@ function renderHome() {
     (state.pending ? ' · pending ' + state.pending.action : '');
   el('h-mode').textContent = state.service ? 'SERVICE' : (PHASE_UK[state.phase] || state.phase || 'НЕВІДОМО');
   el('h-phase').textContent = 'Фаза: ' + (state.phase || 'НЕВІДОМО') + (state.stop ? ' · STOP активний' : '') + (state.ack ? ' · ACK ' + (state.ack.ok ? 'OK' : 'ВІДМОВА') : '');
-  el('h-speed').textContent = state.fresh ? fmt(t.speed_mps, 2, 'м/с') : (state.age_ms == null ? (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО') : (liveReadonly() ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО'));
-  el('h-speed').className = 'metric ' + (state.fresh ? '' : 'stale');
+  const speed = speedView();
+  el('h-speed').textContent = speed.text;
+  el('h-speed').className = 'metric ' + speed.cls;
   if (liveReadonly() && (batt.status === 'UNKNOWN' || batt.status === 'UNAVAILABLE' || batt.status === 'STALE' || batt.status === 'FAULT')) {
     el('h-batt').textContent = batt.status === 'FAULT' && batt.view && batt.view.soc_pct != null
       ? powerMeasure(batt, 'soc_pct', 0, '%')
@@ -426,13 +467,16 @@ function renderHome() {
   const px = d.pixhawk;
   const pxStatus = sourceStatus(px, state.fresh);
   if (el('h-pixhawk')) {
+    const connected = px && (px.connection === 'CONNECTED' || px.heartbeat === true);
     el('h-pixhawk').textContent = pxStatus !== 'OK' && pxStatus !== 'IDLE' && pxStatus !== 'ACTIVE'
       ? sourceStatusText(pxStatus, liveReadonly())
-      : ((px && px.mode) || (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'));
-    el('h-pixhawk').className = 'metric ' + sourceStatusCls(pxStatus);
+      : (connected ? (px.connection || 'CONNECTED') : ((px && px.connection) || (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО')));
+    el('h-pixhawk').className = 'metric ' + sourceStatusCls(connected && (pxStatus === 'OK' || pxStatus === 'IDLE' || pxStatus === 'ACTIVE') ? 'OK' : pxStatus);
   }
   if (el('h-pixhawk-sub')) {
-    el('h-pixhawk-sub').textContent = 'heartbeat: ' + yn(px && px.heartbeat) + ' · статус ' + sourceStatusText(pxStatus, liveReadonly());
+    const modeText = pixhawkModeText(px && px.mode);
+    el('h-pixhawk-sub').textContent = 'режим FC: ' + (modeText || (liveReadonly() ? 'Невідомо' : 'НЕВІДОМО')) +
+      ' · heartbeat: ' + yn(px && px.heartbeat);
   }
   const ekfStatus = !px ? 'UNKNOWN' : (pxStatus === 'OK' || pxStatus === 'IDLE' || pxStatus === 'ACTIVE'
     ? (px.ekf3 === true ? 'OK' : px.ekf3 === false ? 'FAULT' : 'UNKNOWN')
@@ -444,10 +488,11 @@ function renderHome() {
     el('h-ekf').className = 'metric ' + sourceStatusCls(ekfStatus);
   }
   if (el('h-stop')) {
-    const stopKnown = state.stop === true || state.stop === false;
-    el('h-stop').textContent = state.stop === true ? 'STOP АКТИВНИЙ' : state.stop === false ? 'STOP НЕ АКТИВНИЙ' :
+    const stop = physicalStop();
+    const stopKnown = stop === true || stop === false;
+    el('h-stop').textContent = stop === true ? 'STOP АКТИВНИЙ' : stop === false ? 'STOP НЕ АКТИВНИЙ' :
       (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО');
-    el('h-stop').className = 'metric ' + (state.stop === true ? 'stale' : stopKnown ? '' : 'unknown');
+    el('h-stop').className = 'metric ' + (stop === true ? 'stale' : stopKnown ? '' : 'unknown');
   }
   if (el('h-stop-sub')) {
     el('h-stop-sub').textContent = liveReadonly()
@@ -540,10 +585,11 @@ function renderTelemetry() {
     ['Профіль', liveReadonly() ? 'LIVE_READONLY' : (state.transport || 'DEMO'), ''],
     ['Зв’язок кадру', state.fresh ? 'СВІЖИЙ' : (liveReadonly() ? 'STALE · ЗАСТАРІЛИЙ' : 'ЗАСТАРІЛИЙ'), state.fresh ? '' : 'stale'],
     ['Вік, мс', fmt(state.age_ms, 0), ''],
-    ['Режим Pixhawk', liveReadonly() && pxStatus !== 'OK' ? sourceStatusText(pxStatus, true) : val(d.pixhawk, 'mode'), liveReadonly() ? sourceStatusCls(pxStatus) : freshness(d.pixhawk).cls],
+    ['Pixhawk', liveReadonly() && pxStatus !== 'OK' ? sourceStatusText(pxStatus, true) : ((d.pixhawk && (d.pixhawk.connection || (d.pixhawk.heartbeat === true ? 'CONNECTED' : null))) || (liveReadonly() ? 'Невідомо' : val(d.pixhawk, 'mode'))), liveReadonly() ? sourceStatusCls(pxStatus) : freshness(d.pixhawk).cls],
+    ['Режим FC', pixhawkModeText(d.pixhawk && d.pixhawk.mode) || (liveReadonly() ? 'Невідомо' : val(d.pixhawk, 'mode')), liveReadonly() ? sourceStatusCls(pixhawkModeText(d.pixhawk && d.pixhawk.mode) ? 'OK' : 'UNKNOWN') : freshness(d.pixhawk).cls],
     ['EKF', d.pixhawk && d.pixhawk.ekf3 === true ? 'OK' : d.pixhawk && d.pixhawk.ekf3 === false ? 'FAULT' : (liveReadonly() ? sourceStatusText(pxStatus === 'OK' ? 'UNKNOWN' : pxStatus, true) : 'НЕВІДОМО'), d.pixhawk && d.pixhawk.ekf3 === false ? 'fault' : ''],
     ['Позиція', state.fresh ? fmt(t.position_m, 2, 'м') : (liveReadonly() ? 'STALE · Дані застаріли' : fmt(t.position_m, 2, 'м')), ''],
-    ['Швидкість', state.fresh ? fmt(t.speed_mps, 2, 'м/с') : (liveReadonly() ? 'STALE · Дані застаріли' : fmt(t.speed_mps, 2, 'м/с')), ''],
+    ['Швидкість', speedView().text, speedView().cls],
     ['ARM', t.armed === true ? 'ARMED' : t.armed === false ? 'DISARMED' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
     ['АКБ', powerStatusText(batt.status), powerStatusCls(batt.status)],
     ['VESC C', powerStatusText(vescC.status), powerStatusCls(vescC.status)],
@@ -561,6 +607,7 @@ function renderTelemetry() {
   ]);
   el('tel-vesc').innerHTML = '<div class="grid">' +
     vescCard('C · лівий · ID 2', vescC) + vescCard('D · правий · ID 1', vescD) + '</div>';
+  renderEscTelemetry(d.esc);
   const cam = d.camera, nav = d.externalnav;
   const markers = (cam && cam.markers) || (state.profile && state.profile.markers.map(m => m.id)) || [];
   el('camera-markers').innerHTML = markers.map(id => `<span class="mk">маркер ${id}</span>`).join('');
@@ -588,11 +635,45 @@ function renderTelemetry() {
     ['E-STOP', t.estop ? 'АКТИВНИЙ' : t.estop === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), t.estop ? 'stale' : ''],
     ['Inhibit', inhibitValue() === true ? 'ТАК' : inhibitValue() === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
     ['Watchdog', t.watchdog_ok === true ? 'OK' : t.watchdog_ok === false ? 'FAULT' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
-    ['STOP', state.stop === true ? 'АКТИВНИЙ' : state.stop === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НІ'), state.stop ? 'stale' : ''],
+    ['STOP', physicalStop() === true ? 'АКТИВНИЙ' : physicalStop() === false ? 'НІ' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НІ'), physicalStop() ? 'stale' : ''],
     ['Гальма', state.confirmed_brake || (liveReadonly() ? sourceStatusText(brakeStatus, true) : 'НЕВІДОМО'), liveReadonly() ? sourceStatusCls(brakeStatus) : ''],
     ['Безпека кадру', t.safe ? 'SAFE' : t.safe === false ? 'UNSAFE' : (liveReadonly() ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО'), ''],
     ['Статус safety', liveReadonly() ? sourceStatusText(safetyStatus, true) : sourceStatusText(safetyStatus, false), sourceStatusCls(safetyStatus)]
   ]);
+}
+function renderEscTelemetry(esc) {
+  const panel = el('tel-esc');
+  if (!panel) return;
+  const live = liveReadonly();
+  const frameFresh = !!(state && state.fresh);
+  const enclosingFresh = !!(esc && frameFresh && esc.fresh !== false &&
+    !(typeof esc.age_ms === 'number' && esc.age_ms > 500));
+  const channels = esc && Array.isArray(esc.channels) ? esc.channels : [];
+  const note = '<p class="sub">ESC Telemetry · незалежні канали MAVLink. ID каналу не є VESC C/D. Напруга ESC не є напругою АКБ. Струм, RPM, температура, duty і fault не виводяться з цього джерела.</p>';
+  if (!channels.length) {
+    panel.innerHTML = note + '<article class="card"><h3>ESC Telemetry</h3><div class="metric unknown">' +
+      (live ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО') + '</div><div class="sub">Канали ESC відсутні в кадрі.</div></article>';
+    return;
+  }
+  panel.innerHTML = note + '<div class="grid">' + channels.map(ch => {
+    const entryFresh = enclosingFresh && ch && ch.fresh === true &&
+      !(typeof ch.age_ms === 'number' && ch.age_ms > 500) && typeof ch.voltage_v === 'number';
+    const stale = !frameFresh || (ch && ch.fresh === false) || (esc && esc.fresh === false) ||
+      (ch && typeof ch.age_ms === 'number' && ch.age_ms > 500);
+    const voltage = entryFresh ? (ch.voltage_v.toFixed(2) + ' ' + (ch.unit || 'В')) :
+      (stale ? (live ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО') : (live ? 'Невідомо' : 'НЕВІДОМО'));
+    const cls = entryFresh ? '' : (stale ? 'stale' : 'unknown');
+    const idText = ch && ch.id != null ? String(ch.id) : (live ? 'Невідомо' : 'НЕВІДОМО');
+    const source = ch && ch.source ? String(ch.source) : (live ? 'Невідомо' : 'НЕВІДОМО');
+    const age = ch && ch.age_ms != null ? (ch.age_ms + ' мс') : (live ? 'Невідомо' : 'НЕВІДОМО');
+    const freshText = entryFresh ? 'СВІЖЕ' : (stale ? 'ЗАСТАРІЛО' : 'UNKNOWN');
+    return `<article class="card"><h3>ESC канал ${idText}</h3>
+      <div class="metric ${cls}">${voltage}</div>
+      <div class="sub">ID: ${idText}</div>
+      <div class="sub">Джерело: ${source}</div>
+      <div class="sub">Актуальність: ${freshText} · вік ${age}</div>
+    </article>`;
+  }).join('') + '</div>';
 }
 function vescCard(title, src) {
   const item = src && src.view;
@@ -630,7 +711,9 @@ function renderSettings() {
     <p>Режим адаптера: <b>${UgvAdapter.getMode()}</b></p>
     <p>Транспорт стану: <b>${state.transport || 'НЕВІДОМО'}</b></p>
     <p>Роль клієнта: <b>${liveReadonly() ? 'observer' : 'operator'}</b></p>
-    <p>Джерело даних: <b>${hp.dataSourceUk || hp.dataSource}</b></p>
+    <p>Джерело даних: <b>${liveReadonly()
+      ? (hp.dataSource === 'LOCAL_FIXTURE' ? (hp.dataSourceUk || 'локальний fixture') : 'фізичне live-джерело · Owner через Backend /api/beta1')
+      : (hp.dataSourceUk || hp.dataSource)}</b></p>
     <p>${UgvAdapter.getError() || (liveReadonly()
       ? (hp.dataSource === 'LOCAL_FIXTURE'
         ? 'Дані читаються з локального fixture. Цей режим лише для перевірок.'
@@ -691,8 +774,9 @@ function renderChrome() {
   applyRole();
   el('link-status').textContent = 'Підключення: ' + (online ? 'є' : 'немає') + ' · ' + mode +
     (liveReadonly() ? (UgvAdapter.useLocalFixtures && UgvAdapter.useLocalFixtures() ? ' · fixture' : ' · Backend') : '');
+  const stopNow = physicalStop();
   const stopLabel = liveReadonly()
-    ? (state && state.stop === true ? 'STOP · АКТИВНИЙ' : state && state.stop === false ? 'STOP · СТАТУС' : 'STOP · UNKNOWN')
+    ? (stopNow === true ? 'STOP · АКТИВНИЙ' : stopNow === false ? 'STOP · СТАТУС' : 'STOP · UNKNOWN')
     : 'STOP';
   if (el('stop-top')) el('stop-top').textContent = stopLabel;
   if (el('stop-bottom')) el('stop-bottom').textContent = stopLabel;
@@ -820,9 +904,18 @@ function bind() {
       : 'Місія стартує лише в DEMO або через наявний API.';
     ask('Підтвердити START?', text, () => send('START'));
   };
-  el('btn-pause').onclick = () => send('PAUSE');
-  el('btn-resume').onclick = () => send('RESUME');
-  el('btn-cancel').onclick = () => send('CANCEL');
+  el('btn-pause').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: PAUSE заблоковано.'); return; }
+    send('PAUSE');
+  };
+  el('btn-resume').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: RESUME заблоковано.'); return; }
+    send('RESUME');
+  };
+  el('btn-cancel').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: CANCEL заблоковано.'); return; }
+    send('CANCEL');
+  };
   el('s-toggle').onclick = () => {
     if (liveReadonly()) { notice('LIVE_READONLY: SERVICE заблоковано.'); return; }
     if (!state.service && state.stop) {
@@ -831,7 +924,10 @@ function bind() {
     }
     send(state.service ? 'SERVICE_OFF' : 'SERVICE_ON');
   };
-  el('s-apply').onclick = () => send('APPLY');
+  el('s-apply').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: APPLY заблоковано.'); return; }
+    send('APPLY');
+  };
   el('s-release').onclick = () => {
     if (liveReadonly()) { notice('LIVE_READONLY: RELEASE заблоковано.'); return; }
     ask('Підтвердити RELEASE?', 'Гальма відпускаються лише в SERVICE і лише в DEMO/API.', () => send('RELEASE'));

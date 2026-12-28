@@ -18,7 +18,7 @@ window.UgvHmiProfile = (() => {
       role: 'observer',
       roleUk: 'СПОСТЕРІГАЧ',
       dataSource: 'BACKEND_LIVE_READONLY',
-      dataSourceUk: 'фізичний Owner через Backend /api/beta1',
+      dataSourceUk: 'фізичне live-джерело · Owner через Backend /api/beta1',
       commandsAllowed: false,
       bannerUk: 'LIVE_READONLY · лише перегляд · команди заблоковано',
       temporaryAssumption: false
@@ -125,6 +125,13 @@ window.UgvHmiProfile = (() => {
     return currentId === 'LIVE_READONLY';
   }
 
+  function adoptBackendTransport(transport) {
+    if (normalizeProfile(transport) === 'LIVE_READONLY' && currentId !== 'LIVE_READONLY') {
+      apply('LIVE_READONLY', fixtureName, false);
+    }
+    return current();
+  }
+
   function commandsAllowed() {
     return current().commandsAllowed === true;
   }
@@ -141,6 +148,6 @@ window.UgvHmiProfile = (() => {
 
   return {
     FIXTURES, init, current, isLiveReadonly, commandsAllowed, setProfile,
-    normalizeProfile, normalizeFixture
+    normalizeProfile, normalizeFixture, adoptBackendTransport
   };
 })();
