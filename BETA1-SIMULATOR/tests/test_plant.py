@@ -98,6 +98,46 @@ class PlantTests(unittest.TestCase):
         self.assertEqual(self.plant.position_m, pos)
         self.assertTrue(self.plant.stopped())
 
+    def test_reset_clears_stop_without_arm_or_release(self):
+        self.plant.armed = False
+        req = {
+            "pending": {"id": "st2", "action": "STOP"},
+            "stop": True, "service": False, "brake": "APPLY",
+            "traction_allowed": False, "velocity_mps": 0,
+        }
+        self.advance(0.2, req)
+        self.assertTrue(self.plant.consume_ack()["ok"])
+        self.assertTrue(self.plant.stop_latched)
+        req = {
+            "pending": {"id": "rs1", "action": "RESET"},
+            "stop": True, "service": False, "brake": "APPLY",
+            "traction_allowed": False, "velocity_mps": 0,
+        }
+        self.advance(0.2, req)
+        # Backend still reports stop=True until RESET ACK is confirmed.
+        self.advance(0.2, req)
+        ack = self.plant.consume_ack()
+        self.assertTrue(ack["ok"])
+        self.assertFalse(self.plant.stop_latched)
+        self.assertFalse(self.plant.armed)
+        self.assertEqual(self.plant.brake, "APPLY")
+        self.assertTrue(self.plant.hold)
+        req = {
+            "pending": None, "stop": False, "service": False, "brake": "APPLY",
+            "traction_allowed": False, "velocity_mps": 0,
+        }
+        self.advance(0.2, req)
+        self.assertFalse(self.plant.stop_latched)
+        self.assertFalse(self.plant.armed)
+        self.assertEqual(self.plant.brake, "APPLY")
+        req = {
+            "pending": {"id": "st3", "action": "STOP"},
+            "stop": True, "service": False, "brake": "APPLY",
+            "traction_allowed": False, "velocity_mps": 0,
+        }
+        self.advance(0.2, req)
+        self.assertTrue(self.plant.stop_latched)
+
     def test_frame_is_demo(self):
         frame = build_frame(self.plant, ts_ms=123)
         self.assertEqual(frame["transport"], "DEMO")

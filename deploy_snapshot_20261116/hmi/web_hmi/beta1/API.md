@@ -31,8 +31,10 @@ DEMO-цикли вимкнені. Кадр DEMO у цьому профілі в�
   PATCH /missions/<id> з полями змін, POST /missions/<id>/copy → місія.
   DELETE /missions/<id> → {}. Вибір через POST /plan.
 * POST /commands {"action":"ARM"} → 202 pending {id,action,...}.
-  ARM DISARM START PAUSE RESUME CANCEL STOP SERVICE_ON SERVICE_OFF APPLY RELEASE.
-  STOP фіксується, новий явний ARM після безпечного DISARMED і зняття зовнішніх блокувань.
+  ARM DISARM START PAUSE RESUME CANCEL STOP RESET SERVICE_ON SERVICE_OFF APPLY RELEASE.
+  STOP фіксується. Для руху потрібен новий явний ARM після безпечного DISARMED.
+  Для SERVICE після STOP потрібен явний RESET: він знімає лише latch STOP і не виконує ARM, RELEASE чи START.
+  SERVICE_ON при активному STOP дає 409 stop_latched.
   GET /owner/request → {pending,traction_allowed,service,stop,brake,velocity_mps}.
   Опитування ≤100 ms, виконувати id одноразово, за втрати зв'язку зупинити тягу.
   STOP скасовує попередній id. STOP та SERVICE блокують також RC на боці Owner.

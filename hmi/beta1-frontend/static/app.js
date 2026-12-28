@@ -194,7 +194,7 @@ function lockPhysicalControls() {
     if (node && locked) node.disabled = true;
   });
   const reset = el('btn-reset');
-  if (reset && reset.classList) reset.classList.toggle('hidden', !locked);
+  if (reset && reset.classList) reset.classList.toggle('hidden', locked ? false : !(state && state.stop));
   if (el('live-lock-note') && el('live-lock-note').classList) {
     el('live-lock-note').classList.toggle('hidden', !locked);
   }
@@ -480,7 +480,11 @@ function renderHome() {
   el('btn-pause').disabled = liveReadonly() || state.phase !== 'RUNNING' || !online || pending;
   el('btn-resume').disabled = liveReadonly() || state.phase !== 'PAUSED' || !online || pending || !state.fresh;
   el('btn-cancel').disabled = liveReadonly() || !['READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(state.phase) || !online || pending;
-  if (el('btn-reset')) el('btn-reset').disabled = true;
+  if (el('btn-reset')) {
+    const canReset = !liveReadonly() && online && state.fresh && state.stop && !pending
+      && state.armed === false && state.confirmed_brake === 'APPLY' && !state.service;
+    el('btn-reset').disabled = !canReset;
+  }
   lockPhysicalControls();
 }
 
@@ -508,6 +512,13 @@ function renderService() {
   el('s-toggle').disabled = liveReadonly() || !online || !!state.pending;
   el('s-apply').disabled = liveReadonly() || !state.service || !!state.pending;
   el('s-release').disabled = liveReadonly() || !state.service || !!state.pending;
+  if (el('s-lock-note')) {
+    const blocked = !liveReadonly() && !state.service && state.stop;
+    el('s-lock-note').classList.toggle('hidden', !blocked);
+    el('s-lock-note').textContent = blocked
+      ? 'STOP активний. SERVICE_ON дає 409 stop_latched. Спочатку підтвердіть RESET. ARM, RELEASE і START автоматично не виконуються.'
+      : '';
+  }
 }
 
 function metricGrid(pairs) {
@@ -786,7 +797,13 @@ function bind() {
   el('stop-top').onclick = stop;
   el('stop-bottom').onclick = stop;
   el('btn-reset').onclick = () => {
-    notice('RESET у LIVE_READONLY заблоковано. Команда не надсилається.');
+    if (liveReadonly()) {
+      notice('RESET у LIVE_READONLY заблоковано. Команда не надсилається.');
+      return;
+    }
+    ask('Підтвердити RESET STOP?',
+      'Скидається лише програмний STOP DEMO. ARM, RELEASE і START не виконуються. Рух не запускається.',
+      () => send('RESET'));
   };
   el('arm-toggle').onclick = () => {
     if (liveReadonly()) { notice('LIVE_READONLY: ARM/DISARM заблоковано.'); return; }
@@ -806,7 +823,14 @@ function bind() {
   el('btn-pause').onclick = () => send('PAUSE');
   el('btn-resume').onclick = () => send('RESUME');
   el('btn-cancel').onclick = () => send('CANCEL');
-  el('s-toggle').onclick = () => send(state.service ? 'SERVICE_OFF' : 'SERVICE_ON');
+  el('s-toggle').onclick = () => {
+    if (liveReadonly()) { notice('LIVE_READONLY: SERVICE заблоковано.'); return; }
+    if (!state.service && state.stop) {
+      notice('STOP активний. SERVICE не вмикається, доки не підтверджено RESET. ARM, RELEASE і START автоматично не виконуються.');
+      return;
+    }
+    send(state.service ? 'SERVICE_OFF' : 'SERVICE_ON');
+  };
   el('s-apply').onclick = () => send('APPLY');
   el('s-release').onclick = () => {
     if (liveReadonly()) { notice('LIVE_READONLY: RELEASE заблоковано.'); return; }

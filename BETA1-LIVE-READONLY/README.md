@@ -13,8 +13,11 @@ DEMO one-file installer не входить і не змінюється.
 
 ## Межі
 
-- Усі операторські POST, включно зі STOP, повертають `409 readonly`.
+- Усі операторські POST, включно зі STOP і RESET, повертають `409 readonly`.
 - STOP у UI є лише індикатором фізичного стану Owner.
+- DEMO у тому ж Backend після STOP відхиляє SERVICE_ON кодом `409 stop_latched`.
+  Штатне скидання DEMO STOP — лише підтверджений RESET без ARM, RELEASE і START.
+  Автоматичного скидання STOP немає. У LIVE_READONLY RESET лишається заблокованим.
 - `/api/beta1/owner/*` з Frontend закрито `403`. Кадри адаптера приймає лише simulator.
 - Інженерні маршрути `503 readonly`.
 - LIVE лишається `503 transport_unavailable`.

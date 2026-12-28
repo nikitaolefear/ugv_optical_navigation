@@ -36,7 +36,9 @@ window.UgvAdapter = (() => {
 
   const ERROR_UK = {
     forbidden: 'Немає доступу для ролі оператора.',
-    blocked: 'Команду відхилено.',
+    blocked: 'Команду відхилено через поточний стан.',
+    stop_latched: 'STOP активний. SERVICE, RELEASE і рух заблоковано. Спочатку підтвердіть RESET. ARM, RELEASE і START автоматично не виконуються.',
+    reset_blocked: 'RESET доступний лише в DEMO після підтвердженого STOP, DISARMED, APPLY і безпечного спокою.',
     backend_unavailable: 'Немає зв’язку з локальним API /api/beta1.',
     too_large: 'Запит завеликий.',
     invalid: 'Некоректні дані.',

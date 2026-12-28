@@ -127,15 +127,22 @@ class Plant:
         self.note_link(True)
         # Only acknowledged transitions can enter service or release a brake.
         # A fresh Owner must never adopt RELEASE from a stale level request.
+        pending = request.get("pending") or {}
+        pending_action = pending.get("action") if isinstance(pending, dict) else None
+        # RESET is the confirmed DEMO clear of the STOP latch. Backend keeps
+        # request.stop True until that ACK, so the level request must not
+        # immediately re-latch and undo RESET. A later STOP still latches.
+        reset_hold = pending_action == "RESET" or (
+            self.last_action == "RESET" and bool(request.get("stop")) and not pending_action
+        )
         if not request.get("service") and not request.get("pending"):
             self.service = False
-        if request.get("stop"):
+        if request.get("stop") and not reset_hold:
             self._latch_stop()
         brake = request.get("brake")
         if brake == "APPLY" and not self.engineering and not self._busy_pending():
             self.brake = "APPLY"
         plan = None
-        pending = request.get("pending") or {}
         if isinstance(pending, dict):
             plan = pending.get("plan")
         if isinstance(plan, dict) and plan.get("target_m") is not None:
@@ -316,6 +323,15 @@ class Plant:
                 self.hold = True
             else:
                 self.pending_ack["ok"] = False
+        elif action == "RESET":
+            if (self.stopped() and not self.armed and not self.service and self.brake == "APPLY"
+                    and self.frame_flags()["safe"] and not self.faults["stop"]):
+                self.stop_latched = False
+                self.hold = True
+                self.brake = "APPLY"
+                self.armed = False
+            else:
+                self.pending_ack["ok"] = False
         elif action == "DISARM":
             self.armed = False
             self.hold = True
@@ -362,6 +378,8 @@ class Plant:
     def _action_complete(self, action: str) -> bool:
         if action in ("STOP", "DISARM", "PAUSE", "CANCEL", "COMPLETE", "SERVICE_OFF", "APPLY"):
             return self.stopped() and self.brake == "APPLY"
+        if action == "RESET":
+            return self.stopped() and not self.armed and self.brake == "APPLY" and not self.stop_latched
         if action in ("SERVICE_ON", "RELEASE"):
             return (not self.armed) and self.brake == "RELEASE" and (action == "RELEASE" or self.stopped())
         if action == "ARM":

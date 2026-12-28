@@ -10,7 +10,7 @@ Raspberry Pi не змінювався. Merge в main не виконувавс�
 node --test tests/power-status.test.cjs tests/live-readonly.test.cjs tests/adapter-readonly.test.cjs
 ```
 
-Результат: 10/10 pass.
+Результат: 13/13 pass.
 
 ## HTTP
 
@@ -26,6 +26,7 @@ node --test tests/power-status.test.cjs tests/live-readonly.test.cjs tests/adapt
 - DEMO: банер `DEMO · Backend`, роль `ОПЕРАТОР`, джерело `/api/beta1`, STOP як команда.
 - LIVE_READONLY: банер `LIVE_READONLY · лише перегляд`, роль `СПОСТЕРІГАЧ`, джерело локальний fixture.
 - LIVE_READONLY: ARM/START/PAUSE/RESUME/CANCEL/RESET disabled; STOP лише статус.
+- DEMO після STOP: SERVICE_ON блокується з причиною `stop_latched`; RESET STOP лише після підтвердження, без ARM/RELEASE/START.
 - Fixtures `unknown` / `stale` / `fault` / `unavailable` підписують статуси явно, без DEMO чисел.
 
 Скріншоти в цьому каталозі.

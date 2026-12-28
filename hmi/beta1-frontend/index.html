@@ -70,7 +70,7 @@
             <button class="btn" id="btn-pause" type="button" data-physical-command="PAUSE">PAUSE</button>
             <button class="btn" id="btn-resume" type="button" data-physical-command="RESUME">RESUME</button>
             <button class="btn btn-warn" id="btn-cancel" type="button" data-physical-command="CANCEL">CANCEL</button>
-            <button class="btn hidden" id="btn-reset" type="button" data-physical-command="RESET">RESET</button>
+            <button class="btn hidden" id="btn-reset" type="button" data-physical-command="RESET">RESET STOP</button>
           </div>
         </section>
 
@@ -135,6 +135,7 @@
         <section class="section" id="section-service">
           <h2>Service Mode</h2>
           <p class="lock-note">Ручне транспортування штовханням. Моторний рух з цього екрана недоступний. ARM заблоковано.</p>
+          <p class="lock-note hidden" id="s-lock-note" role="status"></p>
           <div class="grid">
             <article class="card"><h3>Service</h3><div class="metric" id="s-state">OFF</div>
               <button class="btn arm-btn" id="s-toggle" type="button" data-physical-command="SERVICE">Увімкнути SERVICE</button>
@@ -486,9 +487,9 @@
     </div>
   </dialog>
 
-  <script src="static/profile.js?v=live5"></script>
-  <script src="static/adapter.js?v=live5"></script>
-  <script src="static/engineering.js?v=live5"></script>
-  <script src="static/app.js?v=live5"></script>
+  <script src="static/profile.js?v=live6"></script>
+  <script src="static/adapter.js?v=live6"></script>
+  <script src="static/engineering.js?v=live6"></script>
+  <script src="static/app.js?v=live6"></script>
 </body>
 </html>

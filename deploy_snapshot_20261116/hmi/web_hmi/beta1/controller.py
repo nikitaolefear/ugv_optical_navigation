@@ -132,7 +132,7 @@ class Controller:
             self.pending["plan"] = self.plan()
         else:
             self.velocity = 0
-        if action in ("STOP", "DISARM", "SERVICE_OFF", "APPLY", "CANCEL", "COMPLETE", "PAUSE"):
+        if action in ("STOP", "DISARM", "SERVICE_OFF", "APPLY", "CANCEL", "COMPLETE", "PAUSE", "RESET"):
             self.brake = "APPLY"
         self.emit(actor, "command", self.pending)
         return self.pending
@@ -210,6 +210,9 @@ class Controller:
         allowed = {
             "ARM": idle and not self.service and stopped and self.safe() and not f["armed"],
             "DISARM": True,
+            "RESET": self.transport == "DEMO" and self.stop and idle and stopped
+                     and f["brake"] == "APPLY" and self.safe() and not f["armed"]
+                     and not self.service and not f["estop"],
             "SERVICE_ON": idle and stopped and f["brake"] == "APPLY" and self.safe() and not f["armed"]
                           and not self.service and not self.stop,
             "SERVICE_OFF": self.service,
@@ -221,7 +224,12 @@ class Controller:
             "RESUME": self.phase == "PAUSED",
         }
         check(type(action) is str and action in allowed, "action")
-        check(not self.pending and allowed[action], "blocked", 409)
+        if self.pending or not allowed[action]:
+            if self.stop and action in ("SERVICE_ON", "RELEASE", "START", "RESUME"):
+                check(False, "stop_latched", 409)
+            if action == "RESET":
+                check(False, "reset_blocked", 409)
+            check(False, "blocked", 409)
         if action in ("START", "RESUME"):
             check(stopped and self.admitted and self.safe() and self.located()
                   and f["armed"] and f["brake"] == "APPLY" and not self.pwm_mismatch()
@@ -251,10 +259,12 @@ class Controller:
             ok &= f["stopped"]
         if a in ("STOP", "DISARM", "CANCEL", "PAUSE", "COMPLETE", "SERVICE_OFF", "APPLY"):
             ok &= f["brake"] == "APPLY"
-        if a in ("STOP", "DISARM", "CANCEL", "PAUSE", "COMPLETE"):
+        if a in ("STOP", "DISARM", "CANCEL", "PAUSE", "COMPLETE", "RESET"):
             ok &= f["stopped"]
-        if a == "DISARM":
+        if a in ("DISARM", "RESET"):
             ok &= not f["armed"]
+        if a == "RESET":
+            ok &= f["brake"] == "APPLY" and self.safe() and not self.service
         self.ack = dict(p, ok=ok, confirmed_ms=self.clock())
         self.emit(p["actor"], "ack", self.ack)
         self.pending = None
@@ -264,6 +274,13 @@ class Controller:
         if a == "ARM":
             self.stop, self.admitted = False, True
             self.stop_diagnostic = None
+        elif a == "RESET":
+            self.stop = False
+            self.admitted = False
+            self.phase = "IDLE"
+            self.brake = "APPLY"
+            self.stop_diagnostic = None
+            self.emit(p["actor"], "reset", dict(armed=False, brake="APPLY", admitted=False))
         elif a in ("START", "RESUME"):
             plan = self.plan()
             if a == "START":

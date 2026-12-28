@@ -200,7 +200,7 @@ def main():
             "commands_blocked": (state.get("deployment") or {}).get("commands_blocked") is True,
         })
 
-        for action in ("STOP", "ARM", "START", "RELEASE"):
+        for action in ("STOP", "ARM", "START", "RELEASE", "RESET", "SERVICE_ON"):
             status, body = http(frontend + "/api/beta1/commands", body={"action": action})
             checks[f"frontend_{action.lower()}_blocked"] = (
                 status == 409 and isinstance(body, dict) and body.get("error", {}).get("code") == "readonly"

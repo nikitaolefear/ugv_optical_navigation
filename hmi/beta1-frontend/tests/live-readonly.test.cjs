@@ -108,6 +108,21 @@ test('LIVE_READONLY unknown/unavailable/stale/fault stay explicit and do not use
   assert.match(fault.el('power-fault').textContent, /АКБ/);
 });
 
+test('DEMO after STOP shows confirmed RESET and keeps traction blocked', async () => {
+  const h = harness('DEMO');
+  h.adapter.state = async () => ({
+    transport: 'DEMO', fresh: true, armed: false, stop: true, phase: 'STOPPED',
+    service: false, pending: null, confirmed_brake: 'APPLY', traction_allowed: false,
+    telemetry: {data: {}},
+    power: {battery: {status: 'UNKNOWN'}, vesc_c: {status: 'IDLE'}, vesc_d: {status: 'IDLE'}}
+  });
+  await h.refresh();
+  assert.equal(h.el('btn-reset').disabled, false);
+  assert.equal(h.el('btn-reset').classList.hidden, false);
+  assert.equal(h.el('btn-start').disabled, true);
+  assert.equal(h.commands.length, 0);
+});
+
 test('DEMO power strings stay unchanged', async () => {
   const h = harness('DEMO');
   h.adapter.state = async () => ({

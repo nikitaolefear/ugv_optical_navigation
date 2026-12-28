@@ -242,29 +242,43 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(status, 409)
 
     def test_08_service_no_traction_and_brakes(self):
+        state, _ = self.op.call("/api/beta1/state")
+        if state.get("service"):
+            self.cmd("SERVICE_OFF")
+            self.wait_state(lambda s: s.get("service") is False and not s.get("pending"), timeout=8)
+        self.cmd("STOP")
+        self.wait_state(lambda s: s.get("stop") is True and s.get("phase") == "STOPPED" and not s.get("pending"), timeout=8)
         self.cmd("DISARM")
-        self.wait_state(lambda s: s.get("armed") is False and not s.get("pending"), timeout=8)
-        # STOP from previous test keeps backend.stop True; SERVICE_ON requires not stop.
-        # New ARM/DISARM cycle is not enough: ARM clears stop on backend confirm.
-        self.arm_ready()
-        self.cmd("DISARM")
-        self.wait_state(lambda s: s.get("armed") is False and s.get("stop") is False and not s.get("pending"), timeout=8)
+        self.wait_state(lambda s: s.get("armed") is False and s.get("stop") is True and not s.get("pending"), timeout=8)
+        payload, status = self.cmd("SERVICE_ON")
+        self.assertEqual(status, 409, payload)
+        self.assertEqual(payload.get("error", {}).get("code"), "stop_latched")
+        payload, status = self.cmd("RESET")
+        self.assertEqual(status, 202, payload)
+        reset_state = self.wait_state(lambda s: s.get("armed") is False and s.get("stop") is False and not s.get("pending"), timeout=8)
+        self.assertEqual(reset_state.get("confirmed_brake"), "APPLY")
+        self.assertFalse(reset_state.get("service"))
+        self.assertFalse(reset_state.get("traction_allowed"))
         payload, status = self.cmd("SERVICE_ON")
         self.assertEqual(status, 202, payload)
-        self.wait_state(lambda s: s.get("service") is True and not s.get("pending"), timeout=8)
-        start_payload, start_status = self.cmd("START")
-        self.assertEqual(start_status, 409)
-        pos, _ = self.op.call("/api/beta1/state")
-        before = pos["telemetry"]["position_m"]
-        time.sleep(0.4)
-        after, _ = self.op.call("/api/beta1/state")
-        self.assertAlmostEqual(after["telemetry"]["position_m"], before, delta=0.01)
-        self.assertEqual(self.cmd("APPLY")[1], 202)
-        self.wait_state(lambda s: s.get("confirmed_brake") == "APPLY" and not s.get("pending"), timeout=8)
-        self.assertEqual(self.cmd("RELEASE")[1], 202)
-        self.wait_state(lambda s: s.get("confirmed_brake") == "RELEASE" and not s.get("pending"), timeout=8)
-        self.assertEqual(self.cmd("SERVICE_OFF")[1], 202)
-        self.wait_state(lambda s: s.get("service") is False and not s.get("pending"), timeout=8)
+        try:
+            self.wait_state(lambda s: s.get("service") is True and not s.get("pending"), timeout=8)
+            start_payload, start_status = self.cmd("START")
+            self.assertEqual(start_status, 409)
+            pos, _ = self.op.call("/api/beta1/state")
+            before = pos["telemetry"]["position_m"]
+            time.sleep(0.4)
+            after, _ = self.op.call("/api/beta1/state")
+            self.assertAlmostEqual(after["telemetry"]["position_m"], before, delta=0.01)
+            self.assertEqual(self.cmd("APPLY")[1], 202)
+            self.wait_state(lambda s: s.get("confirmed_brake") == "APPLY" and not s.get("pending"), timeout=8)
+            self.assertEqual(self.cmd("RELEASE")[1], 202)
+            self.wait_state(lambda s: s.get("confirmed_brake") == "RELEASE" and not s.get("pending"), timeout=8)
+        finally:
+            state, _ = self.op.call("/api/beta1/state")
+            if state.get("service"):
+                self.cmd("SERVICE_OFF")
+                self.wait_state(lambda s: s.get("service") is False and not s.get("pending"), timeout=8)
 
     def test_09_logs_and_export(self):
         op_logs, status = self.op.call("/api/beta1/logs/operator")
@@ -297,6 +311,8 @@ class IntegrationTests(unittest.TestCase):
         fault("clear", True)
         req = urllib.request.Request(ui + "/demo/fault", data=json.dumps({"name": "clear"}).encode(), headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=2).read()
+        self.wait_state(lambda s: s.get("fresh") and s["telemetry"].get("localized") is True
+                        and s["telemetry"].get("position_m") is not None, timeout=8)
 
     def assert_demo_hold(self, state, target=None):
         self.assertEqual(state["transport"], "DEMO")

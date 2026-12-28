@@ -10,7 +10,9 @@ Merge в main не виконувався.
 - Об'єднано Frontend, Backend і Physical Owner Adapter.
 - LIVE_READONLY читає фактичний Backend `/api/beta1`.
 - Fixtures лишаються лише для `serve.py --fixtures`.
-- Усі операторські POST, включно зі STOP, дають `409 readonly`.
+- Усі операторські POST, включно зі STOP і RESET, дають `409 readonly`.
+- DEMO SERVICE після STOP: `409 stop_latched`. Скидання лише підтвердженим DEMO RESET
+  без ARM, RELEASE і START. LIVE_READONLY RESET лишається `409 readonly`.
 - STOP у UI є індикатором фізичного стану Owner.
 - `/owner/frame` лишається внутрішнім шляхом simulator.
 - Інженерні маршрути `503 readonly`. Без інженерної сесії Frontend дає `401`.
@@ -30,7 +32,8 @@ Merge в main не виконувався.
 
 - Backend LIVE_READONLY: 9/9
 - Adapter: 8/8
-- Frontend: 11/11
-- `check_integration.py`: INTEGRATION_PASS
-- `check_e2e.py`: E2E_PASS
-- Браузер: джерело Backend, 63.25 В, STOP активний як статус, ARM/START вимкнені.
+- Frontend: 13/13
+- `check_e2e.py`: E2E_PASS, включно з `RESET` і `SERVICE_ON` → `409 readonly`
+- Локальний DEMO: STOP → `SERVICE_ON` `409 stop_latched` → підтверджений RESET без ARM/RELEASE/START → SERVICE → RELEASE → APPLY → SERVICE OFF
+- Браузер DEMO: оператор бачить причину блокування і кнопку RESET STOP; після RESET ровер лишається DISARMED, APPLY, тяга заборонена.
+- Браузер LIVE_READONLY: RESET STOP вимкнений, STOP лише статус.

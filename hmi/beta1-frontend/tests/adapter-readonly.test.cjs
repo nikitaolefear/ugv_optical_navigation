@@ -48,6 +48,10 @@ function loadAdapter(live, fixtures) {
       if (String(url).includes('/api/beta1/state') || String(url).includes('/api/beta1/telemetry')) {
         return {ok: true, status: 200, json: async () => (live ? backendState() : {transport: 'DEMO', fresh: true}), headers: {get: () => 'application/json'}, text: async () => ''};
       }
+      if (!live && String(url).includes('/api/beta1/commands') && context.commandError) {
+        const code = context.commandError;
+        return {ok: false, status: 409, json: async () => ({error: {code}}), headers: {get: () => 'application/json'}, text: async () => ''};
+      }
       return {ok: true, status: 200, json: async () => ({transport: 'DEMO', fresh: true}), headers: {get: () => 'application/json'}, text: async () => ''};
     }
   });
@@ -89,4 +93,18 @@ test('DEMO adapter still posts commands', async () => {
   await h.adapter.command('STOP');
   assert.equal(h.posts.length, 1);
   assert.match(h.posts[0].url, /\/api\/beta1\/commands/);
+});
+
+test('DEMO adapter maps stop_latched 409 to the RESET reason', async () => {
+  const h = loadAdapter(false, false);
+  await h.profile.init();
+  h.context.commandError = 'stop_latched';
+  await assert.rejects(() => h.adapter.command('SERVICE_ON'), /stop_latched/);
+  try {
+    await h.adapter.command('SERVICE_ON');
+  } catch (err) {
+    assert.match(h.adapter.errorText(err), /STOP активний/);
+    assert.match(h.adapter.errorText(err), /RESET/);
+    assert.doesNotMatch(h.adapter.errorText(err), /^Команду відхилено$/);
+  }
 });
