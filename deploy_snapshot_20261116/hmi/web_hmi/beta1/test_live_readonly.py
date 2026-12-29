@@ -50,6 +50,22 @@ class LiveReadonly(unittest.TestCase):
         self.assertTrue(state["telemetry"]["data"]["pixhawk"]["heartbeat"])
         self.assertFalse(state["traction_allowed"])
 
+    def test_power_frame_preserves_independent_esc_and_bms(self):
+        channel = dict(id=2, voltage_v=68.12, temperature_c=10, current_a=1.5,
+                       rpm=320, fresh=True, age_ms=80, source="ESC_TELEMETRY_1_TO_4")
+        self.publish(data={"esc": {"ts_ms": self.t, "channels": [channel]},
+                           "bms": {"ts_ms": self.t, "physical": True, "transport": "CAN",
+                                   "voltage_v": 67.5, "current_a": 0}})
+        state = self.call("state")
+        data = state["telemetry"]["data"]
+        self.assertEqual(data["esc"]["channels"], [channel])
+        self.assertEqual(data["bms"]["status"], "FRESH")
+        self.assertTrue(data["bms"]["physical"])
+        self.assertEqual(data["bms"]["current_a"], 0)
+        self.assertEqual(state["power"]["battery"]["status"], "UNKNOWN")
+        self.t += 501
+        self.assertIsNone(self.call("state")["telemetry"]["data"]["bms"]["voltage_v"])
+
     def test_state_is_readonly_and_not_live_drive(self):
         self.publish()
         state = self.call("state")

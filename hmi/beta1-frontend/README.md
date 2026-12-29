@@ -21,6 +21,11 @@ Fixtures у `fixtures/` лишаються лише для локальних п
 Показуються Pixhawk CONNECTED окремо від режиму FC, EKF, АКБ, VESC, ESC Telemetry, гальма, STOP, Inhibit, оптична навігація.
 `telemetry.speed_mps=null` відображається як «Невідомо»; достовірний нуль — як `0.00 м/с`.
 Канали `telemetry.data.esc.channels` не ототожнюються з VESC C/D або АКБ.
+ESC №2 і ESC №3 показуються як окремі канали, без призначення лівому чи правому VESC.
+Свіжі ESC показують напругу, температуру, джерело і свіжість; відсутні струм, RPM, duty і fault — «Невідомо».
+АКБ читається лише з `power.battery`. Напруга ESC не підставляється як напруга АКБ.
+Блок BMS підготовлено для майбутніх джерел CAN і Bluetooth: напруга, струм, SOC, потужність, температура, залишок ємності, стан BMS.
+Контракт Backend: `fix/ugv-beta1-physical-power-diagnostics` @ `afd664c` / `TELEMETRY-CONTRACT.md`.
 Статуси `UNKNOWN`, `UNAVAILABLE`, `STALE`, `FAULT` підписані явно.
 Симуляційні значення DEMO не підставляються.
 
@@ -46,6 +51,7 @@ python serve.py --host 127.0.0.1 --port 8766 --profile LIVE_READONLY --fixtures 
 node --test hmi/beta1-frontend/tests/power-status.test.cjs
 node --test hmi/beta1-frontend/tests/live-readonly.test.cjs
 node --test hmi/beta1-frontend/tests/adapter-readonly.test.cjs
+node --test hmi/beta1-frontend/tests/power-telemetry.test.cjs
 ```
 
 ## Межі

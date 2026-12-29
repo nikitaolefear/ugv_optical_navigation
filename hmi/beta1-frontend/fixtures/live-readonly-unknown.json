@@ -50,7 +50,12 @@
       "externalnav": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "localized": null, "position_m": null, "yaw_deg": null},
       "camera": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "markers": null},
       "safety": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "inhibit": null, "stop": null},
-      "brakes": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "mechanical_state": "UNKNOWN"}
+      "brakes": {"ts_ms": 1, "fresh": true, "age_ms": 60, "source": "PHYSICAL_FIXTURE", "status": "UNKNOWN", "mechanical_state": "UNKNOWN"},
+      "bms": {"status": "UNKNOWN", "transport": null, "physical": false, "fresh": false, "age_ms": null, "voltage_v": null, "current_a": null, "soc_pct": null, "temp_c": null},
+      "esc": {"ts_ms": 1, "fresh": true, "age_ms": 40, "source": "PHYSICAL_FIXTURE", "channels": [
+        {"id": 2, "source": "ESC_TELEMETRY_1_TO_4", "unit": "V", "voltage_v": 68.12, "temperature_c": 10, "current_a": null, "rpm": null, "age_ms": 80, "fresh": true},
+        {"id": 3, "source": "ESC_TELEMETRY_1_TO_4", "unit": "V", "voltage_v": 68.37, "temperature_c": 9, "current_a": null, "rpm": null, "age_ms": 90, "fresh": true}
+      ]}
     }
   }
 }

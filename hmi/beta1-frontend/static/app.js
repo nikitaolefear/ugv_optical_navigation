@@ -111,6 +111,122 @@ function powerMeasure(src, key, digits, unit) {
   if (typeof item[key] === 'number' && digits != null) return item[key].toFixed(digits) + (unit ? ' ' + unit : '');
   return String(item[key]);
 }
+function unknownLabel() {
+  return liveReadonly() ? 'Невідомо' : 'НЕВІДОМО';
+}
+function finiteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+function remainingCapacityText(item, stale) {
+  if (stale) return liveReadonly() ? 'STALE · Дані застаріли' : 'Дані застаріли';
+  if (!item) return unknownLabel();
+  if (finiteNumber(item.remaining_ah)) return item.remaining_ah.toFixed(2) + ' А·год';
+  if (finiteNumber(item.remaining_capacity_ah)) return item.remaining_capacity_ah.toFixed(2) + ' А·год';
+  if (finiteNumber(item.capacity_remaining_ah)) return item.capacity_remaining_ah.toFixed(2) + ' А·год';
+  if (finiteNumber(item.remaining_mah)) return (item.remaining_mah / 1000).toFixed(2) + ' А·год';
+  if (finiteNumber(item.remaining_wh)) return item.remaining_wh.toFixed(1) + ' Вт·год';
+  return unknownLabel();
+}
+function telemetryData() {
+  const payload = state || telemetrySnap || {};
+  const t = payload.telemetry || {};
+  return t.data || payload.data || {};
+}
+function bmsSource() {
+  const item = telemetryData().bms && typeof telemetryData().bms === 'object' ? telemetryData().bms : null;
+  const frameFresh = !!(state && state.fresh && online);
+  let status = 'UNKNOWN';
+  if (item) {
+    const transportOk = item.transport === 'CAN' || item.transport === 'BLUETOOTH';
+    const agedOut = typeof item.age_ms === 'number' && item.age_ms > 500;
+    if (item.status === 'STALE' || agedOut || (!frameFresh && item.status === 'FRESH')) status = 'STALE';
+    else if (frameFresh && item.status === 'FRESH' && item.physical === true && transportOk) status = 'FRESH';
+    else status = 'UNKNOWN';
+  }
+  return {item, status};
+}
+function bmsStatusText(status) {
+  if (status === 'FRESH') return liveReadonly() ? 'FRESH · Свіже' : 'СВІЖЕ';
+  if (status === 'STALE') return liveReadonly() ? 'STALE · Дані застаріли' : 'Дані застаріли';
+  return unknownLabel();
+}
+function bmsStatusCls(status) {
+  if (status === 'STALE') return 'stale';
+  if (status === 'FRESH') return 'ok';
+  return 'unknown';
+}
+function bmsMeasure(src, key, digits, unit) {
+  if (!src || src.status === 'UNKNOWN') return unknownLabel();
+  if (src.status === 'STALE') return liveReadonly() ? 'STALE · Дані застаріли' : 'Дані застаріли';
+  const item = src.item;
+  if (!item || !finiteNumber(item[key])) return unknownLabel();
+  return digits == null ? String(item[key]) : item[key].toFixed(digits) + (unit ? ' ' + unit : '');
+}
+function bmsTransportText(src) {
+  if (src && src.status === 'STALE') return liveReadonly() ? 'STALE · Дані застаріли' : 'Дані застаріли';
+  const transport = src && src.item && src.item.transport;
+  if (transport === 'CAN' || transport === 'BLUETOOTH') return transport;
+  return unknownLabel() + ' · передбачено CAN / Bluetooth';
+}
+function escChannels(esc) {
+  return esc && Array.isArray(esc.channels) ? esc.channels : [];
+}
+function escChannelById(esc, id) {
+  return escChannels(esc).find(ch => ch && ch.id === id) || null;
+}
+function escDisplayIds(esc) {
+  const ids = [2, 3];
+  escChannels(esc).forEach(ch => {
+    if (ch && Number.isInteger(ch.id) && ch.id > 0 && !ids.includes(ch.id)) ids.push(ch.id);
+  });
+  return ids;
+}
+function escEntryState(esc, ch) {
+  const frameFresh = !!(state && state.fresh && online);
+  const enclosingFresh = !!(esc && frameFresh && esc.fresh !== false &&
+    !(typeof esc.age_ms === 'number' && esc.age_ms > 500));
+  const enclosingStale = !frameFresh || !!(esc && (esc.fresh === false ||
+    (typeof esc.age_ms === 'number' && esc.age_ms > 500)));
+  const channelStale = !!(ch && (ch.fresh === false ||
+    (typeof ch.age_ms === 'number' && ch.age_ms > 500)));
+  const entryFresh = !!(enclosingFresh && ch && ch.fresh === true &&
+    !(typeof ch.age_ms === 'number' && ch.age_ms > 500));
+  return {frameFresh, enclosingFresh, stale: !entryFresh && (enclosingStale || channelStale), entryFresh};
+}
+function escVoltageUnit(ch) {
+  const unit = ch && ch.unit ? String(ch.unit) : 'В';
+  return unit === 'V' ? 'В' : unit;
+}
+function escFieldText(esc, ch, key, digits, unit) {
+  const view = escEntryState(esc, ch);
+  if (view.stale) return liveReadonly() ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО';
+  if (!view.entryFresh || !ch || !finiteNumber(ch[key])) return unknownLabel();
+  return ch[key].toFixed(digits) + (unit ? ' ' + unit : '');
+}
+function escFreshnessText(esc, ch) {
+  const view = escEntryState(esc, ch);
+  if (view.entryFresh) return 'СВІЖЕ';
+  if (view.stale) return 'ЗАСТАРІЛО';
+  return unknownLabel();
+}
+function applyEscHomeCard(id) {
+  const metric = el('h-esc-' + id);
+  const sub = el('h-esc-' + id + '-sub');
+  if (!metric) return;
+  const esc = telemetryData().esc;
+  const ch = escChannelById(esc, id);
+  const view = escEntryState(esc, ch);
+  const voltage = view.entryFresh && ch && finiteNumber(ch.voltage_v)
+    ? (ch.voltage_v.toFixed(2) + ' ' + escVoltageUnit(ch))
+    : (view.stale ? (liveReadonly() ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО') : unknownLabel());
+  metric.textContent = voltage;
+  metric.className = 'metric ' + (view.entryFresh ? '' : (view.stale ? 'stale' : 'unknown'));
+  if (sub) {
+    sub.textContent = 'Температура: ' + escFieldText(esc, ch, 'temperature_c', 1, '°C') +
+      ' · Джерело: ' + (ch && ch.source ? String(ch.source) : unknownLabel()) +
+      ' · ' + escFreshnessText(esc, ch);
+  }
+}
 function powerFaultText(sources) {
   const faults = sources.filter(s => s.status === 'FAULT').map(s => {
     if (s.name === 'battery') return 'АКБ';
@@ -450,6 +566,8 @@ function renderHome() {
   el('h-batt-card').classList.toggle('fault-card', batt.status === 'FAULT');
   applyPowerCard('h-vesc-c-card', 'h-vesc-c', vescC);
   applyPowerCard('h-vesc-d-card', 'h-vesc-d', vescD);
+  applyEscHomeCard(2);
+  applyEscHomeCard(3);
   applyFaultBanner('power-fault', powerFaultText([batt, vescC, vescD]));
   el('h-pos').textContent = state.fresh ? fmt(t.position_m, 2, 'м') : (state.age_ms == null ? 'НЕВІДОМО' : 'ЗАСТАРІЛО');
   el('h-pos').className = 'metric ' + (state.fresh ? '' : 'stale');
@@ -596,15 +714,33 @@ function renderTelemetry() {
     ['VESC D', powerStatusText(vescD.status), powerStatusCls(vescD.status)],
     ['Оптична навігація', liveReadonly() ? sourceStatusText(navStatus, true) : (d.externalnav && d.externalnav.localized ? 'ТАК' : 'НЕВІДОМО'), sourceStatusCls(navStatus)]
   ]);
-  el('tel-battery').innerHTML = metricGrid([
-    ['Статус АКБ', powerStatusText(batt.status), powerStatusCls(batt.status)],
-    ['Напруга', powerMeasure(batt, 'voltage_v', 2, 'В'), powerStatusCls(batt.status)],
-    ['Струм', powerMeasure(batt, 'current_a', 2, 'А'), powerStatusCls(batt.status)],
-    ['Потужність', powerMeasure(batt, 'power_w', 1, 'Вт'), powerStatusCls(batt.status)],
-    ['Заряд', powerMeasure(batt, 'soc_pct', 0, '%'), powerStatusCls(batt.status)],
-    ['Температура', powerMeasure(batt, 'temp_c', 1, '°C'), powerStatusCls(batt.status)],
-    ['Джерело', 'лише battery', '']
-  ]);
+  const battStale = batt.status === 'STALE';
+  const battItem = Object.assign({}, batt.data || {}, batt.view || {});
+  const bms = bmsSource();
+  el('tel-battery').innerHTML =
+    '<p class="sub">АКБ читається лише з data.battery / power.battery. Напруга ESC або VESC не підставляється. Вимкнений BATT_MONITOR лишає АКБ невідомою.</p>' +
+    metricGrid([
+      ['Статус АКБ', powerStatusText(batt.status), powerStatusCls(batt.status)],
+      ['Напруга', powerMeasure(batt, 'voltage_v', 2, 'В'), powerStatusCls(batt.status)],
+      ['Струм', powerMeasure(batt, 'current_a', 2, 'А'), powerStatusCls(batt.status)],
+      ['Потужність', powerMeasure(batt, 'power_w', 1, 'Вт'), powerStatusCls(batt.status)],
+      ['SOC', powerMeasure(batt, 'soc_pct', 0, '%'), powerStatusCls(batt.status)],
+      ['Температура', powerMeasure(batt, 'temp_c', 1, '°C'), powerStatusCls(batt.status)],
+      ['Залишок ємності', (batt.status === 'UNKNOWN' || batt.status === 'UNAVAILABLE') ? unknownLabel() : remainingCapacityText(battItem, battStale), powerStatusCls(batt.status)],
+      ['Джерело АКБ', 'лише battery', '']
+    ]) +
+    '<h3>BMS</h3>' +
+    '<p class="sub">Майбутній блок АКБ. Фізичний провайдер ще не підтверджений. Дозволені транспорти: CAN і Bluetooth. BMS не підставляється в power.battery і не бере напругу з ESC.</p>' +
+    metricGrid([
+      ['Стан BMS', bmsStatusText(bms.status), bmsStatusCls(bms.status)],
+      ['Напруга BMS', bmsMeasure(bms, 'voltage_v', 2, 'В'), bmsStatusCls(bms.status)],
+      ['Струм BMS', bmsMeasure(bms, 'current_a', 2, 'А'), bmsStatusCls(bms.status)],
+      ['SOC BMS', bmsMeasure(bms, 'soc_pct', 0, '%'), bmsStatusCls(bms.status)],
+      ['Потужність BMS', bmsMeasure(bms, 'power_w', 1, 'Вт'), bmsStatusCls(bms.status)],
+      ['Температура BMS', bmsMeasure(bms, 'temp_c', 1, '°C'), bmsStatusCls(bms.status)],
+      ['Залишок ємності BMS', remainingCapacityText(bms.status === 'FRESH' ? bms.item : null, bms.status === 'STALE'), bmsStatusCls(bms.status)],
+      ['Джерело BMS', bmsTransportText(bms), bmsStatusCls(bms.status)]
+    ]);
   el('tel-vesc').innerHTML = '<div class="grid">' +
     vescCard('C · лівий · ID 2', vescC) + vescCard('D · правий · ID 1', vescD) + '</div>';
   renderEscTelemetry(d.esc);
@@ -644,37 +780,28 @@ function renderTelemetry() {
 function renderEscTelemetry(esc) {
   const panel = el('tel-esc');
   if (!panel) return;
-  const live = liveReadonly();
-  const frameFresh = !!(state && state.fresh);
-  const enclosingFresh = !!(esc && frameFresh && esc.fresh !== false &&
-    !(typeof esc.age_ms === 'number' && esc.age_ms > 500));
-  const channels = esc && Array.isArray(esc.channels) ? esc.channels : [];
-  const note = '<p class="sub">ESC Telemetry · незалежні канали MAVLink. ID каналу не є VESC C/D. Напруга ESC не є напругою АКБ. Duty і код несправності не визначаються з цього джерела.</p>';
-  if (!channels.length) {
-    panel.innerHTML = note + '<article class="card"><h3>ESC Telemetry</h3><div class="metric unknown">' +
-      (live ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО') + '</div><div class="sub">Канали ESC відсутні в кадрі.</div></article>';
-    return;
-  }
-  panel.innerHTML = note + '<div class="grid">' + channels.map(ch => {
-    const entryFresh = enclosingFresh && ch && ch.fresh === true &&
-      !(typeof ch.age_ms === 'number' && ch.age_ms > 500) && typeof ch.voltage_v === 'number';
-    const stale = !frameFresh || (ch && ch.fresh === false) || (esc && esc.fresh === false) ||
-      (ch && typeof ch.age_ms === 'number' && ch.age_ms > 500);
-    const voltage = entryFresh ? (ch.voltage_v.toFixed(2) + ' ' + (ch.unit || 'В')) :
-      (stale ? (live ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО') : (live ? 'Невідомо' : 'НЕВІДОМО'));
-    const cls = entryFresh ? '' : (stale ? 'stale' : 'unknown');
-    const idText = ch && ch.id != null ? String(ch.id) : (live ? 'Невідомо' : 'НЕВІДОМО');
-    const source = ch && ch.source ? String(ch.source) : (live ? 'Невідомо' : 'НЕВІДОМО');
-    const age = ch && ch.age_ms != null ? (ch.age_ms + ' мс') : (live ? 'Невідомо' : 'НЕВІДОМО');
-    const freshText = entryFresh ? 'СВІЖЕ' : (stale ? 'ЗАСТАРІЛО' : 'UNKNOWN');
-    const reading = (key, digits, unit) => entryFresh && Number.isFinite(ch[key])
-      ? `${ch[key].toFixed(digits)} ${unit}` : (stale ? 'STALE' : 'UNKNOWN');
-    return `<article class="card"><h3>ESC канал ${idText}</h3>
+  const note = '<p class="sub">ESC Telemetry · незалежні канали MAVLink. ESC №2 і ESC №3 не є VESC C/D і не призначаються лівому чи правому VESC. Напруга ESC не є напругою АКБ. Duty і код несправності не визначаються з цього джерела.</p>';
+  panel.innerHTML = note + '<div class="grid">' + escDisplayIds(esc).map(id => {
+    const ch = escChannelById(esc, id);
+    const view = escEntryState(esc, ch);
+    const voltage = view.entryFresh && ch && finiteNumber(ch.voltage_v)
+      ? (ch.voltage_v.toFixed(2) + ' ' + escVoltageUnit(ch))
+      : (view.stale ? (liveReadonly() ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО') : unknownLabel());
+    const cls = view.entryFresh && ch && finiteNumber(ch.voltage_v) ? '' : (view.stale ? 'stale' : 'unknown');
+    const source = ch && ch.source ? String(ch.source) : unknownLabel();
+    const age = ch && ch.age_ms != null ? (ch.age_ms + ' мс') : unknownLabel();
+    const duty = ch && finiteNumber(ch.duty) && view.entryFresh ? ch.duty.toFixed(3) : (view.stale ? (liveReadonly() ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО') : unknownLabel());
+    const fault = ch && (finiteNumber(ch.fault) || (ch.fault != null && ch.fault !== '')) && view.entryFresh
+      ? String(ch.fault) : (view.stale ? (liveReadonly() ? 'STALE · Дані застаріли' : 'ЗАСТАРІЛО') : unknownLabel());
+    return `<article class="card"><h3>ESC №${id}</h3>
       <div class="metric ${cls}">${voltage}</div>
-      <div class="sub">Струм: ${reading('current_a', 2, 'А')} · RPM: ${reading('rpm', 0, 'об/хв')} · Температура: ${reading('temperature_c', 0, '°C')}</div>
-      <div class="sub">ID: ${idText}</div>
+      <div class="sub">Температура: ${escFieldText(esc, ch, 'temperature_c', 1, '°C')}</div>
+      <div class="sub">Струм: ${escFieldText(esc, ch, 'current_a', 2, 'А')}</div>
+      <div class="sub">RPM: ${escFieldText(esc, ch, 'rpm', 0, 'об/хв')}</div>
+      <div class="sub">Duty: ${duty}</div>
+      <div class="sub">Fault Code: ${fault}</div>
       <div class="sub">Джерело: ${source}</div>
-      <div class="sub">Актуальність: ${freshText} · вік ${age}</div>
+      <div class="sub">Свіжість: ${escFreshnessText(esc, ch)} · вік ${age}</div>
     </article>`;
   }).join('') + '</div>';
 }

@@ -144,8 +144,7 @@ test('LIVE_READONLY contract: null speed is unknown, zero is 0.00, ESC stays ind
         pixhawk: {fresh: true, age_ms: 40, heartbeat: true, connection: 'CONNECTED', mode: 4, ekf3: true},
         safety: {fresh: true, stop: true},
         esc: {fresh: true, age_ms: 40, channels: [
-          {id: 2, source: 'ESC_TELEMETRY_1_TO_4', unit: 'V', voltage_v: 68.31,
-            temperature_c: 10, age_ms: 100, fresh: true}
+          {id: 2, source: 'ESC_TELEMETRY_1_TO_4', unit: 'V', voltage_v: 68.31, age_ms: 100, fresh: true}
         ]},
         vesc_c: {status: 'IDLE', voltage_v: 63.25, vesc_id: 2},
         battery: {status: 'OK', voltage_v: 63.25}
@@ -160,9 +159,9 @@ test('LIVE_READONLY contract: null speed is unknown, zero is 0.00, ESC stays ind
   assert.equal(unknownSpeed.el('h-pixhawk').textContent, 'CONNECTED');
   assert.match(unknownSpeed.el('h-pixhawk-sub').textContent, /режим FC: HOLD/);
   assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC Telemetry/);
-  assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC канал 2/);
+  assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC №2/);
+  assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC №3/);
   assert.match(unknownSpeed.el('tel-esc').innerHTML, /68\.31/);
-  assert.match(unknownSpeed.el('tel-esc').innerHTML, /Струм: UNKNOWN · RPM: UNKNOWN · Температура: 10 °C/);
   assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC_TELEMETRY_1_TO_4/);
   assert.doesNotMatch(unknownSpeed.el('tel-esc').innerHTML, /C · лівий · ID 2|D · правий · ID 1/);
   assert.match(unknownSpeed.el('tel-vesc').innerHTML, /C · лівий · ID 2/);
