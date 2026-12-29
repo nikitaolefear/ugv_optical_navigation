@@ -31,8 +31,12 @@ window.UgvAdapter = (() => {
       (data.deployment && data.deployment.readonly === true && data.transport === 'LIVE_READONLY')));
   }
   function adoptLive(data) {
-    if (!backendLooksLive(data)) return;
     const apiProfile = profileApi();
+    if (data?.transport === 'LIVE_CONTROL') {
+      apiProfile?.adoptBackendTransport?.('LIVE_CONTROL');
+      return;
+    }
+    if (!backendLooksLive(data)) return;
     if (apiProfile && apiProfile.isLiveControl && apiProfile.isLiveControl()) return;
     if (apiProfile && typeof apiProfile.adoptBackendTransport === 'function') {
       apiProfile.adoptBackendTransport('LIVE_READONLY');
@@ -185,7 +189,7 @@ window.UgvAdapter = (() => {
     if (looksLikeDemoFrame(src)) {
       reasons.push(ownerBlock('demo', 'Отримано DEMO-кадр. Симуляція не підтверджує фізичний стан.'));
     }
-    if (src.transport === 'LIVE_READONLY' || (src.deployment && src.deployment.readonly === true)) {
+    if (src.transport === 'LIVE_READONLY') {
       reasons.push(ownerBlock('readonly', 'Backend зараз у LIVE_READONLY. Це не профіль LIVE Control і не дозвіл на команди.'));
     }
     if (src.transport && src.transport !== 'LIVE_CONTROL' && src.transport !== 'LIVE_READONLY' && src.transport !== 'DEMO') {
@@ -226,11 +230,18 @@ window.UgvAdapter = (() => {
         else if (item && (item.uk || item.reason)) reasons.push(ownerBlock(item.code || 'backend', item.uk || item.reason));
       });
     }
+    const seen = new Set();
+    const uniqueReasons = reasons.filter(item => {
+      const key = item.code && item.code !== 'backend' ? item.code : item.uk;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const ready = motionReady && backendReady && ownerReady && !useLiveControlFixtures() &&
       src.transport === 'LIVE_CONTROL' && !looksLikeDemoFrame(src);
     return {
       ready,
-      reasons,
+      reasons: uniqueReasons,
       ack: confirmedAck(src.ack),
       backendReady,
       ownerReady,

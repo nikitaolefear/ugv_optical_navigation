@@ -61,7 +61,8 @@ function harness(kind, opts) {
   const profileApi = {
     current: () => ({
       id: liveControl ? 'LIVE_CONTROL' : liveReadonly ? 'LIVE_READONLY' : 'DEMO',
-      dataSource: liveControl || liveReadonly ? 'LOCAL_FIXTURE' : 'LOCAL_DEMO_BACKEND',
+      dataSource: opts?.confirmedObserver ? 'BACKEND_LIVE_CONTROL' : liveControl || liveReadonly ? 'LOCAL_FIXTURE' : 'LOCAL_DEMO_BACKEND',
+      confirmedRole: opts?.confirmedObserver ? 'observer' : null,
       dataSourceUk: liveControl || liveReadonly ? 'локальний fixture · лише для перевірок' : 'локальний DEMO Backend /api/beta1',
       temporaryAssumption: liveControl || liveReadonly,
       fixture: liveControl ? 'blocked' : liveReadonly ? 'nominal' : null
@@ -92,14 +93,14 @@ function harness(kind, opts) {
   };
 }
 
-test('LIVE_CONTROL fixture shows blocked operator profile and does not use DEMO', async () => {
+test('LIVE_CONTROL fixture shows no confirmed role and does not use DEMO', async () => {
   const h = harness('LIVE_CONTROL');
   const snap = loadJson('live-control-blocked.json');
   h.adapter.state = async () => snap;
   await h.refresh();
   assert.equal(h.el('demo-banner').textContent.includes('LIVE_CONTROL'), true);
   assert.equal(h.el('demo-banner').textContent.includes('DEMO'), false);
-  assert.equal(h.el('role-badge').textContent, 'ОПЕРАТОР');
+  assert.equal(h.el('role-badge').textContent, 'РОЛЬ НЕ ПІДТВЕРДЖЕНО');
   assert.match(h.el('h-ready').textContent, /НЕ ГОТОВО/);
   assert.match(h.el('h-blocks').textContent, /handshake|fixture|Owner|Backend/i);
   assert.match(h.el('h-ack').textContent, /немає/);
@@ -121,6 +122,19 @@ test('LIVE_CONTROL fixture shows blocked operator profile and does not use DEMO'
   assert.equal(snap.protective_command_available, false);
   assert.equal(snap.ack, null);
   assert.doesNotMatch(h.el('h-ack').textContent, /OK/);
+});
+
+test('LIVE_CONTROL shows a confirmed observer and keeps read-only telemetry separate', async () => {
+  const h = harness('LIVE_CONTROL', {confirmedObserver: true});
+  const snap = loadJson('live-control-blocked.json');
+  snap.deployment = {...snap.deployment, readonly: true, telemetry_source: 'LIVE_READONLY'};
+  h.adapter.state = async () => snap;
+  await h.refresh();
+  assert.equal(h.el('role-badge').textContent, 'СПОСТЕРІГАЧ');
+  assert.match(h.el('source-badge').textContent, /LIVE_READONLY/);
+  assert.match(h.el('demo-banner').textContent, /LIVE_CONTROL/);
+  assert.equal(h.el('btn-start').disabled, true);
+  assert.equal(h.el('stop-top').disabled, true);
 });
 
 test('LIVE_CONTROL does not treat missing speed or DEMO numbers as motion readiness', async () => {

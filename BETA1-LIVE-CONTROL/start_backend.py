@@ -28,6 +28,7 @@ def create_control_app():
 
     def observe():
         result = state()
+        result["deployment"]["telemetry_source"] = None
         try:
             request = Request("http://127.0.0.1:5052/api/beta1/state",
                               headers={"Authorization": "Bearer " + token}, method="GET")
@@ -41,6 +42,7 @@ def create_control_app():
                     or deployment.get("readonly") is not True
                     or deployment.get("commands_blocked") is not True):
                 return result
+            result["deployment"]["telemetry_source"] = "LIVE_READONLY"
             for key in ("fresh", "age_ms", "armed", "stop", "stop_source", "telemetry",
                         "power", "pwm_us", "confirmed_brake", "stop_diagnostic", "last_stop_diagnostic"):
                 if key in observed:

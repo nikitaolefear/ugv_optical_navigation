@@ -27,8 +27,8 @@ window.UgvHmiProfile = (() => {
     },
     LIVE_CONTROL: {
       id: 'LIVE_CONTROL',
-      role: 'operator',
-      roleUk: 'ОПЕРАТОР',
+      role: null,
+      roleUk: 'РОЛЬ НЕ ПІДТВЕРДЖЕНО',
       dataSource: 'BACKEND_LIVE_CONTROL',
       dataSourceUk: 'LIVE Control · Backend і Owner через /api/beta1',
       commandsAllowed: false,
@@ -138,6 +138,7 @@ window.UgvHmiProfile = (() => {
     return Object.assign(base, {
       fixture: fixturesEnabled() ? fixtureName : null,
       serverProfile: serverHint && serverHint.profile ? serverHint.profile : null,
+      confirmedRole: !fixturesEnabled() && serverHint?.profile === currentId ? serverHint.role : null,
       adapterReady: currentId === 'LIVE_READONLY' && !fixturesEnabled(),
       cursor2Adapter: currentId === 'LIVE_CONTROL'
         ? (fixturesEnabled() ? 'LOCAL_FIXTURE' : 'HANDSHAKE_REQUIRED')
@@ -157,6 +158,9 @@ window.UgvHmiProfile = (() => {
 
   function adoptBackendTransport(transport) {
     const mapped = normalizeProfile(transport);
+    if (mapped === 'LIVE_CONTROL' && currentId === 'DEMO') {
+      apply('LIVE_CONTROL', 'blocked', false);
+    }
     if (mapped === 'LIVE_READONLY' && currentId !== 'LIVE_READONLY' && currentId !== 'LIVE_CONTROL') {
       apply('LIVE_READONLY', fixtureName, false);
     }

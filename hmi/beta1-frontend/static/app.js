@@ -287,7 +287,7 @@ function liveReadonly() {
   return !!(profile && profile.isLiveReadonly && profile.isLiveReadonly());
 }
 function liveControl() {
-  if (state && (state.hmi_profile === 'LIVE_CONTROL' || state.transport === 'LIVE_CONTROL')) return true;
+  if (state?.transport === 'LIVE_CONTROL') return true;
   const adapter = adapterApi();
   if (adapter && typeof adapter.isLiveControl === 'function' && adapter.isLiveControl()) return true;
   const profile = profileApi();
@@ -351,7 +351,7 @@ function liveReceiptText(receipt) {
 function blockReasonText(view) {
   const reasons = (view && view.reasons) || [];
   if (!reasons.length) return view && view.ready ? 'Блокувань немає' : 'Готовність не підтверджено';
-  return reasons.map(item => item.uk || item.reason || item.code || String(item)).join(' · ');
+  return [...new Set(reasons.map(item => item.uk || item.reason || item.code || String(item)))].join(' · ');
 }
 function physicalStop() {
   const safety = state && state.telemetry && state.telemetry.data && state.telemetry.data.safety;
@@ -385,6 +385,12 @@ function hmiProfile() {
   const profile = profileApi();
   return profile ? profile.current() : {id: 'DEMO', roleUk: 'ОПЕРАТОР', dataSourceUk: 'локальний DEMO Backend /api/beta1', bannerUk: 'DEMO · Backend'};
 }
+function liveControlTelemetrySource(p) {
+  if (p.dataSource === 'LOCAL_FIXTURE') return 'локальний fixture · лише для перевірок';
+  return state?.deployment?.telemetry_source === 'LIVE_READONLY'
+    ? 'LIVE_READONLY · фізична телеметрія'
+    : 'фізична телеметрія не підтверджена';
+}
 function applyRole() {
   if (document.body && document.body.classList) {
     document.body.classList.remove('role-engineer');
@@ -393,11 +399,11 @@ function applyRole() {
   const p = hmiProfile();
   const live = liveReadonly();
   const control = liveControl();
-  el('role-badge').textContent = live ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР';
+  el('role-badge').textContent = control ? (p.confirmedRole === 'observer' ? 'СПОСТЕРІГАЧ' : 'РОЛЬ НЕ ПІДТВЕРДЖЕНО') : live ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР';
   const source = live
     ? (p.dataSource === 'LOCAL_FIXTURE' ? (p.dataSourceUk || 'локальний fixture · лише для перевірок') : 'фізичне live-джерело · Owner через Backend /api/beta1')
     : control
-      ? (p.dataSource === 'LOCAL_FIXTURE' ? (p.dataSourceUk || 'локальний fixture · лише для перевірок') : (p.dataSourceUk || 'LIVE Control · Backend і Owner через /api/beta1'))
+      ? liveControlTelemetrySource(p)
       : (p.dataSourceUk || p.dataSource || 'локальний DEMO Backend /api/beta1');
   if (el('source-badge')) el('source-badge').textContent = 'джерело: ' + source;
 }
@@ -416,7 +422,8 @@ function renderLiveControlStrip() {
   if (readySub) {
     readySub.textContent = view.motionReady
       ? 'Backend підтвердив motion_ready. Рух лише прямолінійний уперед або назад.'
-      : 'Симуляційна готовність не підставляється';
+      : 'Готовність до руху не підтверджено';
+    readySub.textContent += view.protectiveAvailable ? ' · Захисний канал доступний' : ' · Захисний канал не підтверджено';
   }
   if (blocks) blocks.textContent = blockReasonText(view);
   if (ack) {
@@ -480,7 +487,7 @@ function lockPhysicalControls() {
       const view = handshakeView();
       const motionText = view.motionReady
         ? 'LIVE_CONTROL: motion_ready підтверджено. Команди руху доступні лише за command_permissions.'
-        : ('LIVE_CONTROL: команди руху заблоковано. ' + blockReasonText(view));
+        : 'LIVE_CONTROL: команди руху заблоковано.';
       const protectText = protectiveAvailable()
         ? ' Захисний канал STOP/DISARM доступний незалежно від готовності до руху.'
         : ' Захисний канал STOP/DISARM недоступний. Фізичне виконання STOP/DISARM не підтверджено. Потрібна незалежна аварійна зупинка.';
@@ -1012,12 +1019,13 @@ function renderSettings() {
   el('set-sys-info').innerHTML = `<p>Профіль HMI: <b>${hp.id}</b></p>
     <p>Режим адаптера: <b>${UgvAdapter.getMode()}</b></p>
     <p>Транспорт стану: <b>${state.transport || 'НЕВІДОМО'}</b></p>
-    <p>Роль клієнта: <b>${liveReadonly() ? 'observer' : 'operator'}</b></p>
+    <p>Роль клієнта: <b>${liveControl() ? (hmiProfile().confirmedRole === 'observer' ? 'observer' : 'не підтверджено') : liveReadonly() ? 'observer' : 'operator'}</b></p>
     <p>Джерело даних: <b>${liveReadonly()
       ? (hp.dataSource === 'LOCAL_FIXTURE' ? (hp.dataSourceUk || 'локальний fixture') : 'фізичне live-джерело · Owner через Backend /api/beta1')
       : liveControl()
-        ? (hp.dataSource === 'LOCAL_FIXTURE' ? (hp.dataSourceUk || 'локальний fixture') : 'LIVE Control · Backend і Owner через /api/beta1')
+        ? liveControlTelemetrySource(hp)
         : (hp.dataSourceUk || hp.dataSource)}</b></p>
+    ${liveControl() ? `<p>Права на команди за даними Backend: <b>${Object.values(state.command_permissions || {}).some(p => p?.allowed === true) ? 'є окремі дозволи' : 'немає підтверджених дозволів'}</b></p>` : ''}
     <p>${UgvAdapter.getError() || (liveReadonly()
       ? (hp.dataSource === 'LOCAL_FIXTURE'
         ? 'Дані читаються з локального fixture. Цей режим лише для перевірок.'

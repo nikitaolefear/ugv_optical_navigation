@@ -261,7 +261,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._json(200, {
                 "profile": HMI_PROFILE,
                 "fixture": HMI_FIXTURE if fixtures else None,
-                "role": "observer" if live_readonly() else "operator",
+                # The HTTPS proxy does not forward authenticated identity or role.
+                "role": None if live_control() else "observer" if live_readonly() else "operator",
                 "commands_allowed": commands_allowed,
                 "data_source": (
                     "LOCAL_FIXTURE" if fixtures
@@ -285,7 +286,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._json(200, {
                 "authorized": self._session_ok(),
                 "engineer_login_available": bool(engineer_token()) and not live_readonly() and not live_control(),
-                "role": "engineer" if self._session_ok() else "operator"
+                "role": None if live_control() else "engineer" if self._session_ok() else "operator"
             })
             return True
         if path == "/hmi/engineering/login" and self.command == "POST":
