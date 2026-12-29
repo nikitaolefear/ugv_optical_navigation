@@ -6,6 +6,18 @@ from unittest.mock import patch
 
 
 class PowerUpgrade(unittest.TestCase):
+    def test_execstart_identity_ignores_only_runtime_metadata(self):
+        runtime = Path(__file__).with_name("power-upgrade-runtime.py")
+        ctx = {"__name__": "isolated"}
+        exec(compile(runtime.read_bytes(), str(runtime), "exec"), ctx)
+        parse = ctx["configured_command"]
+        prefix = "{ path=/opt/python ; argv[]=/opt/python --brake-hold-only ; ignore_errors=no"
+        before = prefix + " ; start_time=[old] ; stop_time=[n/a] ; pid=976 ; code=(null) ; status=0/0 }"
+        after = prefix + " ; start_time=[new] ; stop_time=[n/a] ; pid=170162 ; code=(null) ; status=0/0 }"
+        self.assertNotEqual(before, after)
+        self.assertEqual(parse(before), parse(after))
+        self.assertNotEqual(parse(before), parse(after.replace("--brake-hold-only", "--different")))
+
     def test_restart_waits_for_protected_owner_and_fresh_readonly(self):
         runtime = Path(__file__).with_name("power-upgrade-runtime.py")
         ctx = {"__name__": "isolated"}

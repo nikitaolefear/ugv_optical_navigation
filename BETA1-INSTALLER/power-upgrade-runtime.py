@@ -48,8 +48,18 @@ def show(unit, prop):
 
 def get(port, endpoint):
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with client.open(f"http://127.0.0.1:{port}/api/{endpoint}", timeout=2) as response:
-        return json.load(response)
+    try:
+        with client.open(f"http://127.0.0.1:{port}/api/{endpoint}", timeout=2) as response:
+            return json.load(response)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"API_NOT_READY {port}/api/{endpoint}: {exc}") from exc
+
+
+def configured_command(raw):
+    command, separator, metadata = raw.partition(" ; start_time=[")
+    if not separator or " ; pid=" not in metadata or not command.startswith("{ path="):
+        raise RuntimeError("REFUSE_EXECSTART_FORMAT")
+    return command
 
 
 def guard():
@@ -57,7 +67,7 @@ def guard():
         run("systemctl", "is-active", "--quiet", service)
     if show(OWNER_UNIT, "WorkingDirectory") != str(OWNER):
         raise RuntimeError("REFUSE_OWNER_PATH")
-    command = show(OWNER_UNIT, "ExecStart")
+    command = configured_command(show(OWNER_UNIT, "ExecStart"))
     required = ("current-hold-only", "--brake-hold-only", "--externalnav-observe-only")
     forbidden = ("--externalnav-tx", "--web-arm-boot-id", "--first-motion-traction")
     inhibit = Path("/run/ugv-disarm-policy/inhibit")
@@ -89,12 +99,17 @@ def guard():
     telem = get(8082, "telemetry")
     pwm = get(8084, "owner-diagnostics")["brake_pwm"]
     mode, armed = telem["flight_mode"], telem["armed"]
-    if (stop.get("stop_latch") is not True or stop.get("movement_allowed") is not False
-            or armed.get("state") != "FRESH" or armed.get("value") != "DISARMED"
-            or mode.get("state") != "FRESH" or mode.get("value", {}).get("custom_mode") != 4
-            or pwm.get("servo_state") != "FRESH"
-            or (pwm.get("servo5_raw_us"), pwm.get("servo6_raw_us")) != (999, 999)):
-        raise RuntimeError("REFUSE_OWNER_STATE")
+    checks = {
+        "OWNER_STOP_NOT_LATCHED": stop.get("stop_latch") is True,
+        "OWNER_MOVEMENT_NOT_BLOCKED": stop.get("movement_allowed") is False,
+        "PIXHAWK_DISARMED_NOT_FRESH": armed.get("state") == "FRESH" and armed.get("value") == "DISARMED",
+        "PIXHAWK_HOLD_NOT_FRESH": mode.get("state") == "FRESH" and mode.get("value", {}).get("custom_mode") == 4,
+        "BRAKE_PWM_NOT_FRESH": pwm.get("servo_state") == "FRESH",
+        "BRAKE_PWM_NOT_999_999": (pwm.get("servo5_raw_us"), pwm.get("servo6_raw_us")) == (999, 999),
+    }
+    failed = [name for name, ok in checks.items() if not ok]
+    if failed:
+        raise RuntimeError(" ".join(failed))
     return pid, command
 
 
@@ -141,18 +156,30 @@ def restart(command):
     TRIGGER.unlink(missing_ok=True)
     run("systemctl", "restart", OWNER_UNIT)
     run("systemctl", "restart", ADAPTER_UNIT)
-    for _ in range(25):
+    deadline = time.monotonic() + 90
+    last = None
+    while time.monotonic() < deadline:
         try:
             if guard()[1] != command:
                 raise RuntimeError("OWNER_COMMAND_CHANGED")
             state = get(8766, "beta1/state")
-            if (state["transport"] == "LIVE_READONLY" and state["fresh"]
-                    and state["deployment"]["commands_blocked"] and state["stop"] is True):
+            checks = {
+                "WRONG_TRANSPORT": state["transport"] == "LIVE_READONLY",
+                "TELEMETRY_NOT_FRESH": state["fresh"] is True,
+                "COMMANDS_NOT_BLOCKED": state["deployment"]["commands_blocked"] is True,
+                "PHYSICAL_STOP_NOT_CONFIRMED": state["stop"] is True,
+            }
+            failed = [name for name, ok in checks.items() if not ok]
+            if not failed:
                 return
-        except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError):
-            pass
+            raise RuntimeError("LIVE_READONLY " + " ".join(failed))
+        except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            if reason != last:
+                print("WAIT_PROTECTED_RESTART", reason, file=sys.stderr, flush=True)
+                last = reason
         time.sleep(1)
-    raise RuntimeError("PROTECTED_RESTART_FAILED")
+    raise RuntimeError(f"PROTECTED_RESTART_FAILED: {last}")
 
 
 def swap(new, old, command):
@@ -160,11 +187,31 @@ def swap(new, old, command):
         for path, data in zip(PATHS, new):
             replace(path, data)
         restart(command)
-    except BaseException:
+    except BaseException as apply_error:
         for path, data in zip(PATHS, old):
             replace(path, data)
-        restart(command)
+        if hashes(originals()) != hashes(old):
+            raise RuntimeError("ROLLBACK_FILE_HASH_MISMATCH") from apply_error
+        print("ROLLBACK_FILES_VERIFIED", flush=True)
+        try:
+            restart(command)
+        except Exception as rollback_error:
+            raise RuntimeError(f"INITIAL_FAILURE: {apply_error}; "
+                               f"ROLLBACK_FILES_VERIFIED_BUT_HEALTH_FAILED: {rollback_error}") from apply_error
+        print("ROLLBACK_HEALTH_VERIFIED", flush=True)
         raise
+
+
+def saved_baseline():
+    if BACKUP.is_symlink() or BACKUP.stat().st_uid or BACKUP.stat().st_mode & 0o077:
+        raise RuntimeError("REFUSE_BACKUP_DIRECTORY")
+    paths = [BACKUP / str(i) for i in range(3)]
+    if any(p.is_symlink() or not p.is_file() or p.stat().st_uid for p in paths):
+        raise RuntimeError("REFUSE_BACKUP_FILES")
+    old = (*(p.read_bytes() for p in paths), None)
+    if hashes(old) != OLD:
+        raise RuntimeError("REFUSE_BACKUP_HASH")
+    return old
 
 
 def main():
@@ -195,8 +242,10 @@ def main():
         return
     if args.preflight:
         old = originals()
-        if hashes(old) != OLD or BACKUP.exists() or shutil.disk_usage(STORE).free < 16 * 1024**2:
+        if hashes(old) != OLD or shutil.disk_usage(STORE).free < 16 * 1024**2:
             raise RuntimeError("REFUSE_BASE_OR_SPACE")
+        if os.path.lexists(BACKUP):
+            saved_baseline()
         candidate(payload, old)
         print("PREFLIGHT_OK", guard()[0])
         return
@@ -210,14 +259,22 @@ def main():
             if hashes(current) != OLD or shutil.disk_usage(STORE).free < 16 * 1024**2:
                 raise RuntimeError("REFUSE_BASE_OR_SPACE")
             new = candidate(payload, current)
-            BACKUP.mkdir(mode=0o700)
-            for i, data in enumerate(current[:3]):
-                (BACKUP / str(i)).write_bytes(data)
+            if os.path.lexists(BACKUP):
+                saved_baseline()
+                print("REUSING_VERIFIED_BACKUP", flush=True)
+            else:
+                BACKUP.mkdir(mode=0o700)
+                for i, data in enumerate(current[:3]):
+                    (BACKUP / str(i)).write_bytes(data)
+                saved_baseline()
             swap(new, current, command)
             print("APPLY_OK")
         else:
-            old = (*( (BACKUP / str(i)).read_bytes() for i in range(3)), None)
-            if hashes(old) != OLD or hashes(current) != hashes(candidate(payload, old)):
+            old = saved_baseline()
+            if args.rollback and hashes(current) == OLD:
+                print("ROLLBACK_ALREADY_VERIFIED: original files and protected Owner state")
+                return
+            if hashes(current) != hashes(candidate(payload, old)):
                 raise RuntimeError("REFUSE_BACKUP_OR_INSTALLED_HASH")
             if args.rollback:
                 swap(old, current, command)
