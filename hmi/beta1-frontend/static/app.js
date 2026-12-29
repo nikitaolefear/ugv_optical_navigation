@@ -649,7 +649,7 @@ function renderEscTelemetry(esc) {
   const enclosingFresh = !!(esc && frameFresh && esc.fresh !== false &&
     !(typeof esc.age_ms === 'number' && esc.age_ms > 500));
   const channels = esc && Array.isArray(esc.channels) ? esc.channels : [];
-  const note = '<p class="sub">ESC Telemetry · незалежні канали MAVLink. ID каналу не є VESC C/D. Напруга ESC не є напругою АКБ. Струм, RPM, температура, duty і fault не виводяться з цього джерела.</p>';
+  const note = '<p class="sub">ESC Telemetry · незалежні канали MAVLink. ID каналу не є VESC C/D. Напруга ESC не є напругою АКБ. Duty і код несправності не визначаються з цього джерела.</p>';
   if (!channels.length) {
     panel.innerHTML = note + '<article class="card"><h3>ESC Telemetry</h3><div class="metric unknown">' +
       (live ? 'UNKNOWN · Невідомо' : 'НЕВІДОМО') + '</div><div class="sub">Канали ESC відсутні в кадрі.</div></article>';
@@ -667,8 +667,11 @@ function renderEscTelemetry(esc) {
     const source = ch && ch.source ? String(ch.source) : (live ? 'Невідомо' : 'НЕВІДОМО');
     const age = ch && ch.age_ms != null ? (ch.age_ms + ' мс') : (live ? 'Невідомо' : 'НЕВІДОМО');
     const freshText = entryFresh ? 'СВІЖЕ' : (stale ? 'ЗАСТАРІЛО' : 'UNKNOWN');
+    const reading = (key, digits, unit) => entryFresh && Number.isFinite(ch[key])
+      ? `${ch[key].toFixed(digits)} ${unit}` : (stale ? 'STALE' : 'UNKNOWN');
     return `<article class="card"><h3>ESC канал ${idText}</h3>
       <div class="metric ${cls}">${voltage}</div>
+      <div class="sub">Струм: ${reading('current_a', 2, 'А')} · RPM: ${reading('rpm', 0, 'об/хв')} · Температура: ${reading('temperature_c', 0, '°C')}</div>
       <div class="sub">ID: ${idText}</div>
       <div class="sub">Джерело: ${source}</div>
       <div class="sub">Актуальність: ${freshText} · вік ${age}</div>

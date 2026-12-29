@@ -3,7 +3,7 @@ import math
 import time
 from uuid import uuid4
 
-from .telemetry_status import attach_status, deployment_view
+from .telemetry_status import attach_status, bms_view, deployment_view
 
 
 def now():
@@ -454,6 +454,8 @@ class Controller:
                 age = self.clock()-value["ts_ms"]
                 data[key] = dict(value, age_ms=age, fresh=0 <= age <= 500)
         data, power = attach_status(data, fresh)
+        if self.transport == "LIVE_READONLY":
+            data["bms"] = bms_view(data.get("bms"), fresh)
         telemetry = dict(data=data, power=power,
                          **{k: f.get(k) for k in FLAGS + ["speed_mps", "position_m", "ts_ms"]})
         result = dict(self.request(), transport=self.transport, phase=self.phase, fresh=fresh,

@@ -29,6 +29,27 @@ def _fresh(item, frame_fresh):
             and 0 <= age <= TTL_MS)
 
 
+def bms_view(item, frame_fresh):
+    """Project a physical provider sample without selecting it as pack voltage."""
+    result = dict(status=UNKNOWN, transport=None, age_ms=None, fresh=False,
+                  voltage_v=None, current_a=None, soc_pct=None, temp_c=None)
+    if not isinstance(item, dict) or item.get("transport") not in ("CAN", "BLUETOOTH") or item.get("physical") is not True:
+        return result
+    result["transport"] = item["transport"]
+    result["age_ms"] = item.get("age_ms")
+    if not _fresh(item, frame_fresh):
+        result["status"] = STALE
+        return result
+    for key in ("voltage_v", "current_a", "soc_pct", "temp_c"):
+        value = item.get(key)
+        if (_number(value) and (key != "voltage_v" or value > 0)
+                and (key != "soc_pct" or 0 <= value <= 100)):
+            result[key] = value
+    if any(result[key] is not None for key in ("voltage_v", "current_a", "soc_pct", "temp_c")):
+        result.update(status="FRESH", fresh=True)
+    return result
+
+
 def _copy(item, keys):
     if not item:
         return {}

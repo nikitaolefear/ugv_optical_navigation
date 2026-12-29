@@ -4,6 +4,22 @@ import unittest
 from pathlib import Path
 
 from . import create_app
+from .telemetry_status import bms_view
+
+
+class BmsStatus(unittest.TestCase):
+    def test_only_confirmed_fresh_physical_measurements(self):
+        sample = dict(physical=True, transport="CAN", fresh=True, age_ms=200,
+                      voltage_v=68.2, current_a=0, soc_pct=101)
+        self.assertEqual(bms_view(None, True)["status"], "UNKNOWN")
+        self.assertEqual(bms_view(dict(sample, physical=False), True)["status"], "UNKNOWN")
+        self.assertEqual(bms_view(dict(sample, voltage_v=0, current_a=None), True)["status"], "UNKNOWN")
+        self.assertEqual(bms_view(sample, True)["status"], "FRESH")
+        self.assertEqual(bms_view(sample, True)["current_a"], 0)
+        self.assertIsNone(bms_view(sample, True)["soc_pct"])
+        stale = bms_view(dict(sample, age_ms=501), True)
+        self.assertEqual(stale["status"], "STALE")
+        self.assertIsNone(stale["voltage_v"])
 
 
 class TelemetryStatus(unittest.TestCase):
