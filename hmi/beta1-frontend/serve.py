@@ -138,9 +138,8 @@ def command_permission(data, action):
 
 def protective_action_allowed(data, action):
     perm = command_permission(data, action)
-    if perm is not None:
-        return perm.get("allowed") is True
-    return isinstance(data, dict) and data.get("protective_command_available") is True
+    return (perm is not None and perm.get("allowed") is True
+            and data.get("protective_command_available") is True)
 
 
 def live_control_protective_available(data):
@@ -160,11 +159,9 @@ def live_control_command_allowed(data, action):
     perm = command_permission(data, name)
     if name in PROTECTIVE_ACTIONS:
         return protective_action_allowed(data, name)
-    if data.get("motion_ready") is not True:
-        return False
-    if perm is not None:
-        return perm.get("allowed") is True
-    return False
+    return (perm is not None and perm.get("allowed") is True
+            and (name not in {"ARM", "START", "RESUME", "RELEASE"}
+                 or data.get("motion_ready") is True))
 
 
 def live_control_handshake_ready(data):
