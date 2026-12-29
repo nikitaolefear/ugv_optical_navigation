@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <title>UGV №1 — Web HMI Beta 1.0</title>
-  <link rel="stylesheet" href="static/style.css?v=live9">
+  <link rel="stylesheet" href="static/style.css?v=live10">
 </head>
 <body class="role-operator">
   <div class="app-shell">
@@ -38,6 +38,13 @@
       <main class="main">
         <p class="notice" id="notice" role="status" aria-live="polite"></p>
         <p class="lock-note hidden" id="live-lock-note">LIVE_READONLY: команди руху, ARM, RESET, гальм і PWM заблоковано. STOP показано лише як статус і на ровер не надсилається.</p>
+        <p class="lock-note hidden" id="live-control-note">LIVE_CONTROL: команди руху потребують motion_ready. STOP і DISARM залежать від захисного каналу. Симуляційна готовність не підставляється.</p>
+        <p class="lock-note hidden" id="live-control-estop-note">Захисний канал недоступний. Фізичне виконання STOP/DISARM не підтверджено. Потрібна незалежна аварійна зупинка.</p>
+        <div class="phys-strip hidden" id="live-control-strip">
+          <article class="card"><h3>Готовність до руху</h3><div class="metric" id="h-ready">НЕ ГОТОВО</div><div class="sub" id="h-ready-sub">Очікується motion_ready від Backend</div></article>
+          <article class="card"><h3>Причини блокування</h3><div class="metric eng-wrap" id="h-blocks">—</div><div class="sub">Рух і захисні команди вмикаються лише за підтвердженими полями API</div></article>
+          <article class="card"><h3>ACK Backend</h3><div class="metric" id="h-ack">немає</div><div class="sub" id="h-ack-sub">Показується лише фактична відповідь Backend</div></article>
+        </div>
 
         <section class="section" id="section-home" data-title="Головна">
           <h2>Головна</h2>
@@ -228,19 +235,21 @@
                 <select id="hmi-profile">
                   <option value="DEMO">DEMO · локальна симуляція</option>
                   <option value="LIVE_READONLY">LIVE_READONLY · лише перегляд</option>
+                  <option value="LIVE_CONTROL">LIVE_CONTROL · рух за motion_ready, STOP/DISARM за захисним каналом</option>
                 </select>
               </label>
-              <label class="field" id="hmi-fixture-wrap">Fixture LIVE_READONLY
+              <label class="field" id="hmi-fixture-wrap">Fixture LIVE
                 <select id="hmi-fixture">
                   <option value="nominal">nominal · фізичний знімок</option>
                   <option value="unknown">unknown · UNKNOWN</option>
                   <option value="stale">stale · STALE</option>
                   <option value="fault">fault · FAULT</option>
                   <option value="unavailable">unavailable · UNAVAILABLE</option>
+                  <option value="blocked">blocked · LIVE_CONTROL без motion_ready і захисного каналу</option>
                 </select>
               </label>
               <button class="btn" id="hmi-profile-apply" type="button">Застосувати профіль</button>
-              <p class="sub">LIVE_READONLY читає Backend /api/beta1. Fixtures лишаються лише для локальних перевірок. Команди, включно зі STOP, не надсилаються.</p>
+              <p class="sub">LIVE_READONLY читає Backend /api/beta1 і не надсилає команди. LIVE_CONTROL — окремий профіль: рух потребує motion_ready, STOP і DISARM — захисного каналу. Fixtures лише для локальних перевірок і не є готовністю до руху.</p>
               <label class="field">Операторський токен (не передається в URL)
                 <input id="api-token" type="password" autocomplete="off" placeholder="Лише BETA_OPERATOR, якщо проксі його не підставив">
               </label>
@@ -266,6 +275,7 @@
               <div class="metric">Motor Test: недоступний</div>
               <button class="btn btn-primary" id="eng-open-brakes" type="button">Гальмівна система</button>
               <p class="lock-note hidden" id="eng-live-lock">LIVE_READONLY: інженерне керування PWM закрите.</p>
+              <p class="lock-note hidden" id="eng-live-control-lock">LIVE_CONTROL: інженерне керування PWM закрите до окремого контракту.</p>
             </article>
           </div>
         </section>
@@ -491,9 +501,9 @@
     </div>
   </dialog>
 
-  <script src="static/profile.js?v=live9"></script>
-  <script src="static/adapter.js?v=live9"></script>
-  <script src="static/engineering.js?v=live9"></script>
-  <script src="static/app.js?v=live9"></script>
+  <script src="static/profile.js?v=live10"></script>
+  <script src="static/adapter.js?v=live11"></script>
+  <script src="static/engineering.js?v=live10"></script>
+  <script src="static/app.js?v=live11"></script>
 </body>
 </html>
