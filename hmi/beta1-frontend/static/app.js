@@ -310,14 +310,12 @@ function liveControlBlocked() {
 function commandPermitted(action) {
   if (liveReadonly()) return false;
   if (!liveControl()) return true;
+  if (!online) return false;
   const adapter = adapterApi();
   if (adapter && typeof adapter.liveControlCommandAllowed === 'function') {
     return adapter.liveControlCommandAllowed(action) === true;
   }
-  const name = String(action || '').toUpperCase();
-  const view = handshakeView();
-  if (name === 'STOP' || name === 'DISARM') return view.protectiveAvailable === true;
-  return view.motionReady === true;
+  return false;
 }
 function protectiveAvailable() {
   if (!liveControl()) return false;
@@ -339,8 +337,16 @@ function ackText(ack) {
   const confirmed = confirmedBackendAck(ack);
   if (!confirmed) return 'немає підтвердження Backend';
   const action = confirmed.action || confirmed.id || '';
-  const result = confirmed.ok === true ? 'OK' : 'ВІДМОВА';
+  const result = confirmed.ok === true ? 'ACK отримано · виконання не підтверджено' : 'ВІДМОВА';
   return (action ? action + ' · ' : '') + result;
+}
+function liveReceiptText(receipt) {
+  const r = receipt || {};
+  const accepted = r.accepted === true || r.stage === 'accepted' ? 'прийнято' : 'не підтверджено';
+  const delivered = r.delivered === true ? 'передано' : r.delivered === false ? 'не передано' : 'не підтверджено';
+  const executed = r.physical_execution === true ? 'підтверджено' :
+    r.physical_execution === false ? 'не виконано' : 'не підтверджено';
+  return `Backend: ${accepted} · Owner: ${delivered} · Фізичне виконання: ${executed}`;
 }
 function blockReasonText(view) {
   const reasons = (view && view.reasons) || [];
@@ -416,9 +422,9 @@ function renderLiveControlStrip() {
   if (ack) {
     const backendAck = confirmedBackendAck((state && state.ack) || view.ack || null);
     ack.textContent = ackText(backendAck);
-    ack.className = 'metric ' + (backendAck && backendAck.ok === true ? 'ok' : backendAck && backendAck.ok === false ? 'fault' : 'unknown');
+    ack.className = 'metric ' + (backendAck && backendAck.ok === false ? 'fault' : 'unknown');
   }
-  if (ackSub) ackSub.textContent = confirmedBackendAck(state && state.ack) ? 'Фактичний ACK від Backend' : 'Backend ще не повернув підтверджений ACK';
+  if (ackSub) ackSub.textContent = liveReceiptText(state && state.command_receipt);
 }
 function lockPhysicalControls() {
   const readonlyLocked = liveReadonly();
@@ -436,13 +442,24 @@ function lockPhysicalControls() {
       } else if (locked) node.disabled = true;
     });
   }
-  ['m-save', 'm-cycle-plan', 'lib-import', 'set-save-motion', 's-toggle', 's-apply', 's-release',
-    'btn-start', 'btn-pause', 'btn-resume', 'btn-cancel', 'btn-reset', 'm-plan-btn',
+  ['m-save', 'm-cycle-plan', 'lib-import', 'set-save-motion', 'm-plan-btn',
     'eng-open-brakes'].forEach(id => {
     const node = el(id);
     if (node && locked) node.disabled = true;
   });
+  if (readonlyLocked) {
+    ['s-toggle', 's-apply', 's-release', 'btn-start', 'btn-pause', 'btn-resume',
+      'btn-cancel', 'btn-reset'].forEach(id => { if (el(id)) el(id).disabled = true; });
+  }
   if (liveControl()) {
+    const gates = {
+      's-toggle': state && state.service ? 'SERVICE_OFF' : 'SERVICE_ON',
+      's-apply': 'APPLY', 's-release': 'RELEASE', 'btn-start': 'START',
+      'btn-pause': 'PAUSE', 'btn-resume': 'RESUME', 'btn-cancel': 'CANCEL', 'btn-reset': 'RESET'
+    };
+    Object.entries(gates).forEach(([id, action]) => {
+      if (el(id) && !commandPermitted(action)) el(id).disabled = true;
+    });
     const armedNow = state && state.armed === true;
     if (el('arm-toggle')) el('arm-toggle').disabled = armedNow ? !commandPermitted('DISARM') : !commandPermitted('ARM');
     ['stop-top', 'stop-bottom'].forEach(id => {
@@ -676,7 +693,7 @@ function renderHome() {
   el('h-mode').textContent = state.service ? 'SERVICE' : (PHASE_UK[state.phase] || state.phase || 'НЕВІДОМО');
   const confirmedAck = confirmedBackendAck(state.ack);
   el('h-phase').textContent = 'Фаза: ' + (state.phase || 'НЕВІДОМО') + (state.stop ? ' · STOP активний' : '') +
-    (confirmedAck ? ' · ACK ' + (confirmedAck.ok === true ? 'OK' : 'ВІДМОВА') : '');
+    (confirmedAck ? ' · ' + (liveControl() ? ackText(confirmedAck) : 'ACK ' + (confirmedAck.ok === true ? 'OK' : 'ВІДМОВА')) : '');
   renderLiveControlStrip();
   const speed = speedView();
   el('h-speed').textContent = speed.text;
@@ -707,6 +724,13 @@ function renderHome() {
   el('h-pos').className = 'metric ' + (state.fresh ? '' : 'stale');
   el('h-mission').textContent = plan && plan.mission ? plan.mission.name : 'Немає';
   el('h-mission-sub').textContent = plan && plan.mission ? plan.mission.type : 'Місію не обрано';
+  if (liveControl()) {
+    const leg = plan && Number.isInteger(plan.leg_index) && plan.leg_index >= 0
+      ? ' · Етап ' + (plan.leg_index + 1) : '';
+    el('h-mission-sub').textContent = plan
+      ? 'Етап місії: ' + (state.phase || 'Невідомо') + leg
+      : 'Перший маршрут: 0 → 2 → 0 м · не завантажено';
+  }
   el('h-target').textContent = plan ? fmt(plan.target_m, 2, 'м') : '—';
   el('h-dir').textContent = plan ? ('Напрямок: ' + ({FORWARD: 'вперед', BACKWARD: 'назад', HERE: 'на місці'}[plan.direction] || 'НЕВІДОМО')) : '—';
   const remain = plan && plan.distance_m;
@@ -1127,7 +1151,9 @@ function guardLiveControl(action) {
     notice('LIVE_CONTROL: ' + name + ' не виконано. Фізичне виконання не підтверджено. Потрібна незалежна аварійна зупинка.');
     return true;
   }
-  notice('LIVE_CONTROL: команду ' + action + ' не надіслано. Немає готовності до руху. ' + blockReasonText(handshakeView()));
+  const perm = state && state.command_permissions && state.command_permissions[name];
+  notice('LIVE_CONTROL: команду ' + action + ' не надіслано. ' +
+    ((perm && perm.reason) || blockReasonText(handshakeView())));
   return true;
 }
 
@@ -1140,11 +1166,8 @@ async function send(action) {
   try {
     const pending = await UgvAdapter.command(action);
     await refresh();
-    const ack = confirmedBackendAck((state && state.ack) || (pending && pending.ack));
     if (liveControl()) {
-      notice(ack
-        ? ('Команду ' + action + ' підтверджено Backend. ACK: ' + ackText(ack))
-        : ('Команду ' + action + ' надіслано. Підтвердженого ACK від Backend ще немає.'));
+      notice(action + ' · ' + liveReceiptText(pending));
     } else {
       notice('Команду ' + action + ' надіслано. Відображається підтверджений стан.');
     }
@@ -1278,7 +1301,7 @@ function bind() {
     }
     if (liveControl()) {
       ask(state.service ? 'Підтвердити вимкнення SERVICE?' : 'Підтвердити SERVICE MODE?',
-        'Service Mode у LIVE_CONTROL доступний лише при motion_ready. Моторний рух з цього екрана недоступний.',
+        'Service Mode у LIVE_CONTROL потребує окремого дозволу Backend. Моторний рух з цього екрана недоступний.',
         () => send(state.service ? 'SERVICE_OFF' : 'SERVICE_ON'));
       return;
     }

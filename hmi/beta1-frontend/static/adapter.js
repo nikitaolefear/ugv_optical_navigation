@@ -137,6 +137,7 @@ window.UgvAdapter = (() => {
   }
 
   const PROTECTIVE_ACTIONS = {STOP: true, DISARM: true};
+  const MOTION_ACTIONS = new Set(['ARM', 'START', 'RESUME', 'RELEASE']);
 
   function permissionOf(src, action) {
     const perms = src && src.command_permissions;
@@ -147,8 +148,7 @@ window.UgvAdapter = (() => {
 
   function protectiveActionAllowed(src, action) {
     const perm = permissionOf(src, action);
-    if (perm) return perm.allowed === true;
-    return !!(src && src.protective_command_available === true);
+    return !!(perm && perm.allowed === true && src.protective_command_available === true);
   }
 
   function protectiveChannelAvailable(src) {
@@ -165,9 +165,8 @@ window.UgvAdapter = (() => {
     if (looksLikeDemoFrame(src) || src.transport !== 'LIVE_CONTROL') return false;
     const perm = permissionOf(src, name);
     if (PROTECTIVE_ACTIONS[name]) return protectiveActionAllowed(src, name);
-    if (src.motion_ready !== true) return false;
-    if (perm) return perm.allowed === true;
-    return false;
+    return !!(perm && perm.allowed === true &&
+      (!MOTION_ACTIONS.has(name) || src.motion_ready === true));
   }
 
   function liveControlHandshake(data) {
@@ -253,8 +252,9 @@ window.UgvAdapter = (() => {
     if (liveControlCommandAllowed(name)) return;
     const hs = liveControlHandshake(lastState);
     const protective = !!PROTECTIVE_ACTIONS[name];
-    const code = protective ? 'protective_channel_unavailable'
-      : (useLiveControlFixtures() ? 'live_control_blocked' : 'physical_admission_unavailable');
+    const perm = permissionOf(lastState, name);
+    const code = (perm && perm.allowed === false && perm.reason) || (protective ? 'protective_channel_unavailable'
+      : (useLiveControlFixtures() ? 'live_control_blocked' : 'physical_admission_unavailable'));
     const err = fail(code, protective ? 503 : 409);
     err.action = name;
     err.handshake = hs;

@@ -305,6 +305,19 @@ test('STOP and DISARM follow protective channel, not motion_ready', async () => 
   assert.equal(context.window.UgvAdapter.confirmedAck({ok: true, action: 'STOP'}).ok, true);
   assert.equal(context.window.UgvAdapter.confirmedAck(null), null);
   assert.equal(context.window.UgvAdapter.confirmedAck({id: 'x'}), null);
+  backend.command_permissions.STOP = {allowed: false, reason: 'backend_refusal'};
+  delete backend.command_permissions.DISARM;
+  for (const action of ['PAUSE', 'CANCEL', 'APPLY', 'SERVICE_ON', 'SERVICE_OFF']) {
+    backend.command_permissions[action] = {allowed: true};
+  }
+  await context.window.UgvAdapter.state();
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('STOP'), false);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('DISARM'), false);
+  await assert.rejects(() => context.window.UgvAdapter.command('STOP'), /backend_refusal/);
+  for (const action of ['PAUSE', 'CANCEL', 'APPLY', 'SERVICE_ON', 'SERVICE_OFF']) {
+    assert.equal(context.window.UgvAdapter.liveControlCommandAllowed(action), true);
+  }
+  assert.equal(posts.length, 2);
 });
 
 test('current Cursor №2 contract keeps STOP and DISARM fail-closed', async () => {
