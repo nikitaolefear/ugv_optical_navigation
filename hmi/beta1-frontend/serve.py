@@ -10,6 +10,10 @@ URLs, or logs.
 LIVE_READONLY by default reads the real Backend. Local fixtures are used
 only when --fixtures is set. Operator writes, including STOP, are forwarded
 to Backend and rejected there as 409 readonly. Owner routes stay hidden.
+
+LIVE_CONTROL is a separate operator profile. Writes stay blocked until
+Backend and Owner publish an explicit handshake. Fixtures never grant
+physical readiness. DEMO frames are rejected in LIVE_CONTROL.
 """
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ HMI_FIXTURE = "nominal"
 HMI_FIXTURES = False
 BACKEND_LIVE = False
 FIXTURE_NAMES = ("nominal", "unknown", "stale", "fault", "unavailable")
+LIVE_CONTROL_FIXTURES = ("blocked", "unavailable", "stale")
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
 
@@ -53,7 +58,11 @@ def engineer_token():
 
 
 def live_readonly():
-    return HMI_PROFILE == "LIVE_READONLY" or BACKEND_LIVE
+    return HMI_PROFILE == "LIVE_READONLY" or (BACKEND_LIVE and HMI_PROFILE != "LIVE_CONTROL")
+
+
+def live_control():
+    return HMI_PROFILE == "LIVE_CONTROL"
 
 
 def probe_backend_live():
@@ -75,6 +84,9 @@ def probe_backend_live():
         data = json.loads(payload.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
         return
+    if HMI_PROFILE == "LIVE_CONTROL":
+        BACKEND_LIVE = False
+        return
     if isinstance(data, dict) and data.get("transport") == "LIVE_READONLY":
         BACKEND_LIVE = True
     elif isinstance(data, dict) and data.get("transport") == "DEMO":
@@ -82,14 +94,80 @@ def probe_backend_live():
 
 
 def use_fixtures():
-    return live_readonly() and HMI_FIXTURES
+    return (live_readonly() or live_control()) and HMI_FIXTURES
 
 
 def fixture_path(name=None):
+    if live_control():
+        chosen = name if name in LIVE_CONTROL_FIXTURES else HMI_FIXTURE
+        if chosen not in LIVE_CONTROL_FIXTURES:
+            chosen = "blocked"
+        return ROOT / "fixtures" / ("live-control-%s.json" % chosen)
     chosen = name if name in FIXTURE_NAMES else HMI_FIXTURE
     if chosen not in FIXTURE_NAMES:
         chosen = "nominal"
     return ROOT / "fixtures" / ("live-readonly-%s.json" % chosen)
+
+
+def looks_like_demo(data):
+    if not isinstance(data, dict):
+        return False
+    if data.get("transport") == "DEMO" or data.get("demo") is True:
+        return True
+    sources = {}
+    telemetry = data.get("telemetry")
+    if isinstance(telemetry, dict) and isinstance(telemetry.get("data"), dict):
+        sources = telemetry.get("data")
+    elif isinstance(data.get("data"), dict):
+        sources = data.get("data")
+    return any(isinstance(item, dict) and (item.get("demo") is True or item.get("source") == "DEMO")
+               for item in sources.values())
+
+
+def live_control_handshake_ready(data):
+    if not isinstance(data, dict) or looks_like_demo(data):
+        return False
+    if HMI_FIXTURES:
+        return False
+    if data.get("transport") != "LIVE_CONTROL":
+        return False
+    if data.get("fresh") is not True:
+        return False
+    dep = data.get("deployment") if isinstance(data.get("deployment"), dict) else {}
+    if dep.get("readonly") is True or dep.get("commands_blocked") is True:
+        return False
+    hs = data.get("handshake") if isinstance(data.get("handshake"), dict) else {}
+    if not hs and isinstance(data.get("live_control"), dict):
+        hs = data.get("live_control")
+    if not hs and isinstance(dep.get("live_control"), dict):
+        hs = dep.get("live_control")
+    backend_ready = hs.get("backend_ready") is True or dep.get("live_control_ready") is True or data.get("live_control_ready") is True
+    owner = {}
+    telemetry = data.get("telemetry") if isinstance(data.get("telemetry"), dict) else {}
+    sources = telemetry.get("data") if isinstance(telemetry.get("data"), dict) else {}
+    if isinstance(sources.get("owner"), dict):
+        owner = sources.get("owner")
+    owner_ready = hs.get("owner_ready") is True or data.get("owner_ready") is True or owner.get("live_control_ready") is True
+    return bool(backend_ready and owner_ready)
+
+
+def probe_live_control_handshake():
+    if not live_control() or HMI_FIXTURES:
+        return False
+    headers = {}
+    token = operator_token()
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    try:
+        conn = http.client.HTTPConnection(BACKEND_HOST, BACKEND_PORT, timeout=2)
+        conn.request("GET", "/api/beta1/state", headers=headers)
+        resp = conn.getresponse()
+        payload = resp.read()
+        conn.close()
+        data = json.loads(payload.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        return False
+    return live_control_handshake_ready(data)
 
 
 def cookie_value(header, name):
@@ -148,34 +226,44 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/hmi/profile" and self.command == "GET":
             probe_backend_live()
             fixtures = use_fixtures()
+            handshake = probe_live_control_handshake() if live_control() and not fixtures else False
+            commands_allowed = (not live_readonly()) and (not live_control() or handshake)
             self._json(200, {
                 "profile": HMI_PROFILE,
                 "fixture": HMI_FIXTURE if fixtures else None,
                 "role": "observer" if live_readonly() else "operator",
-                "commands_allowed": not live_readonly(),
+                "commands_allowed": commands_allowed,
                 "data_source": (
                     "LOCAL_FIXTURE" if fixtures
+                    else "BACKEND_LIVE_CONTROL" if live_control()
                     else "BACKEND_LIVE_READONLY" if live_readonly()
                     else "LOCAL_DEMO_BACKEND"
                 ),
-                "cursor2_adapter": "READY" if live_readonly() and not fixtures else (
-                    "LOCAL_FIXTURE" if fixtures else "DEMO"
+                "cursor2_adapter": (
+                    "LOCAL_FIXTURE" if fixtures
+                    else "HANDSHAKE_REQUIRED" if live_control()
+                    else "READY" if live_readonly()
+                    else "DEMO"
                 ),
                 "temporary_assumption": fixtures,
                 "backend": "127.0.0.1:%s" % BACKEND_PORT if not fixtures else None,
+                "handshake_ready": handshake if live_control() else None,
             })
             return True
         if path == "/hmi/engineering/session" and self.command == "GET":
             self._json(200, {
                 "authorized": self._session_ok(),
-                "engineer_login_available": bool(engineer_token()) and not live_readonly(),
+                "engineer_login_available": bool(engineer_token()) and not live_readonly() and not live_control(),
                 "role": "engineer" if self._session_ok() else "operator"
             })
             return True
         if path == "/hmi/engineering/login" and self.command == "POST":
-            if live_readonly() or not self._loopback():
-                self._json(503 if live_readonly() else 403, {
-                    "error": {"code": "readonly" if live_readonly() else "forbidden"}
+            if live_readonly() or live_control() or not self._loopback():
+                blocked = live_readonly() or live_control()
+                self._json(503 if blocked else 403, {
+                    "error": {"code": "readonly" if live_readonly() else (
+                        "live_control_blocked" if live_control() else "forbidden"
+                    )}
                 })
                 return True
             body = self._read_json()
@@ -241,9 +329,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return
             if use_fixtures():
                 if urlsplit(self.path).path.startswith("/api/beta1/engineering"):
-                    self._json(503, {"error": {"code": "readonly"}})
+                    self._json(503, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
                     return
-                self._json(409, {"error": {"code": "readonly"}})
+                self._json(409, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
+                return
+            if live_control() and not probe_live_control_handshake():
+                self._json(409, {"error": {"code": "handshake_required"}})
                 return
             self.proxy()
             return
@@ -255,7 +346,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._json(409, {"error": {"code": "readonly"}})
             return
         if parsed.path.startswith("/api/beta1/engineering"):
-            self._json(503, {"error": {"code": "readonly"}})
+            self._json(503, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
             return
         if parsed.path in ("/api/beta1/state", "/api/beta1/telemetry"):
             path = fixture_path()
@@ -271,7 +362,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if parsed.path.startswith("/api/beta1/missions") or parsed.path.startswith("/api/beta1/logs/"):
             self._json(200, [])
             return
-        self._json(409, {"error": {"code": "readonly"}})
+        self._json(409, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
 
     def proxy(self):
         parsed = urlsplit(self.path)
@@ -300,12 +391,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'{"error":{"code":"backend_unavailable"}}')
             return
-        if live_readonly() and payload:
+        if (live_readonly() or live_control()) and payload:
             try:
                 data = json.loads(payload.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError):
                 data = None
-            if isinstance(data, dict) and (data.get("transport") == "DEMO" or data.get("demo") is True):
+            if isinstance(data, dict) and looks_like_demo(data):
                 self._json(503, {"error": {"code": "demo_substitution_forbidden"}})
                 conn.close()
                 return
@@ -329,17 +420,27 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--profile", default=os.environ.get("UGV_HMI_PROFILE", "DEMO"),
-                        choices=["DEMO", "LIVE_READONLY", "live-readonly", "demo"])
-    parser.add_argument("--fixture", default=os.environ.get("UGV_HMI_FIXTURE", "nominal"),
-                        choices=list(FIXTURE_NAMES))
+                        choices=["DEMO", "LIVE_READONLY", "live-readonly", "demo",
+                                 "LIVE_CONTROL", "live-control"])
+    parser.add_argument("--fixture", default=os.environ.get("UGV_HMI_FIXTURE", ""),
+                        choices=[""] + list(FIXTURE_NAMES) + list(LIVE_CONTROL_FIXTURES))
     parser.add_argument("--fixtures", action="store_true",
                         default=os.environ.get("UGV_HMI_FIXTURES", "").strip() in {"1", "true", "TRUE", "yes"},
-                        help="Serve local LIVE_READONLY fixtures instead of Backend")
+                        help="Serve local LIVE_READONLY or LIVE_CONTROL fixtures instead of Backend")
     parser.add_argument("--backend-port", type=int, default=None)
     args = parser.parse_args()
     global HMI_PROFILE, HMI_FIXTURE, HMI_FIXTURES, BACKEND_PORT
-    HMI_PROFILE = "LIVE_READONLY" if str(args.profile).upper().replace("-", "_") == "LIVE_READONLY" else "DEMO"
-    HMI_FIXTURE = args.fixture
+    profile_key = str(args.profile).upper().replace("-", "_")
+    if profile_key == "LIVE_CONTROL":
+        HMI_PROFILE = "LIVE_CONTROL"
+    elif profile_key == "LIVE_READONLY":
+        HMI_PROFILE = "LIVE_READONLY"
+    else:
+        HMI_PROFILE = "DEMO"
+    if args.fixture:
+        HMI_FIXTURE = args.fixture
+    else:
+        HMI_FIXTURE = "blocked" if HMI_PROFILE == "LIVE_CONTROL" else "nominal"
     HMI_FIXTURES = bool(args.fixtures)
     if args.backend_port:
         BACKEND_PORT = args.backend_port
@@ -348,8 +449,13 @@ def main():
     os.chdir(ROOT)
     with ReuseServer((args.host, args.port), Handler) as httpd:
         print("UGV HMI Beta 1.0: http://%s:%s/" % (args.host, args.port), flush=True)
-        if use_fixtures():
+        if use_fixtures() and live_control():
+            print("Profile LIVE_CONTROL: local fixtures only, commands blocked, Pi not used", flush=True)
+        elif use_fixtures():
             print("Profile LIVE_READONLY: local fixtures only, commands blocked, Pi not used", flush=True)
+        elif live_control():
+            print("Profile LIVE_CONTROL: proxy /api/beta1 -> http://%s:%s/api/beta1, commands blocked until Backend/Owner handshake" % (
+                BACKEND_HOST, BACKEND_PORT), flush=True)
         elif live_readonly():
             print("Profile LIVE_READONLY: proxy /api/beta1 -> http://%s:%s/api/beta1, commands blocked" % (
                 BACKEND_HOST, BACKEND_PORT), flush=True)

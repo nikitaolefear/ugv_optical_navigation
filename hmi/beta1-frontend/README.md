@@ -1,10 +1,9 @@
-# UGV №1 — Web HMI Beta 1.0 · DEMO і LIVE_READONLY
+# UGV №1 — Web HMI Beta 1.0 · DEMO, LIVE_READONLY і LIVE_CONTROL
 
-Сенсорний інтерфейс оператора зі збереженими розділами Beta 1.0 і окремим
-профілем перегляду фізичної телеметрії.
+Сенсорний інтерфейс оператора зі збереженими розділами Beta 1.0, профілем
+перегляду фізичної телеметрії та окремим профілем LIVE Control.
 
-Інтеграційна гілка: `integration/ugv-beta1-live-readonly`.
-Бази: DEMO `d63a230`, installer `e5db153`, Frontend `2a20a6e`, адаптер `9805887`.
+База цієї гілки: `integration/ugv-beta1-power-telemetry` @ `1c12e2f`.
 У main не зливалось. Raspberry Pi не змінювався.
 
 ## Профілі
@@ -13,8 +12,10 @@
 |---|---|---|---|
 | DEMO | ОПЕРАТОР | локальний Backend `/api/beta1` | як у чинному DEMO; після STOP SERVICE дає `stop_latched`, скидання лише підтвердженим RESET |
 | LIVE_READONLY | СПОСТЕРІГАЧ | фізичне live-джерело · Owner через Backend `/api/beta1` | усі фізичні команди, включно зі STOP, заблоковано |
+| LIVE_CONTROL | ОПЕРАТОР | Backend і Owner через `/api/beta1` після handshake | усі фізичні команди заблоковано, доки Backend і Owner не підтвердять готовність |
 
 Fixtures у `fixtures/` лишаються лише для локальних перевірок: `serve.py --fixtures`.
+Вони не є LIVE-підключенням і не підтверджують фізичну готовність.
 
 ## LIVE_READONLY
 
@@ -31,6 +32,27 @@ ESC №2 і ESC №3 показуються як окремі канали, бе
 
 STOP лишається видимим як фізичний статус і на ровер не надсилається.
 
+## LIVE_CONTROL
+
+Окремий профіль. Не плутати з DEMO і LIVE_READONLY.
+
+Підготовлено інтерфейс:
+- ARM / DISARM
+- START / PAUSE / RESUME
+- STOP / RESET STOP
+- Service Mode
+- місії за координатами прямолінійного коридору
+- готовність до руху
+- причини блокування
+- підтвердження небезпечних команд
+- фактичний ACK від Backend
+
+Рух лише прямолінійний, уперед або назад. Зміна напрямку лише після повної зупинки.
+
+Поки Cursor №2 не опублікував контракт LIVE Control, команди лишаються
+заблокованими. UI показує причини. Симуляційна готовність не підставляється.
+Припущення полів handshake: `fixtures/LIVE-CONTROL-ASSUMPTIONS.md`.
+
 ## Запуск LIVE_READONLY проти локального Backend
 
 Спочатку Backend LIVE_READONLY і адаптер, потім:
@@ -45,6 +67,25 @@ python serve.py --host 127.0.0.1 --port 8765 --profile LIVE_READONLY
 python serve.py --host 127.0.0.1 --port 8766 --profile LIVE_READONLY --fixtures --fixture unknown
 ```
 
+## Запуск LIVE_CONTROL
+
+Профіль вмикається окремо. Чинні DEMO і LIVE_READONLY не змінюються.
+
+```powershell
+python serve.py --host 127.0.0.1 --port 8767 --profile LIVE_CONTROL
+```
+
+Або в UI: Налаштування → Система → профіль `LIVE_CONTROL`.
+
+Локальна перевірка без Backend LIVE Control:
+
+```powershell
+python serve.py --host 127.0.0.1 --port 8768 --profile LIVE_CONTROL --fixtures --fixture blocked
+```
+
+Якщо локальний Backend ще в DEMO або LIVE_READONLY, LIVE_CONTROL показує
+блокування і не надсилає фізичні команди.
+
 ## Перевірки
 
 ```powershell
@@ -52,10 +93,13 @@ node --test hmi/beta1-frontend/tests/power-status.test.cjs
 node --test hmi/beta1-frontend/tests/live-readonly.test.cjs
 node --test hmi/beta1-frontend/tests/adapter-readonly.test.cjs
 node --test hmi/beta1-frontend/tests/power-telemetry.test.cjs
+node --test hmi/beta1-frontend/tests/live-control.test.cjs
 ```
 
 ## Межі
 
 - Frontend не викликає `/api/beta1/owner/*`.
 - Автентифікацію Backend не обходити.
-- Fixtures не є LIVE-підключенням.
+- Fixtures не є LIVE-підключенням і не є handshake.
+- Симуляція не підтверджує фізичний стан.
+- На Raspberry Pi у цьому вікні не встановлювати.

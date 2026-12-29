@@ -1,0 +1,62 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Локальний fixture LIVE_CONTROL: Backend/Owner UNAVAILABLE. Симуляційна готовність не підставляється.",
+  "transport": "LIVE_CONTROL",
+  "phase": "IDLE",
+  "service": false,
+  "stop": null,
+  "armed": null,
+  "brake": null,
+  "confirmed_brake": null,
+  "pwm_us": null,
+  "fresh": false,
+  "age_ms": null,
+  "traction_allowed": null,
+  "engineering_active": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "handshake": {"backend_ready": false, "owner_ready": false, "contract": "missing"},
+  "deployment": {
+    "commands_blocked": true,
+    "live_confirmed": false,
+    "live_drive_deployed": false,
+    "live_control_ready": false
+  },
+  "block_reasons": [
+    "Backend LIVE Control недоступний.",
+    "Owner недоступний.",
+    "Фізичні команди заблоковано."
+  ],
+  "profile": {
+    "map_id": "ugv1-physical-markers-23-24-25",
+    "min_m": 0,
+    "max_m": 6,
+    "markers": [
+      {"id": 23, "m": 3.0},
+      {"id": 24, "m": 4.04537},
+      {"id": 25, "m": 5.08802}
+    ],
+    "defaults": {}
+  },
+  "defaults": {},
+  "plan": null,
+  "log": {"enabled": false, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "UNAVAILABLE"},
+    "vesc_c": {"status": "UNAVAILABLE"},
+    "vesc_d": {"status": "UNAVAILABLE"}
+  },
+  "telemetry": {
+    "position_m": null,
+    "speed_mps": null,
+    "armed": null,
+    "stopped": null,
+    "data": {
+      "owner": {"status": "UNAVAILABLE", "live_control_ready": false},
+      "safety": {"status": "UNAVAILABLE", "stop": null},
+      "pixhawk": {"status": "UNAVAILABLE"}
+    }
+  }
+}

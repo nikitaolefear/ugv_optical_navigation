@@ -1,0 +1,105 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Локальний fixture LIVE_CONTROL. Не є handshake Backend/Owner і не дає готовності до руху. Команди лишаються заблокованими.",
+  "transport": "LIVE_CONTROL",
+  "phase": "IDLE",
+  "service": false,
+  "stop": true,
+  "armed": false,
+  "brake": "APPLY",
+  "confirmed_brake": "APPLY",
+  "pwm_us": null,
+  "fresh": true,
+  "age_ms": 42,
+  "traction_allowed": false,
+  "engineering_active": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "live_control_ready": false,
+  "owner_ready": false,
+  "handshake": {
+    "backend_ready": false,
+    "owner_ready": false,
+    "contract": "missing"
+  },
+  "deployment": {
+    "readonly": false,
+    "commands_blocked": true,
+    "live_confirmed": false,
+    "live_drive_deployed": false,
+    "live_control_ready": false
+  },
+  "block_reasons": [
+    "Немає контракту LIVE Control від Cursor №2.",
+    "Backend ще не опублікував handshake LIVE_CONTROL.",
+    "Owner не підтвердив готовність до фізичних команд."
+  ],
+  "profile": {
+    "map_id": "ugv1-physical-markers-23-24-25",
+    "min_m": 0,
+    "max_m": 6,
+    "markers": [
+      {"id": 23, "m": 3.0},
+      {"id": 24, "m": 4.04537},
+      {"id": 25, "m": 5.08802}
+    ],
+    "limits": {
+      "forward_mps": [0.01, 1],
+      "reverse_mps": [0.01, 1],
+      "accel_mps2": [0.01, 1],
+      "decel_mps2": [0.01, 1],
+      "tolerance_m": [0.01, 0.2]
+    },
+    "defaults": {
+      "forward_mps": 0.05,
+      "reverse_mps": 0.05,
+      "accel_mps2": 0.05,
+      "decel_mps2": 0.05,
+      "tolerance_m": 0.05
+    }
+  },
+  "defaults": {
+    "forward_mps": 0.05,
+    "reverse_mps": 0.05,
+    "accel_mps2": 0.05,
+    "decel_mps2": 0.05,
+    "tolerance_m": 0.05
+  },
+  "plan": null,
+  "stats": {},
+  "log": {"enabled": true, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "UNKNOWN", "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE"},
+    "vesc_c": {"status": "UNKNOWN", "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE"},
+    "vesc_d": {"status": "UNKNOWN", "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE"}
+  },
+  "telemetry": {
+    "position_m": null,
+    "speed_mps": null,
+    "armed": false,
+    "stopped": true,
+    "safe": false,
+    "localized": null,
+    "oriented": null,
+    "inhibit": null,
+    "watchdog_ok": null,
+    "estop": null,
+    "brake": "APPLY",
+    "pwm_l_us": null,
+    "pwm_r_us": null,
+    "data": {
+      "battery": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN"},
+      "vesc_c": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN"},
+      "vesc_d": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN"},
+      "externalnav": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN", "localized": null, "position_m": null},
+      "camera": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN", "stream": false},
+      "pixhawk": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN", "heartbeat": null, "mode": null, "ekf3": null},
+      "owner": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN", "heartbeat": false, "live_control_ready": false},
+      "safety": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN", "stop": true, "inhibit": null},
+      "traction": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN", "allowed": false},
+      "brakes": {"ts_ms": 1, "fresh": true, "age_ms": 42, "source": "LIVE_CONTROL_FIXTURE", "status": "UNKNOWN", "command": "APPLY", "pwm_is_proof": false, "mechanical_state": "UNKNOWN"}
+    }
+  }
+}

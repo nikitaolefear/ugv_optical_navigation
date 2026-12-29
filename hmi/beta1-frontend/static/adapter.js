@@ -33,17 +33,27 @@ window.UgvAdapter = (() => {
   function adoptLive(data) {
     if (!backendLooksLive(data)) return;
     const apiProfile = profileApi();
+    if (apiProfile && apiProfile.isLiveControl && apiProfile.isLiveControl()) return;
     if (apiProfile && typeof apiProfile.adoptBackendTransport === 'function') {
       apiProfile.adoptBackendTransport('LIVE_READONLY');
     }
   }
+  function isLiveControl() {
+    const apiProfile = profileApi();
+    if (apiProfile && apiProfile.isLiveControl && apiProfile.isLiveControl()) return true;
+    return !!(lastState && (lastState.hmi_profile === 'LIVE_CONTROL' || lastState.transport === 'LIVE_CONTROL'));
+  }
   function isLiveReadonly() {
+    if (isLiveControl()) return false;
     const apiProfile = profileApi();
     if (apiProfile && apiProfile.isLiveReadonly()) return true;
     return backendLooksLive(lastState);
   }
   function useLocalFixtures() {
-    return isLiveReadonly() && hmi().dataSource === 'LOCAL_FIXTURE';
+    return (isLiveReadonly() || isLiveControl()) && hmi().dataSource === 'LOCAL_FIXTURE';
+  }
+  function useLiveControlFixtures() {
+    return isLiveControl() && hmi().dataSource === 'LOCAL_FIXTURE';
   }
 
   const ERROR_UK = {
@@ -60,9 +70,13 @@ window.UgvAdapter = (() => {
     cycle_unavailable: 'Багатоциклова місія доступна лише в ізольованому DEMO.',
     live_readonly: 'LIVE_READONLY: фізичні команди заблоковано. Показано лише стан.',
     readonly: 'LIVE_READONLY: команди, включно зі STOP, заблоковано профілем.',
+    live_control_blocked: 'LIVE_CONTROL: фізичні команди заблоковано до handshake Backend і Owner.',
+    handshake_required: 'LIVE_CONTROL: немає підтвердженого handshake Backend і Owner. Команда не надсилається.',
+    direction_change_requires_stop: 'Зміна напрямку дозволена лише після повної зупинки.',
     unauthorized: 'Потрібна автентифікація. Обхід cookie чи токена заборонений.',
-    demo_substitution_forbidden: 'LIVE_READONLY відхилив DEMO-кадр. Симуляційні значення не підставляються.',
-    fixture_unavailable: 'Локальний fixture LIVE_READONLY недоступний.',
+    demo_substitution_forbidden: 'Симуляційний DEMO-кадр відхилено. Симуляція не є підтвердженням фізичного стану.',
+    fixture_unavailable: 'Локальний fixture недоступний.',
+    transport_unavailable: 'Backend LIVE Control ще не готовий. Транспорт LIVE не розгорнуто.',
     http_401: 'Потрібен операторський токен.',
     http_403: 'Немає доступу для ролі оператора.',
     http_404: 'Запис не знайдено.',
@@ -109,7 +123,99 @@ window.UgvAdapter = (() => {
     return state;
   }
 
-  async function loadFixture() {
+  function ownerBlock(code, uk) {
+    return {code, uk};
+  }
+
+  function liveControlHandshake(data) {
+    const reasons = [];
+    const src = data || lastState;
+    if (useLiveControlFixtures()) {
+      reasons.push(ownerBlock('fixture', 'Локальний fixture LIVE Control не є handshake Backend/Owner і не дає готовності до руху.'));
+    }
+    if (!src) {
+      reasons.push(ownerBlock('backend_missing', 'Немає відповіді Backend. Готовність до руху не підтверджено.'));
+      return {ready: false, reasons, ack: null, backendReady: false, ownerReady: false};
+    }
+    if (looksLikeDemoFrame(src)) {
+      reasons.push(ownerBlock('demo', 'Отримано DEMO-кадр. Симуляція не підтверджує фізичний стан.'));
+    }
+    if (src.transport === 'LIVE_READONLY' || (src.deployment && src.deployment.readonly === true)) {
+      reasons.push(ownerBlock('readonly', 'Backend зараз у LIVE_READONLY. Це не профіль LIVE Control і не дозвіл на команди.'));
+    }
+    if (src.transport && src.transport !== 'LIVE_CONTROL' && src.transport !== 'LIVE_READONLY' && src.transport !== 'DEMO') {
+      reasons.push(ownerBlock('transport', 'Транспорт Backend не є LIVE_CONTROL: ' + src.transport + '.'));
+    }
+    if (!src.transport || src.transport === 'DEMO') {
+      reasons.push(ownerBlock('backend_profile', 'Backend LIVE Control ще не готовий або не опублікував transport=LIVE_CONTROL.'));
+    } else if (src.transport !== 'LIVE_CONTROL') {
+      reasons.push(ownerBlock('backend_profile', 'Потрібен transport=LIVE_CONTROL від Backend. Поточний транспорт: ' + src.transport + '.'));
+    }
+    const dep = src.deployment && typeof src.deployment === 'object' ? src.deployment : {};
+    const hs = (src.handshake && typeof src.handshake === 'object') ? src.handshake
+      : (src.live_control && typeof src.live_control === 'object') ? src.live_control
+        : (dep.live_control && typeof dep.live_control === 'object') ? dep.live_control
+          : {};
+    const backendReady = hs.backend_ready === true || dep.live_control_ready === true || src.live_control_ready === true;
+    const ownerReady = hs.owner_ready === true || src.owner_ready === true ||
+      (src.telemetry && src.telemetry.data && src.telemetry.data.owner &&
+        src.telemetry.data.owner.live_control_ready === true);
+    if (!backendReady) {
+      reasons.push(ownerBlock('backend_handshake', 'Немає підтвердженого handshake Backend LIVE Control. Команди не вмикаються «на майбутнє».'));
+    }
+    if (!ownerReady) {
+      reasons.push(ownerBlock('owner_handshake', 'Немає підтвердженої готовності Owner. Симуляційна або відсутня готовність не підставляється.'));
+    }
+    if (dep.commands_blocked === true) {
+      reasons.push(ownerBlock('commands_blocked', 'Backend повідомив commands_blocked=true.'));
+    }
+    if (dep.live_drive_deployed === false && backendReady) {
+      reasons.push(ownerBlock('drive_not_deployed', 'Backend не підтвердив live_drive_deployed.'));
+    }
+    if (src.fresh !== true) {
+      reasons.push(ownerBlock('stale', 'Кадр не свіжий. Фізичний стан не підтверджено.'));
+    }
+    if (Array.isArray(src.block_reasons)) {
+      src.block_reasons.forEach(item => {
+        if (typeof item === 'string') reasons.push(ownerBlock('backend', item));
+        else if (item && (item.uk || item.reason)) reasons.push(ownerBlock(item.code || 'backend', item.uk || item.reason));
+      });
+    }
+    const ready = reasons.length === 0 && backendReady && ownerReady && !useLiveControlFixtures();
+    return {
+      ready,
+      reasons,
+      ack: src.ack || null,
+      backendReady,
+      ownerReady,
+      motionReady: ready && src.armed === true && src.stop !== true && src.service !== true
+    };
+  }
+
+  function rejectIfLiveControlBlocked(action) {
+    if (!isLiveControl()) return;
+    const hs = liveControlHandshake(lastState);
+    if (hs.ready) return;
+    const err = fail(useLiveControlFixtures() ? 'live_control_blocked' : 'handshake_required', 409);
+    err.action = action || '';
+    err.handshake = hs;
+    throw err;
+  }
+
+  function normalizeLiveControlState(data) {
+    if (looksLikeDemoFrame(data)) throw fail('demo_substitution_forbidden', 503);
+    const state = Object.assign({}, data);
+    state.hmi_profile = 'LIVE_CONTROL';
+    state.cycle_supported = false;
+    state.data_source = hmi().dataSource;
+    state.temporary_assumption = data.temporary_assumption === true || useLiveControlFixtures();
+    const hs = liveControlHandshake(state);
+    state.handshake_view = hs;
+    state.commands_blocked = !hs.ready;
+    return state;
+  }
+
+  async function loadReadonlyFixture() {
     const name = (hmi().fixture || 'nominal');
     let response;
     try {
@@ -131,13 +237,41 @@ window.UgvAdapter = (() => {
     return lastState;
   }
 
+  async function loadLiveControlFixture() {
+    const name = (hmi().fixture || 'blocked');
+    let response;
+    try {
+      response = await fetch('fixtures/live-control-' + name + '.json', {cache: 'no-store'});
+    } catch (_) {
+      mode = 'FIXTURE_DOWN';
+      lastError = 'Локальний fixture LIVE_CONTROL недоступний.';
+      throw fail('fixture_unavailable', 503);
+    }
+    if (!response.ok) {
+      mode = 'FIXTURE_DOWN';
+      lastError = 'Локальний fixture LIVE_CONTROL недоступний.';
+      throw fail('fixture_unavailable', 503);
+    }
+    const data = await response.json();
+    lastState = normalizeLiveControlState(data);
+    mode = 'LIVE_CONTROL';
+    lastError = '';
+    return lastState;
+  }
+
+  async function loadFixture() {
+    return useLiveControlFixtures() ? loadLiveControlFixture() : loadReadonlyFixture();
+  }
+
   async function api(path, options) {
     const method = ((options && options.method) || 'GET').toUpperCase();
     if (isLiveReadonly() && method !== 'GET') rejectIfReadonly(path);
+    if (isLiveControl() && method !== 'GET') rejectIfLiveControlBlocked(path);
     if (useLocalFixtures()) {
       if (path === '/state' || path === '/telemetry') return loadFixture();
       if (path.indexOf('/missions') === 0) return [];
       if (path.indexOf('/logs/') === 0) return [];
+      if (isLiveControl()) rejectIfLiveControlBlocked(path);
       rejectIfReadonly(path);
     }
     const headers = Object.assign({'Accept': 'application/json'}, options && options.headers || {});
@@ -174,6 +308,12 @@ window.UgvAdapter = (() => {
     if (isLiveReadonly()) {
       lastState = path === '/state' || path === '/telemetry' ? normalizeLiveState(data) : lastState;
       mode = 'LIVE_READONLY';
+      lastError = '';
+      return path === '/state' || path === '/telemetry' ? lastState : data;
+    }
+    if (isLiveControl()) {
+      lastState = path === '/state' || path === '/telemetry' ? normalizeLiveControlState(data) : lastState;
+      mode = 'LIVE_CONTROL';
       lastError = '';
       return path === '/state' || path === '/telemetry' ? lastState : data;
     }
@@ -214,16 +354,47 @@ window.UgvAdapter = (() => {
     return {mission: body, target_m: target, distance_m: distance, direction};
   }
 
+  function currentMotionDirection() {
+    const t = lastState && lastState.telemetry;
+    if (!t) return null;
+    if (typeof t.speed_mps === 'number' && t.speed_mps > 0.01) return 'FORWARD';
+    if (typeof t.speed_mps === 'number' && t.speed_mps < -0.01) return 'BACKWARD';
+    return null;
+  }
+
+  function fullyStopped() {
+    const t = lastState && lastState.telemetry;
+    if (!lastState || lastState.fresh !== true) return false;
+    if (t && t.stopped === true) return true;
+    if (t && typeof t.speed_mps === 'number' && Math.abs(t.speed_mps) <= 0.01 && t.stopped !== false) return true;
+    return lastState.phase === 'IDLE' || lastState.phase === 'READY' || lastState.phase === 'STOPPED' || lastState.phase === 'COMPLETE';
+  }
+
+  function assertDirectionAllowed(body) {
+    if (!isLiveControl()) return;
+    let preview;
+    try { preview = previewPlan(body); } catch (_) { return; }
+    const moving = currentMotionDirection();
+    if (!moving || !preview.direction || preview.direction === 'HERE' || preview.direction === moving) return;
+    if (!fullyStopped()) throw fail('direction_change_requires_stop', 409);
+  }
+
   return {
     TOKEN_KEY, PHYSICAL_COMMANDS, probe, setToken, token, profile, errorText,
     getMode: () => mode,
     getError: () => lastError,
     hmiProfile: hmi,
     isLiveReadonly,
+    isLiveControl,
     useLocalFixtures,
-    commandsAllowed: () => !isLiveReadonly(),
+    liveControlHandshake: () => liveControlHandshake(lastState),
+    commandsAllowed: () => {
+      if (isLiveReadonly()) return false;
+      if (isLiveControl()) return liveControlHandshake(lastState).ready === true;
+      return true;
+    },
     isPhysicalCommand: (action) => PHYSICAL_COMMANDS.includes(String(action || '').toUpperCase()),
-    isDemo: () => !isLiveReadonly() && (!lastState || lastState.transport === 'DEMO'),
+    isDemo: () => !isLiveReadonly() && !isLiveControl() && (!lastState || lastState.transport === 'DEMO'),
     async state() {
       lastState = useLocalFixtures() ? await loadFixture() : await api('/state');
       adoptLive(lastState);
@@ -232,18 +403,23 @@ window.UgvAdapter = (() => {
     async telemetry() { return useLocalFixtures() ? loadFixture() : api('/telemetry'); },
     async command(action) {
       rejectIfReadonly(action);
+      rejectIfLiveControlBlocked(action);
       return api('/commands', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action})});
     },
     async plan(body) {
       rejectIfReadonly('PLAN');
+      rejectIfLiveControlBlocked('PLAN');
+      assertDirectionAllowed(body);
       return api('/plan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async cyclePlan(body) {
       rejectIfReadonly('CYCLE_PLAN');
+      rejectIfLiveControlBlocked('CYCLE_PLAN');
       return api('/cycle/plan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async defaultsPut(body) {
       rejectIfReadonly('DEFAULTS');
+      rejectIfLiveControlBlocked('DEFAULTS');
       return api('/defaults', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async missions(q) {
@@ -253,19 +429,23 @@ window.UgvAdapter = (() => {
     },
     async missionSave(body, id) {
       rejectIfReadonly('MISSION_SAVE');
+      rejectIfLiveControlBlocked('MISSION_SAVE');
       if (id) return api('/missions/' + encodeURIComponent(id), {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
       return api('/missions', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async missionCopy(id) {
       rejectIfReadonly('MISSION_COPY');
+      rejectIfLiveControlBlocked('MISSION_COPY');
       return api('/missions/' + encodeURIComponent(id) + '/copy', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
     },
     async missionDelete(id) {
       rejectIfReadonly('MISSION_DELETE');
+      rejectIfLiveControlBlocked('MISSION_DELETE');
       return api('/missions/' + encodeURIComponent(id), {method: 'DELETE'});
     },
     async missionImport(body) {
       rejectIfReadonly('MISSION_IMPORT');
+      rejectIfLiveControlBlocked('MISSION_IMPORT');
       return api('/missions/import', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     },
     async logs(level, query) {
