@@ -159,7 +159,8 @@ test('LIVE_READONLY contract: null speed is unknown, zero is 0.00, ESC stays ind
   assert.equal(unknownSpeed.el('h-pixhawk').textContent, 'CONNECTED');
   assert.match(unknownSpeed.el('h-pixhawk-sub').textContent, /режим FC: HOLD/);
   assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC Telemetry/);
-  assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC канал 2/);
+  assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC №2/);
+  assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC №3/);
   assert.match(unknownSpeed.el('tel-esc').innerHTML, /68\.31/);
   assert.match(unknownSpeed.el('tel-esc').innerHTML, /ESC_TELEMETRY_1_TO_4/);
   assert.doesNotMatch(unknownSpeed.el('tel-esc').innerHTML, /C · лівий · ID 2|D · правий · ID 1/);
