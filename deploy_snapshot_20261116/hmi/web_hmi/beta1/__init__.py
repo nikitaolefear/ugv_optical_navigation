@@ -12,7 +12,27 @@ from .journal import Journal
 from .engineering import Engineering
 
 
-ALLOWED_TRANSPORTS = {"DEMO", "LIVE_READONLY"}
+ALLOWED_TRANSPORTS = {"DEMO", "LIVE_READONLY", "LIVE_CONTROL"}
+PROTECTIVE_ACTIONS = {"STOP", "DISARM"}
+LIVE_CONTROL_ACTIONS = (
+    "STOP", "DISARM", "ARM", "START", "PAUSE", "RESUME", "RESET",
+    "SERVICE_ON", "SERVICE_OFF", "APPLY", "RELEASE", "CANCEL",
+)
+
+
+def live_control_contract():
+    """Local admission contract; no physical command channel is bound."""
+    return dict(
+        motion_ready=False,
+        protective_command_available=False,
+        handshake=dict(backend_ready=True, owner_ready=False),
+        command_permissions={
+            action: dict(allowed=False, reason=("protective_channel_unavailable"
+                                                if action in PROTECTIVE_ACTIONS
+                                                else "physical_admission_unavailable"))
+            for action in LIVE_CONTROL_ACTIONS
+        },
+    )
 
 
 def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycles=False):
@@ -28,7 +48,8 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
         from .demo_cycles import DemoCycleController
         c = DemoCycleController(profile, journal.emit, transport=transport)
     else:
-        c = Controller(profile, journal.emit, transport=transport)
+        c = Controller(profile, journal.emit,
+                       transport="LIVE_READONLY" if transport == "LIVE_CONTROL" else transport)
     eng = c.eng = Engineering(c, root)
     if restart:
         c.last_stop_diagnostic = journal.last_stop()
@@ -57,6 +78,11 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
         check(g.role, "unauthorized", 401)
         check((g.role == "simulator") == request.path.startswith("/api/beta1/owner/"),
               "forbidden", 403)
+        if transport == "LIVE_CONTROL":
+            check(not request.path.startswith("/api/beta1/owner/"), "owner_channel_unavailable", 503)
+            if request.method not in ("GET", "HEAD"):
+                check(request.path == "/api/beta1/commands" and request.method == "POST",
+                      "physical_admission_unavailable", 503)
         if request.path.startswith("/api/beta1/engineering/"):
             check(g.role == "engineer", "forbidden", 403)
             check(transport == "DEMO", "readonly", 503)
@@ -117,6 +143,12 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
         with lock:
             c.guard()
             result = c.state(g.role == "engineer")
+            if transport == "LIVE_CONTROL":
+                result.update(live_control_contract(), transport=transport,
+                              pending=None, ack=None, phase="UNAVAILABLE",
+                              stop_source=None, stop_diagnostic=None, last_stop_diagnostic=None)
+                result["deployment"].update(transport=transport, live_control_ready=False,
+                                            live_owner_connected=False, commands_blocked=True)
         return dict(result, **journal.status())
 
     @bp.post("/commands")
@@ -124,6 +156,12 @@ def install(app, profile, tokens, directory, transport="DEMO", enable_demo_cycle
         with lock:
             c.guard()
             action = g.body.get("action")
+            if transport == "LIVE_CONTROL":
+                check(isinstance(action, str) and action in LIVE_CONTROL_ACTIONS)
+                permission = live_control_contract()["command_permissions"][action]
+                return dict(error=dict(code=permission["reason"]), action=action, stage="refused",
+                            delivered=False, ack=None, physical_execution=None,
+                            independent_stop_required=action in PROTECTIVE_ACTIONS), 503
             if transport == "LIVE_READONLY":
                 check(False, "readonly", 409)
             return c.command(action, g.role), 202
