@@ -208,6 +208,26 @@ def map_owner_snapshots(*, telemetry=None, production_stop=None, diagnostics=Non
     }
     if battery:
         data["battery"] = battery
+    voltage_diag = telemetry.get("voltage_diagnostics")
+    power_diag = {}
+    if isinstance(voltage_diag, dict):
+        for name in ("BATTERY_STATUS", "SYS_STATUS"):
+            item = voltage_diag.get(name)
+            if isinstance(item, dict):
+                reason, age = item.get("reason"), item.get("age_s")
+                power_diag[name] = dict(
+                    received=item.get("received") if type(item.get("received")) is bool else None,
+                    reason=reason if isinstance(reason, str) else None,
+                    age_ms=round(age * 1000) if _number(age) and age >= 0 else None)
+    if rtdata:
+        power_diag["vesc_rtdata"] = {
+            key: rtdata[key] for key in ("frame_count", "rtdata_count")
+            if type(rtdata.get(key)) is int and rtdata[key] >= 0}
+        required = rtdata.get("can_forward_required")
+        if type(required) is bool:
+            power_diag["vesc_rtdata"]["can_forward_required"] = required
+    if power_diag:
+        data["power_diagnostics"] = _sub(ts, **power_diag)
     esc = telemetry.get("esc_diagnostics")
     groups = esc.get("groups") if isinstance(esc, dict) else None
     if isinstance(groups, list):

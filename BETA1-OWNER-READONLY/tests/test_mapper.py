@@ -65,6 +65,25 @@ class Mapper(unittest.TestCase):
         with self.assertRaises(FrameRejected):
             map_owner_snapshots(telemetry=FIXTURE["telemetry"], production_stop=stop, ts_ms=1)
 
+    def test_missing_physical_power_reports_reason_not_measurements(self):
+        telemetry = dict(FIXTURE["telemetry"], voltage_v={"state": "UNKNOWN"},
+                         voltage_diagnostics={
+                             "BATTERY_STATUS": {"received": False, "reason": "NOT_RECEIVED"},
+                             "SYS_STATUS": {"received": True, "reason": "NON_POSITIVE_VOLTAGE",
+                                            "age_s": 0.499, "voltage_battery_mv": 0}},
+                         vesc_rtdata={"frame_count": 0, "rtdata_count": 0,
+                                      "can_forward_required": True})
+        data = map_owner_snapshots(telemetry=telemetry,
+                                   production_stop=FIXTURE["production_stop"])["data"]
+        self.assertNotIn("battery", data)
+        self.assertNotIn("vesc_c", data)
+        self.assertNotIn("vesc_d", data)
+        diag = data["power_diagnostics"]
+        self.assertEqual(diag["BATTERY_STATUS"]["reason"], "NOT_RECEIVED")
+        self.assertEqual(diag["SYS_STATUS"]["age_ms"], 499)
+        self.assertNotIn("voltage_battery_mv", diag["SYS_STATUS"])
+        self.assertEqual(diag["vesc_rtdata"]["rtdata_count"], 0)
+
     def test_explicit_speed_and_esc_freshness(self):
         telemetry = dict(FIXTURE["telemetry"], speed_mps={"state": "FRESH", "value": 0})
         group = dict(matches_current_autopilot=True, message_type="ESC_TELEMETRY_1_TO_4",
