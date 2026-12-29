@@ -11,9 +11,10 @@ LIVE_READONLY by default reads the real Backend. Local fixtures are used
 only when --fixtures is set. Operator writes, including STOP, are forwarded
 to Backend and rejected there as 409 readonly. Owner routes stay hidden.
 
-LIVE_CONTROL is a separate operator profile. Writes stay blocked until
-Backend and Owner publish an explicit handshake. Fixtures never grant
-physical readiness. DEMO frames are rejected in LIVE_CONTROL.
+LIVE_CONTROL is a separate operator profile. Motion writes require
+motion_ready and command_permissions. STOP and DISARM require the authorized
+protective channel, not motion_ready. Fixtures never grant physical readiness.
+DEMO frames are rejected in LIVE_CONTROL.
 """
 from __future__ import annotations
 
@@ -124,6 +125,48 @@ def looks_like_demo(data):
                for item in sources.values())
 
 
+PROTECTIVE_ACTIONS = {"STOP", "DISARM"}
+
+
+def command_permission(data, action):
+    perms = data.get("command_permissions") if isinstance(data, dict) else None
+    if not isinstance(perms, dict):
+        return None
+    item = perms.get(action)
+    return item if isinstance(item, dict) else None
+
+
+def protective_action_allowed(data, action):
+    perm = command_permission(data, action)
+    if perm is not None:
+        return perm.get("allowed") is True
+    return isinstance(data, dict) and data.get("protective_command_available") is True
+
+
+def live_control_protective_available(data):
+    if not isinstance(data, dict) or looks_like_demo(data) or HMI_FIXTURES:
+        return False
+    if data.get("transport") != "LIVE_CONTROL":
+        return False
+    return protective_action_allowed(data, "STOP") or protective_action_allowed(data, "DISARM")
+
+
+def live_control_command_allowed(data, action):
+    name = str(action or "").upper()
+    if not isinstance(data, dict) or looks_like_demo(data) or HMI_FIXTURES:
+        return False
+    if data.get("transport") != "LIVE_CONTROL":
+        return False
+    perm = command_permission(data, name)
+    if name in PROTECTIVE_ACTIONS:
+        return protective_action_allowed(data, name)
+    if data.get("motion_ready") is not True:
+        return False
+    if perm is not None:
+        return perm.get("allowed") is True
+    return False
+
+
 def live_control_handshake_ready(data):
     if not isinstance(data, dict) or looks_like_demo(data):
         return False
@@ -131,29 +174,13 @@ def live_control_handshake_ready(data):
         return False
     if data.get("transport") != "LIVE_CONTROL":
         return False
-    if data.get("fresh") is not True:
-        return False
-    dep = data.get("deployment") if isinstance(data.get("deployment"), dict) else {}
-    if dep.get("readonly") is True or dep.get("commands_blocked") is True:
-        return False
     hs = data.get("handshake") if isinstance(data.get("handshake"), dict) else {}
-    if not hs and isinstance(data.get("live_control"), dict):
-        hs = data.get("live_control")
-    if not hs and isinstance(dep.get("live_control"), dict):
-        hs = dep.get("live_control")
-    backend_ready = hs.get("backend_ready") is True or dep.get("live_control_ready") is True or data.get("live_control_ready") is True
-    owner = {}
-    telemetry = data.get("telemetry") if isinstance(data.get("telemetry"), dict) else {}
-    sources = telemetry.get("data") if isinstance(telemetry.get("data"), dict) else {}
-    if isinstance(sources.get("owner"), dict):
-        owner = sources.get("owner")
-    owner_ready = hs.get("owner_ready") is True or data.get("owner_ready") is True or owner.get("live_control_ready") is True
-    return bool(backend_ready and owner_ready)
+    return bool(data.get("motion_ready") is True and hs.get("backend_ready") is True and hs.get("owner_ready") is True)
 
 
-def probe_live_control_handshake():
+def probe_live_control_state():
     if not live_control() or HMI_FIXTURES:
-        return False
+        return None
     headers = {}
     token = operator_token()
     if token:
@@ -166,8 +193,12 @@ def probe_live_control_handshake():
         conn.close()
         data = json.loads(payload.decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
-        return False
-    return live_control_handshake_ready(data)
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def probe_live_control_handshake():
+    return live_control_handshake_ready(probe_live_control_state())
 
 
 def cookie_value(header, name):
@@ -226,8 +257,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/hmi/profile" and self.command == "GET":
             probe_backend_live()
             fixtures = use_fixtures()
-            handshake = probe_live_control_handshake() if live_control() and not fixtures else False
-            commands_allowed = (not live_readonly()) and (not live_control() or handshake)
+            live_state = probe_live_control_state() if live_control() and not fixtures else None
+            handshake = live_control_handshake_ready(live_state) if live_control() and not fixtures else False
+            protective = live_control_protective_available(live_state) if live_control() and not fixtures else False
+            commands_allowed = (not live_readonly()) and (not live_control() or handshake or protective)
             self._json(200, {
                 "profile": HMI_PROFILE,
                 "fixture": HMI_FIXTURE if fixtures else None,
@@ -248,6 +281,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "temporary_assumption": fixtures,
                 "backend": "127.0.0.1:%s" % BACKEND_PORT if not fixtures else None,
                 "handshake_ready": handshake if live_control() else None,
+                "protective_command_available": protective if live_control() else None,
             })
             return True
         if path == "/hmi/engineering/session" and self.command == "GET":
@@ -331,10 +365,51 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if urlsplit(self.path).path.startswith("/api/beta1/engineering"):
                     self._json(503, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
                     return
-                self._json(409, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
+                action = ""
+                if live_control() and urlsplit(self.path).path == "/api/beta1/commands":
+                    body = self._read_json() or {}
+                    action = str(body.get("action") or "").upper()
+                protective = action in PROTECTIVE_ACTIONS
+                self._json(503 if protective else 409, {
+                    "error": {"code": "readonly" if live_readonly() else (
+                        "protective_channel_unavailable" if protective else "live_control_blocked"
+                    )},
+                    "ack": None,
+                    "delivered": False,
+                    "physical_execution": None,
+                    "independent_stop_required": bool(protective and live_control()),
+                })
                 return
-            if live_control() and not probe_live_control_handshake():
-                self._json(409, {"error": {"code": "handshake_required"}})
+            if live_control():
+                parsed = urlsplit(self.path)
+                body = None
+                action = ""
+                if parsed.path == "/api/beta1/commands" and self.command == "POST":
+                    length = int(self.headers.get("Content-Length", "0") or 0)
+                    body = self.rfile.read(length) if length else b"{}"
+                    try:
+                        payload = json.loads(body.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+                        payload = {}
+                    action = str((payload or {}).get("action") or "").upper()
+                    if not live_control_command_allowed(probe_live_control_state(), action):
+                        protective = action in PROTECTIVE_ACTIONS
+                        self._json(503, {
+                            "error": {"code": "protective_channel_unavailable" if protective else "physical_admission_unavailable"},
+                            "ack": None,
+                            "delivered": False,
+                            "physical_execution": None,
+                            "independent_stop_required": protective,
+                        })
+                        return
+                    self.proxy(body)
+                    return
+                self._json(503, {
+                    "error": {"code": "physical_admission_unavailable"},
+                    "ack": None,
+                    "delivered": False,
+                    "independent_stop_required": False,
+                })
                 return
             self.proxy()
             return
@@ -343,7 +418,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def serve_readonly(self):
         parsed = urlsplit(self.path)
         if self.command in WRITE_METHODS:
-            self._json(409, {"error": {"code": "readonly"}})
+            self._json(409, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
             return
         if parsed.path.startswith("/api/beta1/engineering"):
             self._json(503, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
@@ -364,10 +439,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         self._json(409, {"error": {"code": "readonly" if live_readonly() else "live_control_blocked"}})
 
-    def proxy(self):
+    def proxy(self, body=None):
         parsed = urlsplit(self.path)
-        length = int(self.headers.get("Content-Length", "0") or 0)
-        body = self.rfile.read(length) if length else None
+        if body is None:
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            body = self.rfile.read(length) if length else None
         headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "cookie")}
         engineering = parsed.path.startswith("/api/beta1/engineering/")
         if engineering:
@@ -454,7 +530,7 @@ def main():
         elif use_fixtures():
             print("Profile LIVE_READONLY: local fixtures only, commands blocked, Pi not used", flush=True)
         elif live_control():
-            print("Profile LIVE_CONTROL: proxy /api/beta1 -> http://%s:%s/api/beta1, commands blocked until Backend/Owner handshake" % (
+            print("Profile LIVE_CONTROL: proxy /api/beta1 -> http://%s:%s/api/beta1, motion waits for motion_ready; STOP/DISARM wait for protective channel" % (
                 BACKEND_HOST, BACKEND_PORT), flush=True)
         elif live_readonly():
             print("Profile LIVE_READONLY: proxy /api/beta1 -> http://%s:%s/api/beta1, commands blocked" % (

@@ -299,18 +299,47 @@ function physicalLive() {
 function handshakeView() {
   const adapter = adapterApi();
   if (adapter && typeof adapter.liveControlHandshake === 'function') return adapter.liveControlHandshake();
-  return {ready: false, reasons: [{uk: 'Handshake Backend і Owner не підтверджено.'}], ack: state && state.ack || null};
+  return {
+    ready: false, motionReady: false, protectiveAvailable: false, independentStopRequired: true,
+    reasons: [{uk: 'Handshake Backend і Owner не підтверджено.'}], ack: confirmedBackendAck(state && state.ack)
+  };
 }
 function liveControlBlocked() {
-  return liveControl() && handshakeView().ready !== true;
+  return liveControl() && handshakeView().motionReady !== true;
+}
+function commandPermitted(action) {
+  if (liveReadonly()) return false;
+  if (!liveControl()) return true;
+  const adapter = adapterApi();
+  if (adapter && typeof adapter.liveControlCommandAllowed === 'function') {
+    return adapter.liveControlCommandAllowed(action) === true;
+  }
+  const name = String(action || '').toUpperCase();
+  const view = handshakeView();
+  if (name === 'STOP' || name === 'DISARM') return view.protectiveAvailable === true;
+  return view.motionReady === true;
+}
+function protectiveAvailable() {
+  if (!liveControl()) return false;
+  const adapter = adapterApi();
+  if (adapter && typeof adapter.protectiveChannelAvailable === 'function') {
+    return adapter.protectiveChannelAvailable() === true;
+  }
+  return handshakeView().protectiveAvailable === true;
 }
 function commandsLocked() {
   return liveReadonly() || liveControlBlocked();
 }
+function confirmedBackendAck(ack) {
+  if (!ack || typeof ack !== 'object') return null;
+  if (ack.ok !== true && ack.ok !== false) return null;
+  return ack;
+}
 function ackText(ack) {
-  if (!ack) return 'немає підтвердження Backend';
-  const action = ack.action || ack.id || '';
-  const result = ack.ok === true ? 'OK' : ack.ok === false ? 'ВІДМОВА' : 'НЕВІДОМО';
+  const confirmed = confirmedBackendAck(ack);
+  if (!confirmed) return 'немає підтвердження Backend';
+  const action = confirmed.action || confirmed.id || '';
+  const result = confirmed.ok === true ? 'OK' : 'ВІДМОВА';
   return (action ? action + ' · ' : '') + result;
 }
 function blockReasonText(view) {
@@ -375,21 +404,21 @@ function renderLiveControlStrip() {
   const ack = el('h-ack');
   const ackSub = el('h-ack-sub');
   if (ready) {
-    ready.textContent = view.ready ? (view.motionReady ? 'ГОТОВО ДО РУХУ' : 'HANDSHAKE Є · РУХ НЕ ДОЗВОЛЕНО') : 'НЕ ГОТОВО';
-    ready.className = 'metric ' + (view.ready && view.motionReady ? 'ok' : 'stale');
+    ready.textContent = view.motionReady ? 'ГОТОВО ДО РУХУ' : 'НЕ ГОТОВО';
+    ready.className = 'metric ' + (view.motionReady ? 'ok' : 'stale');
   }
   if (readySub) {
-    readySub.textContent = view.ready
-      ? 'Backend і Owner підтвердили handshake. Рух лише прямолінійний уперед або назад.'
+    readySub.textContent = view.motionReady
+      ? 'Backend підтвердив motion_ready. Рух лише прямолінійний уперед або назад.'
       : 'Симуляційна готовність не підставляється';
   }
   if (blocks) blocks.textContent = blockReasonText(view);
   if (ack) {
-    const backendAck = (state && state.ack) || view.ack || null;
+    const backendAck = confirmedBackendAck((state && state.ack) || view.ack || null);
     ack.textContent = ackText(backendAck);
     ack.className = 'metric ' + (backendAck && backendAck.ok === true ? 'ok' : backendAck && backendAck.ok === false ? 'fault' : 'unknown');
   }
-  if (ackSub) ackSub.textContent = (state && state.ack) ? 'Фактичний ACK від Backend' : 'Backend ще не повернув ACK';
+  if (ackSub) ackSub.textContent = confirmedBackendAck(state && state.ack) ? 'Фактичний ACK від Backend' : 'Backend ще не повернув підтверджений ACK';
 }
 function lockPhysicalControls() {
   const readonlyLocked = liveReadonly();
@@ -397,15 +426,32 @@ function lockPhysicalControls() {
   const locked = readonlyLocked || controlLocked;
   if (typeof document.querySelectorAll === 'function') {
     document.querySelectorAll('[data-physical-command]').forEach(node => {
-      if (locked) node.disabled = true;
+      const action = (node.dataset && (node.dataset.physicalCommand || node.getAttribute && node.getAttribute('data-physical-command'))) || '';
+      if (readonlyLocked) node.disabled = true;
+      else if (liveControl()) {
+        let gate = action;
+        if (action === 'ARM' && state && state.armed === true) gate = 'DISARM';
+        if (action === 'SERVICE') gate = state && state.service ? 'SERVICE_OFF' : 'SERVICE_ON';
+        if (!commandPermitted(gate)) node.disabled = true;
+      } else if (locked) node.disabled = true;
     });
   }
   ['m-save', 'm-cycle-plan', 'lib-import', 'set-save-motion', 's-toggle', 's-apply', 's-release',
-    'arm-toggle', 'btn-start', 'btn-pause', 'btn-resume', 'btn-cancel', 'btn-reset', 'm-plan-btn',
-    'stop-top', 'stop-bottom', 'eng-open-brakes'].forEach(id => {
+    'btn-start', 'btn-pause', 'btn-resume', 'btn-cancel', 'btn-reset', 'm-plan-btn',
+    'eng-open-brakes'].forEach(id => {
     const node = el(id);
     if (node && locked) node.disabled = true;
   });
+  if (liveControl()) {
+    const armedNow = state && state.armed === true;
+    if (el('arm-toggle')) el('arm-toggle').disabled = armedNow ? !commandPermitted('DISARM') : !commandPermitted('ARM');
+    ['stop-top', 'stop-bottom'].forEach(id => {
+      const node = el(id);
+      if (node) node.disabled = !commandPermitted('STOP');
+    });
+  } else if (locked) {
+    if (el('arm-toggle')) el('arm-toggle').disabled = true;
+  }
   const reset = el('btn-reset');
   if (reset && reset.classList) reset.classList.toggle('hidden', liveControl() ? false : (readonlyLocked ? false : !(state && physicalStop())));
   if (el('live-lock-note') && el('live-lock-note').classList) {
@@ -414,20 +460,29 @@ function lockPhysicalControls() {
   if (el('live-control-note') && el('live-control-note').classList) {
     el('live-control-note').classList.toggle('hidden', !liveControl());
     if (liveControl()) {
-      el('live-control-note').textContent = controlLocked
-        ? ('LIVE_CONTROL: фізичні команди заблоковано. ' + blockReasonText(handshakeView()))
-        : 'LIVE_CONTROL: handshake Backend і Owner підтверджено. Команди доступні лише за фактичним станом.';
+      const view = handshakeView();
+      const motionText = view.motionReady
+        ? 'LIVE_CONTROL: motion_ready підтверджено. Команди руху доступні лише за command_permissions.'
+        : ('LIVE_CONTROL: команди руху заблоковано. ' + blockReasonText(view));
+      const protectText = protectiveAvailable()
+        ? ' Захисний канал STOP/DISARM доступний незалежно від готовності до руху.'
+        : ' Захисний канал STOP/DISARM недоступний. Фізичне виконання STOP/DISARM не підтверджено. Потрібна незалежна аварійна зупинка.';
+      el('live-control-note').textContent = motionText + protectText;
     }
   }
   if (el('live-control-strip') && el('live-control-strip').classList) {
     el('live-control-strip').classList.toggle('hidden', !liveControl());
   }
+  if (el('live-control-estop-note') && el('live-control-estop-note').classList) {
+    el('live-control-estop-note').classList.toggle('hidden', !(liveControl() && !protectiveAvailable()));
+  }
   ['stop-top', 'stop-bottom'].forEach(id => {
     const node = el(id);
     if (!node) return;
-    if (locked) node.disabled = true;
-    if (node.classList) node.classList.toggle('status-only', locked);
-    if (node.setAttribute) node.setAttribute('aria-disabled', locked ? 'true' : 'false');
+    const stopLocked = liveReadonly() || (liveControl() && !commandPermitted('STOP')) || (!liveControl() && locked);
+    if (stopLocked) node.disabled = true;
+    if (node.classList) node.classList.toggle('status-only', stopLocked);
+    if (node.setAttribute) node.setAttribute('aria-disabled', stopLocked ? 'true' : 'false');
   });
 }
 const SOURCE_STATUS_UK = {
@@ -619,7 +674,9 @@ function renderHome() {
       : ('API · ' + (state.transport || 'НЕВІДОМО'))) +
     (state.pending ? ' · pending ' + state.pending.action : '');
   el('h-mode').textContent = state.service ? 'SERVICE' : (PHASE_UK[state.phase] || state.phase || 'НЕВІДОМО');
-  el('h-phase').textContent = 'Фаза: ' + (state.phase || 'НЕВІДОМО') + (state.stop ? ' · STOP активний' : '') + (state.ack ? ' · ACK ' + (state.ack.ok ? 'OK' : 'ВІДМОВА') : '');
+  const confirmedAck = confirmedBackendAck(state.ack);
+  el('h-phase').textContent = 'Фаза: ' + (state.phase || 'НЕВІДОМО') + (state.stop ? ' · STOP активний' : '') +
+    (confirmedAck ? ' · ACK ' + (confirmedAck.ok === true ? 'OK' : 'ВІДМОВА') : '');
   renderLiveControlStrip();
   const speed = speedView();
   el('h-speed').textContent = speed.text;
@@ -693,7 +750,9 @@ function renderHome() {
     el('h-stop-sub').textContent = liveReadonly()
       ? 'лише статус, команда на ровер не надсилається'
       : liveControl()
-        ? (liveControlBlocked() ? 'статус STOP · команда заблокована до handshake' : 'стан STOP · команда лише після handshake Backend')
+        ? (commandPermitted('STOP')
+          ? 'стан STOP · захисний канал підтверджено Backend'
+          : 'фізичне виконання не підтверджено · потрібна незалежна аварійна зупинка')
         : 'стан STOP · кнопка STOP надсилає команду DEMO';
   }
   const inhibit = inhibitValue();
@@ -717,13 +776,19 @@ function renderHome() {
   btn.textContent = armed === true ? 'DISARM' : 'ARM';
   btn.className = 'btn arm-btn ' + (armed === true ? 'btn-danger' : 'btn-ok');
   const pending = !!state.pending;
-  btn.disabled = commandsLocked() || !!state.service || !!state.engineering_active || !online || pending || (armed !== true && !state.fresh);
-  el('btn-start').disabled = commandsLocked() || state.phase !== 'READY' || !online || pending || !state.fresh;
-  el('btn-pause').disabled = commandsLocked() || state.phase !== 'RUNNING' || !online || pending;
-  el('btn-resume').disabled = commandsLocked() || state.phase !== 'PAUSED' || !online || pending || !state.fresh;
-  el('btn-cancel').disabled = commandsLocked() || !['READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(state.phase) || !online || pending;
+  btn.disabled = liveReadonly() || !!state.service || !!state.engineering_active || !online || pending ||
+    (liveControl() ? (armed === true ? !commandPermitted('DISARM') : !commandPermitted('ARM')) : (armed !== true && !state.fresh));
+  const startLocked = liveControl() ? !commandPermitted('START') : commandsLocked();
+  const pauseLocked = liveControl() ? !commandPermitted('PAUSE') : commandsLocked();
+  const resumeLocked = liveControl() ? !commandPermitted('RESUME') : commandsLocked();
+  const cancelLocked = liveControl() ? !commandPermitted('CANCEL') : commandsLocked();
+  const resetLocked = liveControl() ? !commandPermitted('RESET') : commandsLocked();
+  el('btn-start').disabled = startLocked || state.phase !== 'READY' || !online || pending || !state.fresh;
+  el('btn-pause').disabled = pauseLocked || state.phase !== 'RUNNING' || !online || pending;
+  el('btn-resume').disabled = resumeLocked || state.phase !== 'PAUSED' || !online || pending || !state.fresh;
+  el('btn-cancel').disabled = cancelLocked || !['READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(state.phase) || !online || pending;
   if (el('btn-reset')) {
-    const canReset = !commandsLocked() && online && state.fresh && state.stop && !pending
+    const canReset = !resetLocked && online && state.fresh && state.stop && !pending
       && state.armed === false && state.confirmed_brake === 'APPLY' && !state.service;
     el('btn-reset').disabled = !canReset;
   }
@@ -751,9 +816,13 @@ function renderService() {
   el('s-traction-sub').textContent = state.traction_allowed === true
     ? 'Моторна тяга зараз дозволена. Інженерне PWM оператору недоступне.'
     : 'Моторна тяга з цього екрана недоступна. Інженерне PWM оператору недоступне.';
-  el('s-toggle').disabled = commandsLocked() || !online || !!state.pending;
-  el('s-apply').disabled = commandsLocked() || !state.service || !!state.pending;
-  el('s-release').disabled = commandsLocked() || !state.service || !!state.pending;
+  const serviceAction = state.service ? 'SERVICE_OFF' : 'SERVICE_ON';
+  const serviceLocked = liveControl() ? !commandPermitted(serviceAction) : commandsLocked();
+  const applyLocked = liveControl() ? !commandPermitted('APPLY') : commandsLocked();
+  const releaseLocked = liveControl() ? !commandPermitted('RELEASE') : commandsLocked();
+  el('s-toggle').disabled = serviceLocked || !online || !!state.pending;
+  el('s-apply').disabled = applyLocked || !state.service || !!state.pending;
+  el('s-release').disabled = releaseLocked || !state.service || !!state.pending;
   if (el('s-lock-note')) {
     const blocked = !commandsLocked() && !state.service && state.stop;
     el('s-lock-note').classList.toggle('hidden', !blocked);
@@ -931,11 +1000,11 @@ function renderSettings() {
         : 'Дані читаються з Backend /api/beta1. Адаптер Owner публікує кадри LIVE_READONLY.')
       : liveControl()
         ? (hp.dataSource === 'LOCAL_FIXTURE'
-          ? 'Дані читаються з локального fixture LIVE Control. Це не handshake і не готовність до руху.'
-          : 'Дані читаються з Backend /api/beta1. Команди доступні лише після handshake Backend і Owner.')
+          ? 'Дані читаються з локального fixture LIVE Control. Це не готовність до руху і не захисний канал.'
+          : 'Дані читаються з Backend /api/beta1. Рух лише при motion_ready. STOP і DISARM лише при захисному каналі.')
         : 'Дані читаються з локального Backend /api/beta1.')}</p>
     <p>Кадр: <b>${state.fresh ? 'СВІЖИЙ' : (state.age_ms == null ? 'НЕМАЄ КАДРІВ' : 'ЗАСТАРІЛИЙ')}</b></p>
-    <p>${hp.temporaryAssumption ? 'Локальні fixtures увімкнено лише для перевірок і не є LIVE-підключенням.' : (liveReadonly() ? 'STOP показано як фізичний стан Owner. Команди, включно зі STOP, не надсилаються.' : liveControl() ? 'LIVE_CONTROL показує готовність, блокування і ACK. Фізичні команди без handshake не надсилаються.' : 'DEMO зберігає чинне локальне керування.')}</p>`;
+    <p>${hp.temporaryAssumption ? 'Локальні fixtures увімкнено лише для перевірок і не є LIVE-підключенням.' : (liveReadonly() ? 'STOP показано як фізичний стан Owner. Команди, включно зі STOP, не надсилаються.' : liveControl() ? 'LIVE_CONTROL показує готовність до руху, захисний канал і ACK. Без підтвердження Backend команди не виконуються.' : 'DEMO зберігає чинне локальне керування.')}</p>`;
   if (el('hmi-profile')) el('hmi-profile').value = hp.id;
   if (el('hmi-fixture')) el('hmi-fixture').value = hp.fixture || 'nominal';
   if (el('hmi-fixture-wrap')) el('hmi-fixture-wrap').classList.toggle('hidden', hp.dataSource !== 'LOCAL_FIXTURE');
@@ -984,9 +1053,11 @@ function renderChrome() {
     if (banner.classList && banner.classList.remove) banner.classList.remove('live-control');
     else if (banner.classList && banner.classList.toggle) banner.classList.toggle('live-control', false);
   } else if (liveControl()) {
-    banner.textContent = liveControlBlocked()
-      ? 'LIVE_CONTROL · команди заблоковано · очікування handshake'
-      : 'LIVE_CONTROL · handshake підтверджено';
+    banner.textContent = handshakeView().motionReady
+      ? 'LIVE_CONTROL · готовність до руху підтверджено'
+      : (protectiveAvailable()
+        ? 'LIVE_CONTROL · рух заблоковано · захисний канал доступний'
+        : 'LIVE_CONTROL · рух заблоковано · потрібна незалежна аварійна зупинка');
     if (banner.classList && banner.classList.add) banner.classList.add('live-control');
     else if (banner.classList && banner.classList.toggle) banner.classList.toggle('live-control', true);
     if (banner.classList && banner.classList.remove) banner.classList.remove('live-readonly');
@@ -1050,8 +1121,13 @@ async function refresh() {
 
 function guardLiveControl(action) {
   if (!liveControl()) return false;
-  if (!liveControlBlocked()) return false;
-  notice('LIVE_CONTROL: команду ' + action + ' не надіслано. ' + blockReasonText(handshakeView()));
+  if (commandPermitted(action)) return false;
+  const name = String(action || '').toUpperCase();
+  if (name === 'STOP' || name === 'DISARM') {
+    notice('LIVE_CONTROL: ' + name + ' не виконано. Фізичне виконання не підтверджено. Потрібна незалежна аварійна зупинка.');
+    return true;
+  }
+  notice('LIVE_CONTROL: команду ' + action + ' не надіслано. Немає готовності до руху. ' + blockReasonText(handshakeView()));
   return true;
 }
 
@@ -1063,13 +1139,20 @@ async function send(action) {
   if (guardLiveControl(action)) return;
   try {
     const pending = await UgvAdapter.command(action);
-    const ack = pending && pending.ack ? pending.ack : (state && state.ack);
-    notice(liveControl()
-      ? ('Команду ' + action + ' прийнято Backend. ACK: ' + ackText(ack || pending))
-      : ('Команду ' + action + ' надіслано. Відображається підтверджений стан.'));
     await refresh();
+    const ack = confirmedBackendAck((state && state.ack) || (pending && pending.ack));
+    if (liveControl()) {
+      notice(ack
+        ? ('Команду ' + action + ' підтверджено Backend. ACK: ' + ackText(ack))
+        : ('Команду ' + action + ' надіслано. Підтвердженого ACK від Backend ще немає.'));
+    } else {
+      notice('Команду ' + action + ' надіслано. Відображається підтверджений стан.');
+    }
   } catch (err) {
-    notice('Відмова: ' + errText(err));
+    const extra = (err && err.payload && err.payload.independent_stop_required)
+      ? ' Фізичне виконання не підтверджено. Потрібна незалежна аварійна зупинка.'
+      : '';
+    notice('Відмова: ' + errText(err) + extra);
     await refresh();
   }
 }
@@ -1122,7 +1205,7 @@ function bind() {
     if (guardLiveControl('STOP')) return;
     if (liveControl()) {
       ask('Підтвердити STOP?',
-        'STOP є небезпечною командою. Після підтвердження очікується фактичний ACK Backend. Автоматичного повтору немає.',
+        'STOP дозволений лише якщо Backend підтвердив захисний канал. Готовність до руху для STOP не потрібна. Після підтвердження очікується фактичний ACK Backend. Автоматичного повтору немає.',
         () => send('STOP'));
       return;
     }
@@ -1148,7 +1231,9 @@ function bind() {
     const armed = state && state.armed === true;
     ask(armed ? 'Підтвердити DISARM?' : 'Підтвердити ARM?',
       liveControl()
-        ? 'ARM/DISARM у LIVE_CONTROL виконується лише після handshake. Кнопка зміниться лише після фактичного ACK Backend.'
+        ? (armed
+          ? 'DISARM дозволений лише якщо Backend підтвердив захисний канал. Готовність до руху для DISARM не потрібна. Кнопка зміниться лише після фактичного ACK Backend.'
+          : 'ARM дозволений лише при motion_ready і command_permissions.ARM. Кнопка зміниться лише після фактичного ACK Backend.')
         : 'Кнопка зміниться лише після підтвердженого стану.',
       () => send(armed ? 'DISARM' : 'ARM'));
   };
@@ -1174,7 +1259,7 @@ function bind() {
     if (liveReadonly()) { notice('LIVE_READONLY: RESUME заблоковано.'); return; }
     if (guardLiveControl('RESUME')) return;
     if (liveControl()) {
-      ask('Підтвердити RESUME?', 'RESUME продовжує місію лише після handshake і фактичного ACK Backend.', () => send('RESUME'));
+      ask('Підтвердити RESUME?', 'RESUME продовжує місію лише при motion_ready і фактичному ACK Backend.', () => send('RESUME'));
       return;
     }
     send('RESUME');
@@ -1193,7 +1278,7 @@ function bind() {
     }
     if (liveControl()) {
       ask(state.service ? 'Підтвердити вимкнення SERVICE?' : 'Підтвердити SERVICE MODE?',
-        'Service Mode у LIVE_CONTROL доступний лише після handshake. Моторний рух з цього екрана недоступний.',
+        'Service Mode у LIVE_CONTROL доступний лише при motion_ready. Моторний рух з цього екрана недоступний.',
         () => send(state.service ? 'SERVICE_OFF' : 'SERVICE_ON'));
       return;
     }
@@ -1208,7 +1293,7 @@ function bind() {
     if (liveReadonly()) { notice('LIVE_READONLY: RELEASE заблоковано.'); return; }
     if (guardLiveControl('RELEASE')) return;
     ask('Підтвердити RELEASE?',
-      liveControl() ? 'RELEASE у LIVE_CONTROL дозволений лише в SERVICE після handshake і ACK Backend.' : 'Гальма відпускаються лише в SERVICE і лише в DEMO/API.',
+      liveControl() ? 'RELEASE у LIVE_CONTROL дозволений лише в SERVICE при motion_ready і ACK Backend.' : 'Гальма відпускаються лише в SERVICE і лише в DEMO/API.',
       () => send('RELEASE'));
   };
   ['m-name','m-type','m-marker','m-distance','m-fwd','m-rev','m-acc','m-dec','m-tol','m-fav'].forEach(id => {

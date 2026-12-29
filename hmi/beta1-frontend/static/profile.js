@@ -32,7 +32,7 @@ window.UgvHmiProfile = (() => {
       dataSource: 'BACKEND_LIVE_CONTROL',
       dataSourceUk: 'LIVE Control · Backend і Owner через /api/beta1',
       commandsAllowed: false,
-      bannerUk: 'LIVE_CONTROL · очікування handshake Backend/Owner',
+      bannerUk: 'LIVE_CONTROL · рух заблоковано · потрібна незалежна аварійна зупинка',
       temporaryAssumption: false
     }
   };

@@ -70,8 +70,11 @@ window.UgvAdapter = (() => {
     cycle_unavailable: 'Багатоциклова місія доступна лише в ізольованому DEMO.',
     live_readonly: 'LIVE_READONLY: фізичні команди заблоковано. Показано лише стан.',
     readonly: 'LIVE_READONLY: команди, включно зі STOP, заблоковано профілем.',
-    live_control_blocked: 'LIVE_CONTROL: фізичні команди заблоковано до handshake Backend і Owner.',
-    handshake_required: 'LIVE_CONTROL: немає підтвердженого handshake Backend і Owner. Команда не надсилається.',
+    live_control_blocked: 'LIVE_CONTROL: команда руху заблокована. Немає підтвердженої готовності до руху.',
+    handshake_required: 'LIVE_CONTROL: немає підтвердженої готовності до руху. Команда не надсилається.',
+    protective_channel_unavailable: 'Захисний канал STOP/DISARM недоступний. Фізичне виконання не підтверджено. Потрібна незалежна аварійна зупинка.',
+    physical_admission_unavailable: 'Фізичний допуск команди відсутній. Рух не дозволено.',
+    independent_stop_required: 'Фізичне виконання не підтверджено. Використайте незалежну аварійну зупинку.',
     direction_change_requires_stop: 'Зміна напрямку дозволена лише після повної зупинки.',
     unauthorized: 'Потрібна автентифікація. Обхід cookie чи токена заборонений.',
     demo_substitution_forbidden: 'Симуляційний DEMO-кадр відхилено. Симуляція не є підтвердженням фізичного стану.',
@@ -93,9 +96,15 @@ window.UgvAdapter = (() => {
 
   function errorText(err) {
     const code = err && err.message;
-    if (code && ERROR_UK[code]) return ERROR_UK[code];
-    if (err && err.status && ERROR_UK['http_' + err.status]) return ERROR_UK['http_' + err.status];
-    return code ? ('Помилка: ' + code) : 'Невідома помилка';
+    const payload = err && err.payload;
+    let text = '';
+    if (code && ERROR_UK[code]) text = ERROR_UK[code];
+    else if (err && err.status && ERROR_UK['http_' + err.status]) text = ERROR_UK['http_' + err.status];
+    else text = code ? ('Помилка: ' + code) : 'Невідома помилка';
+    if (payload && payload.independent_stop_required === true && text.indexOf('незалежн') === -1) {
+      text += ' Фізичне виконання не підтверджено. Потрібна незалежна аварійна зупинка.';
+    }
+    return text;
   }
 
   function rejectIfReadonly(action) {
@@ -127,6 +136,40 @@ window.UgvAdapter = (() => {
     return {code, uk};
   }
 
+  const PROTECTIVE_ACTIONS = {STOP: true, DISARM: true};
+
+  function permissionOf(src, action) {
+    const perms = src && src.command_permissions;
+    if (!perms || typeof perms !== 'object') return null;
+    const item = perms[action];
+    return item && typeof item === 'object' ? item : null;
+  }
+
+  function protectiveActionAllowed(src, action) {
+    const perm = permissionOf(src, action);
+    if (perm) return perm.allowed === true;
+    return !!(src && src.protective_command_available === true);
+  }
+
+  function protectiveChannelAvailable(src) {
+    if (!src || useLiveControlFixtures()) return false;
+    if (src.transport !== 'LIVE_CONTROL' || looksLikeDemoFrame(src)) return false;
+    return protectiveActionAllowed(src, 'STOP') || protectiveActionAllowed(src, 'DISARM');
+  }
+
+  function liveControlCommandAllowed(action, data) {
+    const src = data || lastState;
+    const name = String(action || '').toUpperCase();
+    if (!isLiveControl() || !src) return false;
+    if (useLiveControlFixtures()) return false;
+    if (looksLikeDemoFrame(src) || src.transport !== 'LIVE_CONTROL') return false;
+    const perm = permissionOf(src, name);
+    if (PROTECTIVE_ACTIONS[name]) return protectiveActionAllowed(src, name);
+    if (src.motion_ready !== true) return false;
+    if (perm) return perm.allowed === true;
+    return false;
+  }
+
   function liveControlHandshake(data) {
     const reasons = [];
     const src = data || lastState;
@@ -135,7 +178,10 @@ window.UgvAdapter = (() => {
     }
     if (!src) {
       reasons.push(ownerBlock('backend_missing', 'Немає відповіді Backend. Готовність до руху не підтверджено.'));
-      return {ready: false, reasons, ack: null, backendReady: false, ownerReady: false};
+      return {
+        ready: false, reasons, ack: null, backendReady: false, ownerReady: false,
+        motionReady: false, protectiveAvailable: false, independentStopRequired: true
+      };
     }
     if (looksLikeDemoFrame(src)) {
       reasons.push(ownerBlock('demo', 'Отримано DEMO-кадр. Симуляція не підтверджує фізичний стан.'));
@@ -152,27 +198,27 @@ window.UgvAdapter = (() => {
       reasons.push(ownerBlock('backend_profile', 'Потрібен transport=LIVE_CONTROL від Backend. Поточний транспорт: ' + src.transport + '.'));
     }
     const dep = src.deployment && typeof src.deployment === 'object' ? src.deployment : {};
-    const hs = (src.handshake && typeof src.handshake === 'object') ? src.handshake
-      : (src.live_control && typeof src.live_control === 'object') ? src.live_control
-        : (dep.live_control && typeof dep.live_control === 'object') ? dep.live_control
-          : {};
-    const backendReady = hs.backend_ready === true || dep.live_control_ready === true || src.live_control_ready === true;
-    const ownerReady = hs.owner_ready === true || src.owner_ready === true ||
-      (src.telemetry && src.telemetry.data && src.telemetry.data.owner &&
-        src.telemetry.data.owner.live_control_ready === true);
+    const hs = (src.handshake && typeof src.handshake === 'object') ? src.handshake : {};
+    const backendReady = hs.backend_ready === true;
+    const ownerReady = hs.owner_ready === true;
+    const motionReady = src.motion_ready === true;
+    const protectiveAvailable = protectiveChannelAvailable(src);
     if (!backendReady) {
-      reasons.push(ownerBlock('backend_handshake', 'Немає підтвердженого handshake Backend LIVE Control. Команди не вмикаються «на майбутнє».'));
+      reasons.push(ownerBlock('backend_handshake', 'Немає handshake.backend_ready. Готовність до руху не підтверджено.'));
     }
     if (!ownerReady) {
-      reasons.push(ownerBlock('owner_handshake', 'Немає підтвердженої готовності Owner. Симуляційна або відсутня готовність не підставляється.'));
+      reasons.push(ownerBlock('owner_handshake', 'Немає handshake.owner_ready. Симуляційна готовність не підставляється.'));
     }
-    if (dep.commands_blocked === true) {
-      reasons.push(ownerBlock('commands_blocked', 'Backend повідомив commands_blocked=true.'));
+    if (!motionReady) {
+      reasons.push(ownerBlock('motion_ready', 'motion_ready не підтверджено. Команди руху лишаються заблокованими.'));
     }
-    if (dep.live_drive_deployed === false && backendReady) {
-      reasons.push(ownerBlock('drive_not_deployed', 'Backend не підтвердив live_drive_deployed.'));
+    if (!protectiveAvailable) {
+      reasons.push(ownerBlock('protective_channel_unavailable', 'Захисний канал STOP/DISARM недоступний. Фізичне виконання не підтверджено. Потрібна незалежна аварійна зупинка.'));
     }
-    if (src.fresh !== true) {
+    if (dep.live_control_ready === false) {
+      reasons.push(ownerBlock('live_control_ready', 'deployment.live_control_ready=false.'));
+    }
+    if (src.fresh === false) {
       reasons.push(ownerBlock('stale', 'Кадр не свіжий. Фізичний стан не підтверджено.'));
     }
     if (Array.isArray(src.block_reasons)) {
@@ -181,24 +227,44 @@ window.UgvAdapter = (() => {
         else if (item && (item.uk || item.reason)) reasons.push(ownerBlock(item.code || 'backend', item.uk || item.reason));
       });
     }
-    const ready = reasons.length === 0 && backendReady && ownerReady && !useLiveControlFixtures();
+    const ready = motionReady && backendReady && ownerReady && !useLiveControlFixtures() &&
+      src.transport === 'LIVE_CONTROL' && !looksLikeDemoFrame(src);
     return {
       ready,
       reasons,
-      ack: src.ack || null,
+      ack: confirmedAck(src.ack),
       backendReady,
       ownerReady,
-      motionReady: ready && src.armed === true && src.stop !== true && src.service !== true
+      motionReady,
+      protectiveAvailable,
+      independentStopRequired: !protectiveAvailable
     };
+  }
+
+  function confirmedAck(ack) {
+    if (!ack || typeof ack !== 'object') return null;
+    if (ack.ok !== true && ack.ok !== false) return null;
+    return ack;
   }
 
   function rejectIfLiveControlBlocked(action) {
     if (!isLiveControl()) return;
+    const name = String(action || '').toUpperCase();
+    if (liveControlCommandAllowed(name)) return;
     const hs = liveControlHandshake(lastState);
-    if (hs.ready) return;
-    const err = fail(useLiveControlFixtures() ? 'live_control_blocked' : 'handshake_required', 409);
-    err.action = action || '';
+    const protective = !!PROTECTIVE_ACTIONS[name];
+    const code = protective ? 'protective_channel_unavailable'
+      : (useLiveControlFixtures() ? 'live_control_blocked' : 'physical_admission_unavailable');
+    const err = fail(code, protective ? 503 : 409);
+    err.action = name;
     err.handshake = hs;
+    err.payload = {
+      error: {code},
+      independent_stop_required: protective,
+      ack: null,
+      delivered: false,
+      physical_execution: null
+    };
     throw err;
   }
 
@@ -212,6 +278,8 @@ window.UgvAdapter = (() => {
     const hs = liveControlHandshake(state);
     state.handshake_view = hs;
     state.commands_blocked = !hs.ready;
+    state.protective_available = hs.protectiveAvailable === true;
+    state.independent_stop_required = hs.independentStopRequired === true;
     return state;
   }
 
@@ -266,7 +334,7 @@ window.UgvAdapter = (() => {
   async function api(path, options) {
     const method = ((options && options.method) || 'GET').toUpperCase();
     if (isLiveReadonly() && method !== 'GET') rejectIfReadonly(path);
-    if (isLiveControl() && method !== 'GET') rejectIfLiveControlBlocked(path);
+    if (isLiveControl() && method !== 'GET' && path !== '/commands') rejectIfLiveControlBlocked(path);
     if (useLocalFixtures()) {
       if (path === '/state' || path === '/telemetry') return loadFixture();
       if (path.indexOf('/missions') === 0) return [];
@@ -388,6 +456,9 @@ window.UgvAdapter = (() => {
     isLiveControl,
     useLocalFixtures,
     liveControlHandshake: () => liveControlHandshake(lastState),
+    liveControlCommandAllowed: (action) => liveControlCommandAllowed(action),
+    protectiveChannelAvailable: () => protectiveChannelAvailable(lastState),
+    confirmedAck: (ack) => confirmedAck(ack),
     commandsAllowed: () => {
       if (isLiveReadonly()) return false;
       if (isLiveControl()) return liveControlHandshake(lastState).ready === true;
@@ -404,7 +475,14 @@ window.UgvAdapter = (() => {
     async command(action) {
       rejectIfReadonly(action);
       rejectIfLiveControlBlocked(action);
-      return api('/commands', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action})});
+      const data = await api('/commands', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action})});
+      if (isLiveControl() && data && (data.delivered === false || data.stage === 'refused' || data.ack == null && data.error)) {
+        const code = (data.error && data.error.code) || 'physical_admission_unavailable';
+        const err = fail(code, 503);
+        err.payload = data;
+        throw err;
+      }
+      return data;
     },
     async plan(body) {
       rejectIfReadonly('PLAN');

@@ -1,7 +1,7 @@
 {
   "fixture": true,
   "temporary_assumption": true,
-  "assumption_note": "Локальний fixture LIVE_CONTROL. Не є handshake Backend/Owner і не дає готовності до руху. Команди лишаються заблокованими.",
+  "assumption_note": "Локальний fixture LIVE_CONTROL. Не дає motion_ready і не відкриває захисний канал. Команди лишаються заблокованими.",
   "transport": "LIVE_CONTROL",
   "phase": "IDLE",
   "service": false,
@@ -19,10 +19,26 @@
   "cycle_supported": false,
   "live_control_ready": false,
   "owner_ready": false,
+  "motion_ready": false,
+  "protective_command_available": false,
   "handshake": {
     "backend_ready": false,
     "owner_ready": false,
-    "contract": "missing"
+    "contract": "LIVE-CONTROL.md"
+  },
+  "command_permissions": {
+    "STOP": {"allowed": false, "reason": "protective_channel_unavailable"},
+    "DISARM": {"allowed": false, "reason": "protective_channel_unavailable"},
+    "ARM": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "START": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "PAUSE": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "RESUME": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "RESET": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "SERVICE_ON": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "SERVICE_OFF": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "APPLY": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "RELEASE": {"allowed": false, "reason": "physical_admission_unavailable"},
+    "CANCEL": {"allowed": false, "reason": "physical_admission_unavailable"}
   },
   "deployment": {
     "readonly": false,
@@ -32,9 +48,9 @@
     "live_control_ready": false
   },
   "block_reasons": [
-    "Немає контракту LIVE Control від Cursor №2.",
-    "Backend ще не опублікував handshake LIVE_CONTROL.",
-    "Owner не підтвердив готовність до фізичних команд."
+    "motion_ready=false.",
+    "Захисний канал STOP/DISARM недоступний.",
+    "Фізичне виконання не підтверджено. Потрібна незалежна аварійна зупинка."
   ],
   "profile": {
     "map_id": "ugv1-physical-markers-23-24-25",

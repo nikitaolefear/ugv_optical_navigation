@@ -38,10 +38,11 @@
       <main class="main">
         <p class="notice" id="notice" role="status" aria-live="polite"></p>
         <p class="lock-note hidden" id="live-lock-note">LIVE_READONLY: команди руху, ARM, RESET, гальм і PWM заблоковано. STOP показано лише як статус і на ровер не надсилається.</p>
-        <p class="lock-note hidden" id="live-control-note">LIVE_CONTROL: фізичні команди недоступні без підтвердженого handshake Backend і Owner. Симуляційна готовність не підставляється.</p>
+        <p class="lock-note hidden" id="live-control-note">LIVE_CONTROL: команди руху потребують motion_ready. STOP і DISARM залежать від захисного каналу. Симуляційна готовність не підставляється.</p>
+        <p class="lock-note hidden" id="live-control-estop-note">Захисний канал недоступний. Фізичне виконання STOP/DISARM не підтверджено. Потрібна незалежна аварійна зупинка.</p>
         <div class="phys-strip hidden" id="live-control-strip">
-          <article class="card"><h3>Готовність до руху</h3><div class="metric" id="h-ready">НЕ ГОТОВО</div><div class="sub" id="h-ready-sub">Очікується handshake Backend і Owner</div></article>
-          <article class="card"><h3>Причини блокування</h3><div class="metric eng-wrap" id="h-blocks">—</div><div class="sub">Команди не вмикаються без підтвердженого API</div></article>
+          <article class="card"><h3>Готовність до руху</h3><div class="metric" id="h-ready">НЕ ГОТОВО</div><div class="sub" id="h-ready-sub">Очікується motion_ready від Backend</div></article>
+          <article class="card"><h3>Причини блокування</h3><div class="metric eng-wrap" id="h-blocks">—</div><div class="sub">Рух і захисні команди вмикаються лише за підтвердженими полями API</div></article>
           <article class="card"><h3>ACK Backend</h3><div class="metric" id="h-ack">немає</div><div class="sub" id="h-ack-sub">Показується лише фактична відповідь Backend</div></article>
         </div>
 
@@ -234,7 +235,7 @@
                 <select id="hmi-profile">
                   <option value="DEMO">DEMO · локальна симуляція</option>
                   <option value="LIVE_READONLY">LIVE_READONLY · лише перегляд</option>
-                  <option value="LIVE_CONTROL">LIVE_CONTROL · керування після handshake</option>
+                  <option value="LIVE_CONTROL">LIVE_CONTROL · рух за motion_ready, STOP/DISARM за захисним каналом</option>
                 </select>
               </label>
               <label class="field" id="hmi-fixture-wrap">Fixture LIVE
@@ -244,11 +245,11 @@
                   <option value="stale">stale · STALE</option>
                   <option value="fault">fault · FAULT</option>
                   <option value="unavailable">unavailable · UNAVAILABLE</option>
-                  <option value="blocked">blocked · LIVE_CONTROL без handshake</option>
+                  <option value="blocked">blocked · LIVE_CONTROL без motion_ready і захисного каналу</option>
                 </select>
               </label>
               <button class="btn" id="hmi-profile-apply" type="button">Застосувати профіль</button>
-              <p class="sub">LIVE_READONLY читає Backend /api/beta1. LIVE_CONTROL — окремий профіль: команди лишаються заблокованими, доки Backend і Owner не підтвердять handshake. Fixtures лише для локальних перевірок і не є готовністю до руху.</p>
+              <p class="sub">LIVE_READONLY читає Backend /api/beta1 і не надсилає команди. LIVE_CONTROL — окремий профіль: рух потребує motion_ready, STOP і DISARM — захисного каналу. Fixtures лише для локальних перевірок і не є готовністю до руху.</p>
               <label class="field">Операторський токен (не передається в URL)
                 <input id="api-token" type="password" autocomplete="off" placeholder="Лише BETA_OPERATOR, якщо проксі його не підставив">
               </label>

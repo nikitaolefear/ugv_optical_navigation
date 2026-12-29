@@ -16,10 +16,14 @@ function blockedHandshake(snap) {
   if (snap && Array.isArray(snap.block_reasons)) {
     snap.block_reasons.forEach(item => reasons.push({uk: item}));
   }
-  return {ready: false, motionReady: false, reasons, ack: snap && snap.ack || null};
+  return {
+    ready: false, motionReady: false, protectiveAvailable: false, independentStopRequired: true,
+    reasons, ack: snap && snap.ack && (snap.ack.ok === true || snap.ack.ok === false) ? snap.ack : null
+  };
 }
 
-function harness(kind) {
+function harness(kind, opts) {
+  const options = opts || {};
   const nodes = new Map();
   const el = id => {
     if (!nodes.has(id)) {
@@ -47,7 +51,9 @@ function harness(kind) {
     isLiveReadonly: () => liveReadonly,
     isLiveControl: () => liveControl,
     useLocalFixtures: () => liveControl || liveReadonly,
-    liveControlHandshake: () => blockedHandshake(adapter._snap),
+    liveControlHandshake: () => options.handshake ? options.handshake(adapter._snap) : blockedHandshake(adapter._snap),
+    liveControlCommandAllowed: (action) => typeof options.commandAllowed === 'function' ? options.commandAllowed(action) === true : false,
+    protectiveChannelAvailable: () => options.protectiveAvailable === true,
     previewPlan: body => ({mission: body, target_m: body.m || 0, distance_m: 1, direction: 'FORWARD'}),
     command: async (action) => { commands.push(action); return {}; },
     plan: async () => { commands.push('PLAN'); return {}; }
@@ -105,11 +111,16 @@ test('LIVE_CONTROL fixture shows blocked operator profile and does not use DEMO'
   assert.equal(h.el('stop-top').disabled, true);
   assert.equal(h.el('s-toggle').disabled, true);
   assert.equal(h.el('live-control-note').classList.hidden, false);
+  assert.match(h.el('live-control-note').textContent, /незалежна аварійна зупинка/);
+  assert.equal(h.el('live-control-estop-note').classList.hidden, false);
   assert.equal(h.el('live-lock-note').classList.hidden, true);
   assert.equal(h.commands.length, 0);
   assert.equal(snap.handshake.backend_ready, false);
   assert.equal(snap.handshake.owner_ready, false);
+  assert.equal(snap.motion_ready, false);
+  assert.equal(snap.protective_command_available, false);
   assert.equal(snap.ack, null);
+  assert.doesNotMatch(h.el('h-ack').textContent, /OK/);
 });
 
 test('LIVE_CONTROL does not treat missing speed or DEMO numbers as motion readiness', async () => {
@@ -177,9 +188,10 @@ test('LIVE_CONTROL adapter blocks commands and rejects DEMO frames', async () =>
   const state = await context.window.UgvAdapter.state();
   assert.equal(state.hmi_profile, 'LIVE_CONTROL');
   assert.equal(context.window.UgvAdapter.liveControlHandshake().ready, false);
-  await assert.rejects(() => context.window.UgvAdapter.command('STOP'), /live_control_blocked|handshake_required/);
-  await assert.rejects(() => context.window.UgvAdapter.command('ARM'), /live_control_blocked|handshake_required/);
-  await assert.rejects(() => context.window.UgvAdapter.command('START'), /live_control_blocked|handshake_required/);
+  await assert.rejects(() => context.window.UgvAdapter.command('STOP'), /protective_channel_unavailable|live_control_blocked/);
+  await assert.rejects(() => context.window.UgvAdapter.command('DISARM'), /protective_channel_unavailable|live_control_blocked/);
+  await assert.rejects(() => context.window.UgvAdapter.command('ARM'), /live_control_blocked|physical_admission_unavailable|handshake_required/);
+  await assert.rejects(() => context.window.UgvAdapter.command('START'), /live_control_blocked|physical_admission_unavailable|handshake_required/);
   await assert.rejects(() => context.window.UgvAdapter.plan({type: 'GO_TO_DISTANCE', m: 3}), /live_control_blocked|handshake_required/);
   assert.equal(posts.length, 0);
 
@@ -203,6 +215,152 @@ test('LIVE_CONTROL adapter blocks commands and rejects DEMO frames', async () =>
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/adapter.js'), 'utf8'), demoReject);
   await demoReject.window.UgvHmiProfile.init();
   await assert.rejects(() => demoReject.window.UgvAdapter.state(), /demo_substitution_forbidden/);
+});
+
+test('LIVE_CONTROL enables STOP and DISARM when protective channel is available without motion_ready', async () => {
+  const h = harness('LIVE_CONTROL', {
+    protectiveAvailable: true,
+    handshake: () => ({
+      ready: false, motionReady: false, protectiveAvailable: true, independentStopRequired: false,
+      reasons: [{uk: 'motion_ready не підтверджено. Команди руху лишаються заблокованими.'}],
+      ack: null
+    }),
+    commandAllowed: (action) => action === 'STOP' || action === 'DISARM'
+  });
+  h.adapter.state = async () => Object.assign(loadJson('live-control-blocked.json'), {
+    armed: true,
+    motion_ready: false,
+    protective_command_available: true,
+    command_permissions: {
+      STOP: {allowed: true, reason: null},
+      DISARM: {allowed: true, reason: null},
+      ARM: {allowed: false, reason: 'physical_admission_unavailable'},
+      START: {allowed: false, reason: 'physical_admission_unavailable'}
+    }
+  });
+  await h.refresh();
+  assert.match(h.el('h-ready').textContent, /НЕ ГОТОВО/);
+  assert.equal(h.el('stop-top').disabled, false);
+  assert.equal(h.el('arm-toggle').disabled, false);
+  assert.equal(h.el('btn-start').disabled, true);
+  assert.equal(h.el('s-toggle').disabled, true);
+  assert.equal(h.el('live-control-estop-note').classList.hidden, true);
+  assert.match(h.el('demo-banner').textContent, /захисний канал доступний/);
+  assert.doesNotMatch(h.el('h-ack').textContent, /OK/);
+});
+
+test('STOP and DISARM follow protective channel, not motion_ready', async () => {
+  const posts = [];
+  const backend = {
+    transport: 'LIVE_CONTROL',
+    fresh: true,
+    motion_ready: false,
+    protective_command_available: true,
+    handshake: {backend_ready: true, owner_ready: false},
+    command_permissions: {
+      STOP: {allowed: true, reason: null},
+      DISARM: {allowed: true, reason: null},
+      ARM: {allowed: false, reason: 'physical_admission_unavailable'},
+      START: {allowed: false, reason: 'physical_admission_unavailable'}
+    },
+    deployment: {live_control_ready: false, commands_blocked: true},
+    ack: null,
+    pending: null
+  };
+  const context = vm.createContext({
+    window: {location: {search: '?profile=LIVE_CONTROL', href: 'http://127.0.0.1/'}},
+    location: {search: '?profile=LIVE_CONTROL', href: 'http://127.0.0.1/'},
+    document: {documentElement: {dataset: {}}, body: {classList: {toggle() {}}}},
+    localStorage: {getItem: () => '{}', setItem() {}, removeItem() {}},
+    URLSearchParams,
+    fetch: async (url, options) => {
+      const method = ((options && options.method) || 'GET').toUpperCase();
+      if (method !== 'GET') posts.push({url, method, body: options && options.body});
+      if (String(url).includes('/hmi/profile')) {
+        return {ok: true, json: async () => ({profile: 'LIVE_CONTROL', data_source: 'BACKEND_LIVE_CONTROL'})};
+      }
+      if (String(url).includes('/api/beta1/state') || String(url).includes('/api/beta1/telemetry')) {
+        return {ok: true, status: 200, json: async () => backend, headers: {get: () => 'application/json'}, text: async () => ''};
+      }
+      if (String(url).includes('/api/beta1/commands')) {
+        return {ok: true, status: 202, json: async () => ({id: 'p1', action: 'STOP', ack: null, delivered: true}), headers: {get: () => 'application/json'}, text: async () => ''};
+      }
+      return {ok: true, status: 200, json: async () => ({}), headers: {get: () => 'application/json'}, text: async () => ''};
+    }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/profile.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/adapter.js'), 'utf8'), context);
+  await context.window.UgvHmiProfile.init();
+  await context.window.UgvAdapter.state();
+  assert.equal(context.window.UgvAdapter.liveControlHandshake().motionReady, false);
+  assert.equal(context.window.UgvAdapter.protectiveChannelAvailable(), true);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('STOP'), true);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('DISARM'), true);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('ARM'), false);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('START'), false);
+  await context.window.UgvAdapter.command('STOP');
+  await context.window.UgvAdapter.command('DISARM');
+  await assert.rejects(() => context.window.UgvAdapter.command('ARM'), /physical_admission_unavailable|live_control_blocked/);
+  assert.equal(posts.length, 2);
+  assert.equal(context.window.UgvAdapter.confirmedAck({ok: true, action: 'STOP'}).ok, true);
+  assert.equal(context.window.UgvAdapter.confirmedAck(null), null);
+  assert.equal(context.window.UgvAdapter.confirmedAck({id: 'x'}), null);
+});
+
+test('current Cursor №2 contract keeps STOP and DISARM fail-closed', async () => {
+  const posts = [];
+  const backend = {
+    transport: 'LIVE_CONTROL',
+    fresh: true,
+    motion_ready: false,
+    protective_command_available: false,
+    handshake: {backend_ready: true, owner_ready: false},
+    command_permissions: {
+      STOP: {allowed: false, reason: 'protective_channel_unavailable'},
+      DISARM: {allowed: false, reason: 'protective_channel_unavailable'},
+      ARM: {allowed: false, reason: 'physical_admission_unavailable'},
+      START: {allowed: false, reason: 'physical_admission_unavailable'}
+    },
+    deployment: {live_control_ready: false, commands_blocked: true},
+    ack: null
+  };
+  const context = vm.createContext({
+    window: {location: {search: '?profile=LIVE_CONTROL', href: 'http://127.0.0.1/'}},
+    location: {search: '?profile=LIVE_CONTROL', href: 'http://127.0.0.1/'},
+    document: {documentElement: {dataset: {}}, body: {classList: {toggle() {}}}},
+    localStorage: {getItem: () => '{}', setItem() {}, removeItem() {}},
+    URLSearchParams,
+    fetch: async (url, options) => {
+      const method = ((options && options.method) || 'GET').toUpperCase();
+      if (method !== 'GET') posts.push({url, method});
+      if (String(url).includes('/hmi/profile')) {
+        return {ok: true, json: async () => ({profile: 'LIVE_CONTROL', data_source: 'BACKEND_LIVE_CONTROL'})};
+      }
+      if (String(url).includes('/api/beta1/state') || String(url).includes('/api/beta1/telemetry')) {
+        return {ok: true, status: 200, json: async () => backend, headers: {get: () => 'application/json'}, text: async () => ''};
+      }
+      return {ok: false, status: 503, json: async () => ({
+        error: {code: 'protective_channel_unavailable'},
+        independent_stop_required: true,
+        ack: null,
+        delivered: false
+      }), headers: {get: () => 'application/json'}, text: async () => ''};
+    }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/profile.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/adapter.js'), 'utf8'), context);
+  await context.window.UgvHmiProfile.init();
+  await context.window.UgvAdapter.state();
+  assert.equal(context.window.UgvAdapter.liveControlHandshake().motionReady, false);
+  assert.equal(context.window.UgvAdapter.protectiveChannelAvailable(), false);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('STOP'), false);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('DISARM'), false);
+  assert.equal(context.window.UgvAdapter.liveControlCommandAllowed('ARM'), false);
+  await assert.rejects(() => context.window.UgvAdapter.command('STOP'), /protective_channel_unavailable/);
+  await assert.rejects(() => context.window.UgvAdapter.command('DISARM'), /protective_channel_unavailable/);
+  await assert.rejects(() => context.window.UgvAdapter.command('START'), /physical_admission_unavailable/);
+  assert.equal(posts.length, 0);
+  assert.equal(context.window.UgvAdapter.confirmedAck(backend.ack), null);
 });
 
 test('profile aliases keep LIVE as LIVE_READONLY and CONTROL as LIVE_CONTROL', () => {

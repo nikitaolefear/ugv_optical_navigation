@@ -17,7 +17,13 @@
   "pending": null,
   "ack": null,
   "cycle_supported": false,
-  "handshake": {"backend_ready": false, "owner_ready": false, "contract": "missing"},
+  "motion_ready": false,
+  "protective_command_available": false,
+  "handshake": {"backend_ready": false, "owner_ready": false, "contract": "LIVE-CONTROL.md"},
+  "command_permissions": {
+    "STOP": {"allowed": false, "reason": "protective_channel_unavailable"},
+    "DISARM": {"allowed": false, "reason": "protective_channel_unavailable"}
+  },
   "deployment": {
     "commands_blocked": true,
     "live_confirmed": false,

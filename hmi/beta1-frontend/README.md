@@ -12,7 +12,7 @@
 |---|---|---|---|
 | DEMO | ОПЕРАТОР | локальний Backend `/api/beta1` | як у чинному DEMO; після STOP SERVICE дає `stop_latched`, скидання лише підтвердженим RESET |
 | LIVE_READONLY | СПОСТЕРІГАЧ | фізичне live-джерело · Owner через Backend `/api/beta1` | усі фізичні команди, включно зі STOP, заблоковано |
-| LIVE_CONTROL | ОПЕРАТОР | Backend і Owner через `/api/beta1` після handshake | усі фізичні команди заблоковано, доки Backend і Owner не підтвердять готовність |
+| LIVE_CONTROL | ОПЕРАТОР | Backend і Owner через `/api/beta1` | рух лише при `motion_ready`; STOP/DISARM лише при підтвердженому захисному каналі |
 
 Fixtures у `fixtures/` лишаються лише для локальних перевірок: `serve.py --fixtures`.
 Вони не є LIVE-підключенням і не підтверджують фізичну готовність.
@@ -49,9 +49,15 @@ STOP лишається видимим як фізичний статус і н�
 
 Рух лише прямолінійний, уперед або назад. Зміна напрямку лише після повної зупинки.
 
-Поки Cursor №2 не опублікував контракт LIVE Control, команди лишаються
-заблокованими. UI показує причини. Симуляційна готовність не підставляється.
-Припущення полів handshake: `fixtures/LIVE-CONTROL-ASSUMPTIONS.md`.
+Контракт Cursor №2: `LIVE-CONTROL.md` у Backend worktree.
+`motion_ready` керує ARM/START та іншими командами руху.
+STOP і DISARM керуються `protective_command_available` і
+`command_permissions.STOP|DISARM`, а не готовністю до руху.
+Поки захисний канал недоступний, UI пише, що фізичне виконання не підтверджено,
+і вимагає незалежної аварійної зупинки.
+ACK показується лише після підтвердження Backend. HTTP-квитанція не є ACK.
+Симуляційна готовність не підставляється.
+Поля: `fixtures/LIVE-CONTROL-ASSUMPTIONS.md`.
 
 ## Запуск LIVE_READONLY проти локального Backend
 
