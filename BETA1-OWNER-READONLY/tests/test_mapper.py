@@ -87,16 +87,20 @@ class Mapper(unittest.TestCase):
     def test_explicit_speed_and_esc_freshness(self):
         telemetry = dict(FIXTURE["telemetry"], speed_mps={"state": "FRESH", "value": 0})
         group = dict(matches_current_autopilot=True, message_type="ESC_TELEMETRY_1_TO_4",
-                     age_s=0.1, state="FRESH", controllers=[dict(esc_number=2, voltage_v=68.31)])
+                     age_s=0.1, state="FRESH", controllers=[
+                         dict(esc_number=2, voltage_v=68.31, current_a=1.25, rpm=320, temperature_c=0)])
         telemetry["esc_diagnostics"] = {"groups": [group]}
         def frame():
             return map_owner_snapshots(telemetry=telemetry, production_stop=FIXTURE["production_stop"])
         self.assertEqual(frame()["speed_mps"], 0)
         self.assertTrue(frame()["stopped"])
         self.assertEqual(frame()["data"]["esc"]["channels"][0]["voltage_v"], 68.31)
+        self.assertEqual(frame()["data"]["esc"]["channels"][0]["current_a"], 1.25)
+        self.assertIsNone(frame()["data"]["esc"]["channels"][0]["temperature_c"])
         group["state"] = telemetry["speed_mps"]["state"] = "STALE"
         self.assertIsNone(frame()["speed_mps"])
         self.assertIsNone(frame()["data"]["esc"]["channels"][0]["voltage_v"])
+        self.assertIsNone(frame()["data"]["esc"]["channels"][0]["rpm"])
 
 
 if __name__ == "__main__":

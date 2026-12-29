@@ -247,9 +247,14 @@ def map_owner_snapshots(*, telemetry=None, production_stop=None, diagnostics=Non
                     continue
                 esc_id, voltage = item.get("esc_number"), item.get("voltage_v")
                 if type(esc_id) is int and esc_id > 0 and _number(voltage) and voltage > 0:
-                    channels.append(dict(id=esc_id, source=source, unit="V",
-                                         voltage_v=voltage if fresh else None,
-                                         age_ms=round(age * 1000), fresh=fresh))
+                    channel = dict(id=esc_id, source=source, unit="V",
+                                   voltage_v=voltage if fresh else None,
+                                   age_ms=round(age * 1000), fresh=fresh)
+                    for field in ("current_a", "rpm", "temperature_c"):
+                        sample = item.get(field)
+                        if field in item:
+                            channel[field] = sample if fresh and _number(sample) and sample > 0 else None
+                    channels.append(channel)
         if channels:
             data["esc"] = _sub(ts, channels=channels)
     if vesc_c:

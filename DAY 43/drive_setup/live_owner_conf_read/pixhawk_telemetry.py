@@ -276,6 +276,13 @@ class PixhawkTelemetry:
             unit, scale = 'V', 1.0
         raw = getattr(msg, 'voltage', None)
         values = list(raw[:4]) if isinstance(raw, (list, tuple)) else []
+        def esc_uint(field, offset, maximum):
+            values = getattr(msg, field, None)
+            if not isinstance(values, (list, tuple)) or offset >= len(values):
+                return None
+            value = values[offset]
+            return value if type(value) is int and 0 <= value < maximum else None
+
         entries = []
         for offset in range(4):
             value = values[offset] if offset < len(values) else None
@@ -286,6 +293,18 @@ class PixhawkTelemetry:
                                 raw_voltage=value, raw_unit=unit,
                                 voltage_v=value / scale if value is not None else None,
                                 positive_voltage=value > 0 if value is not None else False))
+            if kind in ESC_GROUPS and value is not None and value > 0:
+                # Standard fields describe this MAVLink ESC slot, not a VESC node.
+                # Leave zero-valued optional fields unconfirmed (firmware may
+                # fill them with zero when the CAN source does not supply them).
+                for field, key, maximum, divisor in (
+                    ("current", "current_a", 65535, 100),
+                    ("rpm", "rpm", 65535, 1),
+                    ("temperature", "temperature_c", 255, 1),
+                ):
+                    sample = esc_uint(field, offset, maximum)
+                    if sample:
+                        entries[-1][key] = sample / divisor
         filter_reason = ('COMPONENT_NOT_1' if source[1] != 1 else
                          'AUTOPILOT_NOT_SELECTED' if self.source is None else
                          'OTHER_SYSTEM_COMPONENT' if source != self.source else 'MATCH')
