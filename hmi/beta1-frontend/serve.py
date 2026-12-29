@@ -175,10 +175,20 @@ def live_control_handshake_ready(data):
     return bool(data.get("motion_ready") is True and hs.get("backend_ready") is True and hs.get("owner_ready") is True)
 
 
-def probe_live_control_state():
+OBSERVER_HEADERS = ("X-UGV-Observer-Proof", "X-UGV-Observer-User")
+
+
+def observer_headers(headers):
+    pairs = [headers.get_all(name, []) for name in OBSERVER_HEADERS]
+    if not all(len(values) == 1 and values[0] for values in pairs):
+        return {}
+    return {name: values[0] for name, values in zip(OBSERVER_HEADERS, pairs)}
+
+
+def probe_live_control_state(observer=None):
     if not live_control() or HMI_FIXTURES:
         return None
-    headers = {}
+    headers = dict(observer or {})
     token = operator_token()
     if token:
         headers["Authorization"] = "Bearer " + token
@@ -189,7 +199,7 @@ def probe_live_control_state():
         payload = resp.read()
         conn.close()
         data = json.loads(payload.decode("utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+    except (OSError, http.client.HTTPException, ValueError):
         return None
     return data if isinstance(data, dict) else None
 
@@ -254,15 +264,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/hmi/profile" and self.command == "GET":
             probe_backend_live()
             fixtures = use_fixtures()
-            live_state = probe_live_control_state() if live_control() and not fixtures else None
+            live_state = probe_live_control_state(observer_headers(self.headers)) if live_control() and not fixtures else None
             handshake = live_control_handshake_ready(live_state) if live_control() and not fixtures else False
             protective = live_control_protective_available(live_state) if live_control() and not fixtures else False
             commands_allowed = (not live_readonly()) and (not live_control() or handshake or protective)
             self._json(200, {
                 "profile": HMI_PROFILE,
                 "fixture": HMI_FIXTURE if fixtures else None,
-                # The HTTPS proxy does not forward authenticated identity or role.
-                "role": None if live_control() else "observer" if live_readonly() else "operator",
+                "role": ("observer" if (live_state or {}).get("authenticated_role") == "observer" else None)
+                        if live_control() else "observer" if live_readonly() else "operator",
                 "commands_allowed": commands_allowed,
                 "data_source": (
                     "LOCAL_FIXTURE" if fixtures
@@ -443,6 +453,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0") or 0)
             body = self.rfile.read(length) if length else None
         headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "cookie")}
+        if live_control():
+            headers = {k: v for k, v in headers.items()
+                       if k.lower() not in {name.lower() for name in OBSERVER_HEADERS}}
         engineering = parsed.path.startswith("/api/beta1/engineering/")
         if engineering:
             headers.pop("Authorization", None)

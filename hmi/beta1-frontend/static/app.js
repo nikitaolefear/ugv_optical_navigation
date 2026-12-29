@@ -353,6 +353,30 @@ function blockReasonText(view) {
   if (!reasons.length) return view && view.ready ? 'Блокувань немає' : 'Готовність не підтверджено';
   return [...new Set(reasons.map(item => item.uk || item.reason || item.code || String(item)))].join(' · ');
 }
+function compactBlockReasons(view) {
+  const labels = {
+    fixture: 'Локальні тестові дані',
+    backend_missing: 'Немає зв’язку із сервером',
+    demo: 'Дані симуляції',
+    readonly: 'Сервер у режимі лише перегляду',
+    transport: 'Непідтверджений режим сервера',
+    backend_profile: 'Непідтверджений режим сервера',
+    backend_handshake: 'Сервер не підтвердив готовність',
+    owner_handshake: 'Готовність машини не підтверджено',
+    motion_ready: 'Рух заблоковано',
+    live_control_ready: 'Рух заблоковано',
+    physical_admission_unavailable: 'Рух заблоковано',
+    stale: 'Дані застаріли'
+  };
+  const reasons = view.reasons || [];
+  const codes = reasons.map(item => item.code || item.reason || item.uk || String(item));
+  const summary = [...new Set(codes.filter(code => code !== 'protective_channel_unavailable')
+    .map(code => Object.hasOwn(labels, code) ? labels[code] : 'Додаткове обмеження сервера'))];
+  return {
+    summary: summary.join(' · ') || (view.ready ? 'Блокувань руху немає' : 'Готовність до руху не підтверджено'),
+    details: [...new Set(codes)].join(' · ')
+  };
+}
 function physicalStop() {
   const safety = state && state.telemetry && state.telemetry.data && state.telemetry.data.safety;
   if (safety && typeof safety.stop === 'boolean') return safety.stop;
@@ -423,9 +447,12 @@ function renderLiveControlStrip() {
     readySub.textContent = view.motionReady
       ? 'Backend підтвердив motion_ready. Рух лише прямолінійний уперед або назад.'
       : 'Готовність до руху не підтверджено';
-    readySub.textContent += view.protectiveAvailable ? ' · Захисний канал доступний' : ' · Захисний канал не підтверджено';
+    if (view.protectiveAvailable) readySub.textContent += ' · Захисний канал доступний';
   }
-  if (blocks) blocks.textContent = blockReasonText(view);
+  const reasons = compactBlockReasons(view);
+  if (blocks) blocks.textContent = reasons.summary;
+  if (el('h-block-raw')) el('h-block-raw').textContent = reasons.details;
+  if (el('h-block-details')) el('h-block-details').hidden = !reasons.details;
   if (ack) {
     const backendAck = confirmedBackendAck((state && state.ack) || view.ack || null);
     ack.textContent = ackText(backendAck);
@@ -488,10 +515,7 @@ function lockPhysicalControls() {
       const motionText = view.motionReady
         ? 'LIVE_CONTROL: motion_ready підтверджено. Команди руху доступні лише за command_permissions.'
         : 'LIVE_CONTROL: команди руху заблоковано.';
-      const protectText = protectiveAvailable()
-        ? ' Захисний канал STOP/DISARM доступний незалежно від готовності до руху.'
-        : ' Захисний канал STOP/DISARM недоступний. Фізичне виконання STOP/DISARM не підтверджено. Потрібна незалежна аварійна зупинка.';
-      el('live-control-note').textContent = motionText + protectText;
+      el('live-control-note').textContent = motionText;
     }
   }
   if (el('live-control-strip') && el('live-control-strip').classList) {
@@ -783,7 +807,7 @@ function renderHome() {
       : liveControl()
         ? (commandPermitted('STOP')
           ? 'стан STOP · захисний канал підтверджено Backend'
-          : 'фізичне виконання не підтверджено · потрібна незалежна аварійна зупинка')
+          : 'поточний стан STOP · не квитанція команди')
         : 'стан STOP · кнопка STOP надсилає команду DEMO';
   }
   const inhibit = inhibitValue();
@@ -1087,9 +1111,7 @@ function renderChrome() {
   } else if (liveControl()) {
     banner.textContent = handshakeView().motionReady
       ? 'LIVE_CONTROL · готовність до руху підтверджено'
-      : (protectiveAvailable()
-        ? 'LIVE_CONTROL · рух заблоковано · захисний канал доступний'
-        : 'LIVE_CONTROL · рух заблоковано · потрібна незалежна аварійна зупинка');
+      : 'LIVE_CONTROL · рух заблоковано';
     if (banner.classList && banner.classList.add) banner.classList.add('live-control');
     else if (banner.classList && banner.classList.toggle) banner.classList.toggle('live-control', true);
     if (banner.classList && banner.classList.remove) banner.classList.remove('live-readonly');

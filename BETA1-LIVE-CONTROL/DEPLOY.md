@@ -21,3 +21,23 @@ There is no autostart, serial, actuator adapter, Owner restart, or TX.
 5. If checks fail, `sudo bash ... --rollback`; confirm the new listener and
    units are gone while existing profiles and Owner PID are unchanged.
    The former LIVE Control tree and journal are retained separately.
+
+## Follow-up hotfix №23.7.1
+
+`ugv-beta1-live-control-hotfix.sh` updates an installed №23.6.1 and its
+original nginx site on HTTPS 8445. It is not a fresh installer. If preflight
+reports `UNRECOGNIZED_FILE` or `UNRECOGNIZED_8445_SITE`, compare that path
+against the installed release/site before proceeding.
+
+The existing 8445 Basic Auth allowlist grants observer access only.
+nginx overwrites the incoming role-proof headers, and Backend validates the
+installed proof before returning the role. Role confirmation does not
+grant command permissions. The proof file is accessible only to root
+and the service group.
+
+Run `--verify`, then run `--preflight` and `--apply` with `sudo sh`.
+`--status` reports baseline, applied or mixed files. If application is
+interrupted and reports `MIXED_FILES_RUN_ROLLBACK`, use this same
+artifact with `sudo sh ... --rollback` before retrying. Rollback restores
+№23.6.1 and the original 8445 site. Apply and rollback restart only
+the two LIVE Control services and reload nginx.

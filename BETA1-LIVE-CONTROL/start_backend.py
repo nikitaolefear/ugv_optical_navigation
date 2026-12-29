@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import sys
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -9,6 +10,21 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deploy_snapshot_20261116/hmi/web_hmi"))
 from beta1 import create_app
+from flask import request as incoming
+
+
+def observer_role(proof, username):
+    """The authenticated 8445 site's explicit grant is observation only."""
+    if not username or not re.fullmatch(r"[0-9a-f]{64}", proof):
+        return None
+    try:
+        config = (ROOT / ".observer-proxy.conf").read_text(encoding="ascii")
+    except (OSError, UnicodeError):
+        return None
+    expected = re.fullmatch(r'proxy_set_header X-UGV-Observer-Proof "([0-9a-f]{64})";\n', config)
+    if expected and secrets.compare_digest(expected[1], proof):
+        return "observer"
+    return None
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -28,6 +44,10 @@ def create_control_app():
 
     def observe():
         result = state()
+        result["authenticated_role"] = observer_role(
+            incoming.headers.get("X-UGV-Observer-Proof", ""),
+            incoming.headers.get("X-UGV-Observer-User", ""),
+        )
         result["deployment"]["telemetry_source"] = None
         try:
             request = Request("http://127.0.0.1:5052/api/beta1/state",

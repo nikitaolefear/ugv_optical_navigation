@@ -11,7 +11,8 @@ function loadJson(name) {
 
 function blockedHandshake(snap) {
   const reasons = [
-    {uk: 'Локальний fixture LIVE Control не є handshake Backend/Owner і не дає готовності до руху.'}
+    {code: 'fixture', uk: 'Локальний fixture LIVE Control не є handshake Backend/Owner і не дає готовності до руху.'},
+    {code: 'protective_channel_unavailable'}
   ];
   if (snap && Array.isArray(snap.block_reasons)) {
     snap.block_reasons.forEach(item => reasons.push({uk: item}));
@@ -102,7 +103,9 @@ test('LIVE_CONTROL fixture shows no confirmed role and does not use DEMO', async
   assert.equal(h.el('demo-banner').textContent.includes('DEMO'), false);
   assert.equal(h.el('role-badge').textContent, 'РОЛЬ НЕ ПІДТВЕРДЖЕНО');
   assert.match(h.el('h-ready').textContent, /НЕ ГОТОВО/);
-  assert.match(h.el('h-blocks').textContent, /handshake|fixture|Owner|Backend/i);
+  assert.match(h.el('h-blocks').textContent, /Локальні тестові дані/);
+  assert.doesNotMatch(h.el('h-blocks').textContent, /protective_channel_unavailable/);
+  assert.match(h.el('h-block-raw').textContent, /protective_channel_unavailable/);
   assert.match(h.el('h-ack').textContent, /немає/);
   assert.equal(h.el('arm-toggle').disabled, true);
   assert.equal(h.el('btn-start').disabled, true);
@@ -112,7 +115,7 @@ test('LIVE_CONTROL fixture shows no confirmed role and does not use DEMO', async
   assert.equal(h.el('stop-top').disabled, true);
   assert.equal(h.el('s-toggle').disabled, true);
   assert.equal(h.el('live-control-note').classList.hidden, false);
-  assert.match(h.el('live-control-note').textContent, /незалежна аварійна зупинка/);
+  assert.doesNotMatch(h.el('live-control-note').textContent, /незалежна аварійна зупинка/);
   assert.equal(h.el('live-control-estop-note').classList.hidden, false);
   assert.equal(h.el('live-lock-note').classList.hidden, true);
   assert.equal(h.commands.length, 0);
@@ -259,7 +262,7 @@ test('LIVE_CONTROL enables STOP and DISARM when protective channel is available 
   assert.equal(h.el('btn-start').disabled, true);
   assert.equal(h.el('s-toggle').disabled, true);
   assert.equal(h.el('live-control-estop-note').classList.hidden, true);
-  assert.match(h.el('demo-banner').textContent, /захисний канал доступний/);
+  assert.match(h.el('h-ready-sub').textContent, /Захисний канал доступний/);
   assert.doesNotMatch(h.el('h-ack').textContent, /OK/);
 });
 

@@ -42,7 +42,7 @@
         <p class="lock-note hidden" id="live-control-estop-note">Захисний канал недоступний. Фізичне виконання STOP/DISARM не підтверджено. Потрібна незалежна аварійна зупинка.</p>
         <div class="phys-strip hidden" id="live-control-strip">
           <article class="card"><h3>Готовність до руху</h3><div class="metric" id="h-ready">НЕ ГОТОВО</div><div class="sub" id="h-ready-sub">Очікується motion_ready від Backend</div></article>
-          <article class="card"><h3>Причини блокування</h3><div class="metric eng-wrap" id="h-blocks">—</div><div class="sub">Рух і захисні команди вмикаються лише за підтвердженими полями API</div></article>
+          <article class="card"><h3>Причини блокування</h3><div class="sub" id="h-blocks">—</div><details id="h-block-details"><summary>Технічні деталі</summary><div class="sub eng-wrap" id="h-block-raw"></div></details></article>
           <article class="card"><h3>ACK Backend</h3><div class="metric" id="h-ack">немає</div><div class="sub" id="h-ack-sub">Показується лише фактична відповідь Backend</div></article>
         </div>
 
