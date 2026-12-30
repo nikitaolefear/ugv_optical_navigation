@@ -445,6 +445,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 body = None
                 action = ""
                 if not self._operator_ok() and parsed.path not in ("/api/beta1/state", "/api/beta1/telemetry"):
+                    length = int(self.headers.get("Content-Length", "0") or 0)
+                    if length:
+                        self.rfile.read(length)
                     self._json(403, {
                         "error": {"code": "forbidden"},
                         "ack": None,

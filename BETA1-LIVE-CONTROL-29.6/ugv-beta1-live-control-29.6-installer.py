@@ -88,13 +88,28 @@ Environment=BETA1_LIVE_SOCKET=/run/ugv-command/live.sock
 """
 
 
+def operator_token():
+    env_path = Path("/etc/ugv-beta1/operator.env")
+    if not env_path.is_file():
+        raise RuntimeError("REFUSE_MISSING_OPERATOR_ENV")
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("BETA_OPERATOR="):
+            token = line.split("=", 1)[1].strip().strip('"').strip("'")
+            if token:
+                return token
+    raise RuntimeError("REFUSE_MISSING_OPERATOR_TOKEN")
+
+
 def health(identity):
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    headers = {"Authorization": "Bearer " + operator_token()}
     for _ in range(25):
         if owner_identity() != identity:
             raise RuntimeError("OWNER_IDENTITY_CHANGED")
         try:
-            with client.open("http://127.0.0.1:8767/api/beta1/state", timeout=1) as response:
+            request = urllib.request.Request(
+                "http://127.0.0.1:5053/api/beta1/state", headers=headers, method="GET")
+            with client.open(request, timeout=1) as response:
                 state = json.load(response)
             if (state.get("transport") == "LIVE_CONTROL"
                     and state.get("motion_ready") is False
@@ -109,6 +124,7 @@ def health(identity):
 def apply_files(entries):
     BACKUP.mkdir(parents=True, exist_ok=True)
     fingerprints = {}
+    backup_hashes = {}
     for name, content in entries.items():
         dest = ROOT / name
         if dest.is_file():
@@ -116,25 +132,31 @@ def apply_files(entries):
             backup_path = BACKUP / rel
             backup_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dest, backup_path)
+            backup_hashes[name] = hashlib.sha256(backup_path.read_bytes()).hexdigest()
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(content)
         fingerprints[name] = hashlib.sha256(content).hexdigest()
     DROPIN.parent.mkdir(parents=True, exist_ok=True)
     if DROPIN.is_file():
         shutil.copy2(DROPIN, BACKUP / "live-gateway-29.6.conf")
+        backup_hashes["systemd/live-gateway-29.6.conf"] = hashlib.sha256(
+            (BACKUP / "live-gateway-29.6.conf").read_bytes()).hexdigest()
     DROPIN.write_text(dropin_text(), encoding="ascii")
     fingerprints["systemd/live-gateway-29.6.conf"] = hashlib.sha256(
         DROPIN.read_bytes()).hexdigest()
     MANIFEST.write_text(json.dumps(fingerprints, indent=2, sort_keys=True), encoding="utf-8")
+    (BACKUP / "BACKUP-MANIFEST.json").write_text(
+        json.dumps(backup_hashes, indent=2, sort_keys=True), encoding="utf-8")
     run("systemctl", "daemon-reload")
     run("systemctl", "restart", BACKEND, FRONTEND)
     return fingerprints
 
 
 def rollback_files():
-    if not MANIFEST.is_file():
-        raise RuntimeError("REFUSE_NO_MANIFEST")
-    recorded = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    backup_manifest = BACKUP / "BACKUP-MANIFEST.json"
+    if not backup_manifest.is_file():
+        raise RuntimeError("REFUSE_NO_BACKUP_MANIFEST")
+    recorded = json.loads(backup_manifest.read_text(encoding="utf-8"))
     for name, digest in recorded.items():
         if name == "systemd/live-gateway-29.6.conf":
             continue
@@ -185,13 +207,18 @@ def main():
         raise RuntimeError("REFUSE_TARGET")
     if args.preflight:
         identity = preflight(entries)
-        installed_markers()
+        live_sock = Path("/run/ugv-command/live.sock")
+        if not live_sock.exists():
+            raise RuntimeError("REFUSE_MISSING_LIVE_SOCKET")
         print("PREFLIGHT_OK", identity)
         return
     with Path("/run/lock/ugv-beta1-live-control.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         identity = preflight(entries)
         if args.apply:
+            live_sock = Path("/run/ugv-command/live.sock")
+            if not live_sock.exists():
+                raise RuntimeError("REFUSE_MISSING_LIVE_SOCKET")
             apply_files(entries)
             health(identity)
             installed_markers()

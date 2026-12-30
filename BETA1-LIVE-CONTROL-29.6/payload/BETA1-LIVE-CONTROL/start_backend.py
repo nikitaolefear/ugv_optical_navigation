@@ -155,9 +155,10 @@ def create_control_app(*, owner_status=None, gateway=None, admission=None):
             body, status = data, 200
         merged = observe_with_readiness()
         if isinstance(body, dict) and isinstance(merged, dict):
+            readonly = (merged.get("deployment") or {}).get("telemetry_source") == "LIVE_READONLY"
             for key in ("fresh", "age_ms", "armed", "stop", "stop_source", "telemetry",
                         "power", "pwm_us", "confirmed_brake", "stop_diagnostic", "last_stop_diagnostic"):
-                if key in merged and key not in body:
+                if key in merged and (readonly or key not in body):
                     body[key] = merged[key]
             dep = dict(body.get("deployment") or {})
             mdep = merged.get("deployment") or {}

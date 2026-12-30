@@ -307,9 +307,14 @@ function handshakeView() {
 function liveControlBlocked() {
   return liveControl() && handshakeView().motionReady !== true;
 }
+function operatorLibraryAllowed() {
+  return liveControl() && hmiProfile().confirmedRole === 'operator' &&
+    !(UgvAdapter.useLocalFixtures && UgvAdapter.useLocalFixtures());
+}
 function commandPermitted(action) {
   if (liveReadonly()) return false;
   if (!liveControl()) return true;
+  if (String(action || '').toUpperCase() === 'PLAN' && operatorLibraryAllowed()) return true;
   if (!online) return false;
   const adapter = adapterApi();
   if (adapter && typeof adapter.liveControlCommandAllowed === 'function') {
@@ -477,14 +482,17 @@ function lockPhysicalControls() {
         let gate = action;
         if (action === 'ARM' && state && state.armed === true) gate = 'DISARM';
         if (action === 'SERVICE') gate = state && state.service ? 'SERVICE_OFF' : 'SERVICE_ON';
-        if (!commandPermitted(gate)) node.disabled = true;
+        node.disabled = !commandPermitted(gate);
       } else if (locked) node.disabled = true;
     });
   }
   ['m-save', 'm-cycle-plan', 'lib-import', 'set-save-motion', 'm-plan-btn',
     'eng-open-brakes'].forEach(id => {
     const node = el(id);
-    if (node && locked) node.disabled = true;
+    if (!node) return;
+    const library = id === 'm-save' || id === 'lib-import' || id === 'm-plan-btn' || id === 'set-save-motion';
+    if (library && operatorLibraryAllowed()) node.disabled = false;
+    else if (locked) node.disabled = true;
   });
   if (readonlyLocked) {
     ['s-toggle', 's-apply', 's-release', 'btn-start', 'btn-pause', 'btn-resume',
