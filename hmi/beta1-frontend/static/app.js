@@ -439,15 +439,18 @@ function renderLiveControlStrip() {
   const blocks = el('h-blocks');
   const ack = el('h-ack');
   const ackSub = el('h-ack-sub');
+  const readiness = state?.readiness;
+  const channelBlocked = readiness?.reason === 'physical_command_channel_not_admitted';
+  const motionReady = !channelBlocked && view.motionReady;
   if (ready) {
-    ready.textContent = view.motionReady ? 'ГОТОВО ДО РУХУ' : 'НЕ ГОТОВО';
-    ready.className = 'metric ' + (view.motionReady ? 'ok' : 'stale');
+    ready.textContent = motionReady ? 'ГОТОВО ДО РУХУ' : 'НЕ ГОТОВО';
+    ready.className = 'metric ' + (motionReady ? 'ok' : 'stale');
   }
   if (readySub) {
-    readySub.textContent = view.motionReady
+    readySub.textContent = channelBlocked ? 'Фізичний канал команд не допущено' : motionReady
       ? 'Backend підтвердив motion_ready. Рух лише прямолінійний уперед або назад.'
       : 'Готовність до руху не підтверджено';
-    if (view.protectiveAvailable) readySub.textContent += ' · Захисний канал доступний';
+    if (!channelBlocked && view.protectiveAvailable) readySub.textContent += ' · Захисний канал доступний';
   }
   const reasons = compactBlockReasons(view);
   if (blocks) blocks.textContent = reasons.summary;
