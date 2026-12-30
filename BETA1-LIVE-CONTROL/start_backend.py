@@ -6,7 +6,7 @@ import re
 import secrets
 import sys
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
-from owner_status import readiness
+from owner_status import gateway_status_from_env, readiness
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "deploy_snapshot_20261116/hmi/web_hmi"))
@@ -34,6 +34,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def create_control_app(*, owner_status=None):
+    if owner_status is None:
+        owner_status = gateway_status_from_env(os.environ)
     token = os.environ["BETA_OPERATOR"]
     profile = json.loads((ROOT / "BETA1-OWNER-READONLY/config/profile_physical_markers.json"
                           ).read_text(encoding="utf-8-sig"))
