@@ -375,6 +375,34 @@ class IntegrationTests(unittest.TestCase):
                                and not s["pending"])
         self.assert_demo_hold(idle)
 
+    def test_tablet_ten_simulated_missions(self):
+        """Ten independently admitted out-and-back missions on one DEMO stack."""
+        state, status = self.op.call("/api/beta1/state")
+        self.assertEqual(status, 200)
+        self.assertEqual(state["transport"], "DEMO")
+        self.assertFalse(state["deployment"]["live_confirmed"])
+        self.assert_demo_hold(state)
+        self.assertAlmostEqual(state["telemetry"]["position_m"], 0, delta=0.05)
+        for number in range(1, 11):
+            with self.subTest(mission=number):
+                self.arm_ready()
+                plan, status = self.op.call("/api/beta1/cycle/plan", "POST", {
+                    "map_id": "ugv1-demo-corridor-25m", "target_m": 2.0, "repeats": 1,
+                })
+                self.assertEqual(status, 200, plan)
+                self.assertEqual(plan["cycle"]["status"], "READY")
+                self.assertEqual(self.cmd("START")[1], 202)
+                done = self.wait_state(lambda s: (s.get("cycle") or {}).get("status") == "COMPLETE"
+                                       and not s["pending"], timeout=45)
+                self.assertEqual(done["cycle"]["completed"], 1)
+                self.assert_demo_hold(done, 0)
+                self.assertIsNone(self.backend.poll())
+                self.assertIsNone(self.owner.poll())
+                self.assertEqual(self.cmd("DISARM")[1], 202)
+                idle = self.wait_state(lambda s: s["armed"] is False and not s["pending"])
+                self.assert_demo_hold(idle)
+                print(f"SIM MISSION {number}/10 COMPLETE: HOME, DISARMED, BRAKE APPLY", flush=True)
+
     def test_12_cycle_stop_no_automatic_restart(self):
         state, status = self.op.call("/api/beta1/state")
         self.assertEqual(status, 200)
