@@ -89,6 +89,13 @@ html[data-theme="light"] .demo-banner { background: #fff4d6; color: #7c4a03; }
   border-color: #2aa8c7;
 }
 html[data-theme="light"] .demo-banner.live-readonly { background: #d7f3fb; color: #0b4a5c; }
+.demo-banner.live-control {
+  background: #3a2208;
+  color: #ffd089;
+  border-color: #c47a1a;
+}
+html[data-theme="light"] .demo-banner.live-control { background: #fff1d6; color: #7a3e00; }
+body.profile-live-control .stop-btn.status-only:active { transform: none; }
 .metric.unavailable, .unavailable { color: var(--warn); }
 .stop-btn.status-only {
   cursor: default;

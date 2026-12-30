@@ -155,8 +155,17 @@ window.UgvEngineering = (() => {
     return !!(adapter && typeof adapter.isLiveReadonly === 'function' && adapter.isLiveReadonly());
   }
 
+  function liveControl() {
+    const adapter = (typeof UgvAdapter !== 'undefined') ? UgvAdapter : window.UgvAdapter;
+    return !!(adapter && typeof adapter.isLiveControl === 'function' && adapter.isLiveControl());
+  }
+
+  function engineeringLocked() {
+    return liveReadonly() || liveControl();
+  }
+
   function canCommand(channel, action) {
-    if (liveReadonly()) return false;
+    if (engineeringLocked()) return false;
     if (!authorized || localPending || finishing) return false;
     if (!brakeState || brakeState.pending) return false;
     if (brakeState.stop && action !== 'STOP') return false;
@@ -165,7 +174,7 @@ window.UgvEngineering = (() => {
   }
 
   function canSave() {
-    if (liveReadonly()) return false;
+    if (engineeringLocked()) return false;
     if (!authorized || localPending || finishing) return false;
     if (!brakeState || brakeState.pending) return false;
     return brakeState.available === true && brakeState.fresh === true && brakeState.stop === false;
@@ -269,19 +278,22 @@ window.UgvEngineering = (() => {
     panel.classList.toggle('hidden', !authorized);
     el('eng-login-hint').textContent = liveReadonly()
       ? 'LIVE_READONLY: інженерний вхід заблоковано. Показано лише стан.'
-      : (loginAvailable
-        ? 'Введіть інженерний код локального DEMO. Код не зберігається в браузері.'
-        : 'Інженерний код зараз недоступний у проксі. Операторський токен інженерних прав не дає.');
-    el('eng-login-btn').disabled = !loginAvailable || liveReadonly();
-    if (el('eng-open-brakes')) el('eng-open-brakes').disabled = liveReadonly();
+      : liveControl()
+        ? 'LIVE_CONTROL: інженерний вхід і PWM закриті до окремого контракту.'
+        : (loginAvailable
+          ? 'Введіть інженерний код локального DEMO. Код не зберігається в браузері.'
+          : 'Інженерний код зараз недоступний у проксі. Операторський токен інженерних прав не дає.');
+    el('eng-login-btn').disabled = !loginAvailable || engineeringLocked();
+    if (el('eng-open-brakes')) el('eng-open-brakes').disabled = engineeringLocked();
     if (el('eng-live-lock')) el('eng-live-lock').classList.toggle('hidden', !liveReadonly());
+    if (el('eng-live-control-lock')) el('eng-live-control-lock').classList.toggle('hidden', !liveControl());
 
     const observer = liveReadonly();
     const role = authorized && visible ? 'ІНЖЕНЕР' : (observer ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР');
     if (visible) el('role-badge').textContent = role;
 
     const st = operatorState || {};
-    el('eng-demo').textContent = observer ? 'LIVE_READONLY' :
+    el('eng-demo').textContent = observer ? 'LIVE_READONLY' : liveControl() ? 'LIVE_CONTROL' :
       ((st.transport === 'DEMO' || (brakeState && brakeState.transport === 'DEMO')) ? 'DEMO' : (st.transport || 'НЕВІДОМО'));
     el('eng-role').textContent = authorized ? 'ІНЖЕНЕР' : (observer ? 'СПОСТЕРІГАЧ' : 'ОПЕРАТОР');
     el('eng-arm').textContent = st.armed === true ? 'ARMED' : st.armed === false ? 'DISARMED' : 'НЕВІДОМО';
@@ -529,8 +541,10 @@ window.UgvEngineering = (() => {
 
   function bind() {
     el('eng-open-brakes').onclick = () => {
-      if (liveReadonly()) {
-        lastError = 'LIVE_READONLY: інженерне керування PWM закрите.';
+      if (engineeringLocked()) {
+        lastError = liveControl()
+          ? 'LIVE_CONTROL: інженерне керування PWM закрите.'
+          : 'LIVE_READONLY: інженерне керування PWM закрите.';
         render();
         return;
       }
@@ -542,8 +556,10 @@ window.UgvEngineering = (() => {
       document.querySelector('.nav-btn[data-section="settings"]').click();
     };
     el('eng-login-btn').onclick = async () => {
-      if (liveReadonly()) {
-        lastError = 'LIVE_READONLY: інженерний вхід і PWM заблоковано.';
+      if (engineeringLocked()) {
+        lastError = liveControl()
+          ? 'LIVE_CONTROL: інженерний вхід і PWM заблоковано.'
+          : 'LIVE_READONLY: інженерний вхід і PWM заблоковано.';
         render();
         return;
       }

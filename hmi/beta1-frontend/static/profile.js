@@ -1,7 +1,9 @@
 'use strict';
 
 window.UgvHmiProfile = (() => {
-  const FIXTURES = ['nominal', 'unknown', 'stale', 'fault', 'unavailable'];
+  const LIVE_READONLY_FIXTURES = ['nominal', 'unknown', 'stale', 'fault', 'unavailable'];
+  const LIVE_CONTROL_FIXTURES = ['blocked', 'unavailable', 'stale'];
+  const FIXTURES = LIVE_READONLY_FIXTURES;
   const CATALOG = {
     DEMO: {
       id: 'DEMO',
@@ -22,6 +24,16 @@ window.UgvHmiProfile = (() => {
       commandsAllowed: false,
       bannerUk: 'LIVE_READONLY · лише перегляд · команди заблоковано',
       temporaryAssumption: false
+    },
+    LIVE_CONTROL: {
+      id: 'LIVE_CONTROL',
+      role: null,
+      roleUk: 'РОЛЬ НЕ ПІДТВЕРДЖЕНО',
+      dataSource: 'BACKEND_LIVE_CONTROL',
+      dataSourceUk: 'LIVE Control · Backend і Owner через /api/beta1',
+      commandsAllowed: false,
+      bannerUk: 'LIVE_CONTROL · рух заблоковано · потрібна незалежна аварійна зупинка',
+      temporaryAssumption: false
     }
   };
 
@@ -31,13 +43,20 @@ window.UgvHmiProfile = (() => {
 
   function normalizeProfile(value) {
     const raw = String(value || '').trim().toUpperCase().replace(/-/g, '_');
+    if (raw === 'LIVE_CONTROL' || raw === 'LIVECONTROL' || raw === 'CONTROL') return 'LIVE_CONTROL';
     if (raw === 'LIVE_READONLY' || raw === 'LIVE' || raw === 'READONLY') return 'LIVE_READONLY';
     return 'DEMO';
   }
 
-  function normalizeFixture(value) {
+  function fixturesFor(id) {
+    return id === 'LIVE_CONTROL' ? LIVE_CONTROL_FIXTURES : LIVE_READONLY_FIXTURES;
+  }
+
+  function normalizeFixture(value, profileId) {
+    const list = fixturesFor(profileId || currentId);
     const raw = String(value || '').trim().toLowerCase();
-    return FIXTURES.includes(raw) ? raw : 'nominal';
+    if (list.includes(raw)) return raw;
+    return list[0];
   }
 
   function query() {
@@ -67,12 +86,15 @@ window.UgvHmiProfile = (() => {
 
   function apply(id, fixture, save) {
     currentId = normalizeProfile(id);
-    fixtureName = currentId === 'LIVE_READONLY' ? normalizeFixture(fixture) : 'nominal';
+    fixtureName = (currentId === 'LIVE_READONLY' || currentId === 'LIVE_CONTROL')
+      ? normalizeFixture(fixture, currentId)
+      : 'nominal';
     if (save) persist(currentId, fixtureName);
     if (typeof document !== 'undefined') {
       if (document.documentElement) document.documentElement.dataset.hmiProfile = currentId;
       if (document.body && document.body.classList) {
         document.body.classList.toggle('profile-live-readonly', currentId === 'LIVE_READONLY');
+        document.body.classList.toggle('profile-live-control', currentId === 'LIVE_CONTROL');
         document.body.classList.toggle('profile-demo', currentId === 'DEMO');
       }
     }
@@ -96,12 +118,14 @@ window.UgvHmiProfile = (() => {
     const fromQuery = q.get('profile');
     const fromServer = serverHint && serverHint.profile;
     const id = fromQuery || fromServer || saved.hmiProfile || 'DEMO';
-    const fixture = q.get('fixture') || (serverHint && serverHint.fixture) || saved.hmiFixture || 'nominal';
+    const fixture = q.get('fixture') || (serverHint && serverHint.fixture) || saved.hmiFixture ||
+      (normalizeProfile(id) === 'LIVE_CONTROL' ? 'blocked' : 'nominal');
     return apply(id, fixture, false);
   }
 
   function fixturesEnabled() {
-    return currentId === 'LIVE_READONLY' && serverHint && serverHint.data_source === 'LOCAL_FIXTURE';
+    return (currentId === 'LIVE_READONLY' || currentId === 'LIVE_CONTROL') &&
+      serverHint && serverHint.data_source === 'LOCAL_FIXTURE';
   }
 
   function current() {
@@ -114,10 +138,13 @@ window.UgvHmiProfile = (() => {
     return Object.assign(base, {
       fixture: fixturesEnabled() ? fixtureName : null,
       serverProfile: serverHint && serverHint.profile ? serverHint.profile : null,
+      confirmedRole: !fixturesEnabled() && serverHint?.profile === currentId ? serverHint.role : null,
       adapterReady: currentId === 'LIVE_READONLY' && !fixturesEnabled(),
-      cursor2Adapter: currentId === 'LIVE_READONLY'
-        ? (fixturesEnabled() ? 'LOCAL_FIXTURE' : 'READY')
-        : 'DEMO'
+      cursor2Adapter: currentId === 'LIVE_CONTROL'
+        ? (fixturesEnabled() ? 'LOCAL_FIXTURE' : 'HANDSHAKE_REQUIRED')
+        : currentId === 'LIVE_READONLY'
+          ? (fixturesEnabled() ? 'LOCAL_FIXTURE' : 'READY')
+          : 'DEMO'
     });
   }
 
@@ -125,8 +152,16 @@ window.UgvHmiProfile = (() => {
     return currentId === 'LIVE_READONLY';
   }
 
+  function isLiveControl() {
+    return currentId === 'LIVE_CONTROL';
+  }
+
   function adoptBackendTransport(transport) {
-    if (normalizeProfile(transport) === 'LIVE_READONLY' && currentId !== 'LIVE_READONLY') {
+    const mapped = normalizeProfile(transport);
+    if (mapped === 'LIVE_CONTROL' && currentId === 'DEMO') {
+      apply('LIVE_CONTROL', 'blocked', false);
+    }
+    if (mapped === 'LIVE_READONLY' && currentId !== 'LIVE_READONLY' && currentId !== 'LIVE_CONTROL') {
       apply('LIVE_READONLY', fixtureName, false);
     }
     return current();
@@ -140,14 +175,16 @@ window.UgvHmiProfile = (() => {
     const next = apply(id, fixture || fixtureName, true);
     const url = new URL(window.location.href);
     url.searchParams.set('profile', next.id);
-    if (next.id === 'LIVE_READONLY' && fixturesEnabled()) url.searchParams.set('fixture', next.fixture);
-    else url.searchParams.delete('fixture');
+    if ((next.id === 'LIVE_READONLY' || next.id === 'LIVE_CONTROL') && fixturesEnabled()) {
+      url.searchParams.set('fixture', next.fixture);
+    } else url.searchParams.delete('fixture');
     window.location.assign(url.toString());
     return next;
   }
 
   return {
-    FIXTURES, init, current, isLiveReadonly, commandsAllowed, setProfile,
+    FIXTURES, LIVE_READONLY_FIXTURES, LIVE_CONTROL_FIXTURES, init, current,
+    isLiveReadonly, isLiveControl, commandsAllowed, setProfile,
     normalizeProfile, normalizeFixture, adoptBackendTransport
   };
 })();

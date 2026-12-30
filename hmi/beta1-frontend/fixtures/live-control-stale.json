@@ -1,0 +1,79 @@
+{
+  "fixture": true,
+  "temporary_assumption": true,
+  "assumption_note": "Локальний fixture LIVE_CONTROL: кадр STALE. Історичні значення не є поточним фізичним станом.",
+  "transport": "LIVE_CONTROL",
+  "phase": "IDLE",
+  "service": false,
+  "stop": true,
+  "armed": false,
+  "brake": "APPLY",
+  "confirmed_brake": "APPLY",
+  "pwm_us": null,
+  "fresh": false,
+  "age_ms": 2400,
+  "traction_allowed": false,
+  "pending": null,
+  "ack": null,
+  "cycle_supported": false,
+  "motion_ready": false,
+  "protective_command_available": false,
+  "handshake": {"backend_ready": false, "owner_ready": false, "contract": "LIVE-CONTROL.md"},
+  "command_permissions": {
+    "STOP": {"allowed": false, "reason": "protective_channel_unavailable"},
+    "DISARM": {"allowed": false, "reason": "protective_channel_unavailable"}
+  },
+  "deployment": {
+    "commands_blocked": true,
+    "live_confirmed": false,
+    "live_drive_deployed": false,
+    "live_control_ready": false
+  },
+  "block_reasons": [
+    "Кадр LIVE Control застарів.",
+    "motion_ready=false. Захисний канал недоступний.",
+    "Фізичні команди заблоковано."
+  ],
+  "profile": {
+    "map_id": "ugv1-physical-markers-23-24-25",
+    "min_m": 0,
+    "max_m": 6,
+    "markers": [
+      {"id": 23, "m": 3.0},
+      {"id": 24, "m": 4.04537},
+      {"id": 25, "m": 5.08802}
+    ],
+    "defaults": {
+      "forward_mps": 0.05,
+      "reverse_mps": 0.05,
+      "accel_mps2": 0.05,
+      "decel_mps2": 0.05,
+      "tolerance_m": 0.05
+    }
+  },
+  "defaults": {
+    "forward_mps": 0.05,
+    "reverse_mps": 0.05,
+    "accel_mps2": 0.05,
+    "decel_mps2": 0.05,
+    "tolerance_m": 0.05
+  },
+  "plan": null,
+  "log": {"enabled": true, "lost": 0, "queued": 0},
+  "power": {
+    "battery": {"status": "STALE", "soc_pct": 73, "voltage_v": 47.18},
+    "vesc_c": {"status": "STALE"},
+    "vesc_d": {"status": "STALE"}
+  },
+  "telemetry": {
+    "position_m": 0.04,
+    "speed_mps": 0.0,
+    "armed": false,
+    "stopped": true,
+    "data": {
+      "owner": {"status": "STALE", "fresh": false, "age_ms": 2400, "live_control_ready": false},
+      "safety": {"status": "STALE", "fresh": false, "stop": true},
+      "pixhawk": {"status": "STALE", "fresh": false, "heartbeat": true, "mode": "HOLD"}
+    }
+  }
+}
